@@ -30,9 +30,7 @@ export function useRunStream(run: Schema["Run"] | undefined, ready: boolean) {
     };
     const refresh = () => {
       measured();
-      return client.invalidateQueries({
-        queryKey: incidentKeys.case(incident),
-      });
+      return client.invalidateQueries({ queryKey: incidentKeys.all });
     };
     const terminal = rows
       ?.at(-1)
@@ -64,8 +62,8 @@ export function useRunStream(run: Schema["Run"] | undefined, ready: boolean) {
       }
     };
     es.onerror = () => {
-      void client.invalidateQueries({ queryKey: incidentKeys.runs(incident) });
+      void client.invalidateQueries({ queryKey: incidentKeys.list() });
     };
     return () => es.close();
-  }, [client, ready, runId, active, incident]);
+  }, [client, ready, runId, incident, active]);
 }

@@ -3,7 +3,6 @@ import type { Schema } from "@/lib/api";
 import {
   investigationPlan,
   makeNodes,
-  nextChecks,
   nothing,
   sampleAt,
   suspect,
@@ -101,7 +100,6 @@ it("opens before anything was measured", () => {
   const moment = sampleAt(nothing.snapshot, "1");
   expect(moment.measured).toBe(false);
   expect(suspect(nothing.snapshot)).toBeNull();
-  expect(nextChecks(nothing.snapshot)).toHaveLength(1);
   const said = ["CP-01", "SW-01", "NA-02", "station-0", "route-3"].map(
     (key) => caption(key, 1, false, nothing.snapshot)?.result,
   );

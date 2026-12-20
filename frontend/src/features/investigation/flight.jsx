@@ -258,6 +258,8 @@ export function AtlasFlight({
         ? "idle"
         : expression(beat, found, chatAction, done);
       const reaction = [beat.at, action].join("/");
+      // A chat that opens on a finished run starts calm.
+      if (done && !previous.current) previous.current = reaction;
       if (previous.current !== reaction) {
         previous.current = reaction;
         const robot = avatar.current;

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useEffect, useRef, useState, useMemo } from "react";
+import { Button } from "@/components/ui/button";
 import { ThinkingLoader } from "@/components/ui/thinking-loader";
 import { ThinkingState } from "./thinking-open";
 
@@ -55,120 +56,36 @@ export function useReplay(phase = null, frozen = false) {
   };
 }
 
-export function Activity({
-  plan,
-  tick,
-  seconds,
-  paused,
-  select,
-  report,
-  recovery,
-  toggle,
-  expanded,
-  expand,
-}) {
-  const done = tick === plan.length;
-  const index = Math.min(tick, plan.length - 1);
-  const step = plan[index];
-  const text = done
-    ? plan.length + " checks complete"
-    : paused
-      ? "Investigation paused"
-      : step.label;
-  const duration =
-    String(Math.floor(seconds / 60)).padStart(2, "0") +
-    ":" +
-    String(seconds % 60).padStart(2, "0");
-  const activity = done ? "done" : paused ? "paused" : "active";
+/** The replay as it plays: what is checked now, and what was just found. */
+export function Activity({ plan, tick, paused, toggle }) {
+  const step = plan[Math.min(tick, plan.length - 1)];
   return (
     <section
-      id="activity"
-      className={"run-state " + activity}
+      className={"run-state " + (paused ? "paused" : "active")}
       aria-label="Atlas investigation"
     >
-      <button
-        className="run-title"
-        aria-expanded={expanded}
-        aria-controls="replay-log"
-        onClick={() => expand(!expanded)}
-      >
+      <div className="live-head">
         {paused ? (
-          <span className="pause-mark" aria-hidden="true">
-            Ⅱ
-          </span>
-        ) : null}
-        {paused ? (
-          <b>{text}</b>
+          <b>Replay paused</b>
         ) : (
-          <ThinkingLoader
-            size="sm"
-            variant="plain"
-            phases={plan.map((s) => s.label)}
-            phase={index}
-            done={done}
-            doneLabel={text}
-          />
-        )}
-        <time aria-label={seconds + " seconds of replay"}>{duration}</time>
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
-          <path
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            d="M3 6l5 5 5-5"
-          />
-        </svg>
-      </button>
-      {!done && (
-        <div className="run-meter" aria-hidden="true">
-          {plan.map((s, i) => (
-            <i
-              key={i}
-              className={i < tick ? "checked" : i === tick ? "checking" : ""}
+          <span className="run-title">
+            <ThinkingLoader
+              size="sm"
+              variant="plain"
+              phases={plan.map((s) => s.label)}
+              phase={tick}
             />
-          ))}
-        </div>
-      )}
-      {!done && (
-        <div className="run-note">
-          {paused
-            ? step.label
-            : tick === 0
-              ? "File probes"
-              : plan[tick - 1].finding}
-          {paused && <button onClick={toggle}>Resume</button>}
-        </div>
-      )}
-      <div id="replay-log" hidden={!expanded}>
-        <ol>
-          {plan.slice(0, tick + (done ? 0 : 1)).map((r, i) => (
-            <li key={i}>
-              <button
-                onClick={() =>
-                  i === 4 && i < tick ? recovery() : select(r.stage)
-                }
-              >
-                <span className="mark" aria-hidden="true">
-                  {tick > i ? "✓" : paused ? "Ⅱ" : "•"}
-                </span>
-                <span>
-                  <b>{r.source}</b>
-                  <span>{tick > i ? r.finding : r.label}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
+          </span>
+        )}
+        {paused && (
+          <Button variant="secondary" size="sm" onClick={toggle}>
+            Resume
+          </Button>
+        )}
       </div>
-      {done && (
-        <>
-          <div className="run-links">
-            <button onClick={report}>Report</button>
-            <button onClick={recovery}>Recovery</button>
-            <button onClick={() => select(4)}>Next steps</button>
-          </div>
-        </>
-      )}
+      <p>
+        {paused ? step.label : tick ? plan[tick - 1].finding : "File probes"}
+      </p>
     </section>
   );
 }

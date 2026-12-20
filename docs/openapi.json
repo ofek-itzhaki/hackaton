@@ -496,6 +496,23 @@
         "title": "Incident",
         "type": "object"
       },
+      "InfrastructureQuestion": {
+        "description": "A question about the logs of every datacenter, outside any incident.",
+        "properties": {
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "InfrastructureQuestion",
+        "type": "object"
+      },
       "Link": {
         "properties": {
           "origin": {
@@ -517,6 +534,50 @@
           "origin"
         ],
         "title": "Link",
+        "type": "object"
+      },
+      "LogEntry": {
+        "description": "One change in the recorded measurements. See modules/integrations/logs.py.",
+        "properties": {
+          "datacenter_id": {
+            "title": "Datacenter Id",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observed_at",
+          "datacenter_id",
+          "incident_id",
+          "device",
+          "level",
+          "message"
+        ],
+        "title": "LogEntry",
         "type": "object"
       },
       "Marks": {
@@ -603,6 +664,25 @@
         "title": "Match",
         "type": "object"
       },
+      "NextCheck": {
+        "description": "The check to run after the report. The person starts it, and it only reads.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "NextCheck",
+        "type": "object"
+      },
       "Report": {
         "properties": {
           "confirmed_cause": {
@@ -633,6 +713,16 @@
             },
             "title": "Missing",
             "type": "array"
+          },
+          "next_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "recovery": {
             "title": "Recovery",
@@ -1104,6 +1194,47 @@
         ]
       }
     },
+    "/api/chat/infrastructure": {
+      "post": {
+        "operationId": "infrastructure_api_chat_infrastructure_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InfrastructureQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Infrastructure",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/api/datacenters": {
       "get": {
         "operationId": "datacenters_api_datacenters_get",
@@ -1294,6 +1425,48 @@
         "summary": "Incident",
         "tags": [
           "incidents"
+        ]
+      }
+    },
+    "/api/incidents/{incident_id}/next-check": {
+      "post": {
+        "operationId": "next_check_api_incidents__incident_id__next_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Next Check",
+        "tags": [
+          "agent"
         ]
       }
     },
@@ -1740,6 +1913,31 @@
         "summary": "Search",
         "tags": [
           "knowledge"
+        ]
+      }
+    },
+    "/api/logs": {
+      "get": {
+        "operationId": "logs_api_logs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogEntry"
+                  },
+                  "title": "Response Logs Api Logs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logs",
+        "tags": [
+          "integrations"
         ]
       }
     },

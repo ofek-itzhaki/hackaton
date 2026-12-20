@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { integrationQueries } from "./queries";
 import { topologyQueries } from "../topology/queries";
 
@@ -20,13 +21,15 @@ export function SourcePanel({ id }: { id: string }) {
           </b>
           <div className="row">
             {s.devices.map((key) => (
-              <button
+              <Button
                 key={key}
+                variant="secondary"
+                size="sm"
                 aria-pressed={key === device}
                 onClick={() => setDevice(key)}
               >
                 {key}
-              </button>
+              </Button>
             ))}
           </div>
         </div>

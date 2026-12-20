@@ -87,6 +87,17 @@ class Connector(Protocol):
     async def read(self, telemetry: TelemetryReader, at_s: int) -> Reading: ...
 
 
+class LogEntry(BaseModel):
+    """One change in the recorded measurements. See modules/integrations/logs.py."""
+
+    observed_at: str
+    datacenter_id: str
+    incident_id: str
+    device: str
+    level: Literal["info", "warning", "error"]
+    message: str
+
+
 class IntegrationProvider(Protocol):
     def list(self) -> list[Source]: ...
     def preview(self, incident: Incident) -> Snapshot:

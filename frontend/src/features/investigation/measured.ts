@@ -180,58 +180,6 @@ export function makeNodes(moment: Moment, topology: Schema["Topology"]) {
   });
 }
 
-/** The checks to offer at the end: [label, reason]. */
-export function nextChecks(telemetry: Snapshot): [string, string][] {
-  const device = suspect(telemetry);
-  const moment = sampleAt(telemetry, "1");
-  if (device?.startsWith("CP")) {
-    const other = device === "CP-02" ? "CP-01" : "CP-02";
-    return [
-      [
-        device === "CP-02" ? "Check the standby member" : "Check " + device,
-        device +
-          " is down" +
-          (moment.s[other] === "active"
-            ? " while " + other + " still forwards traffic."
-            : "."),
-      ],
-      [
-        "Review the sync link",
-        moment.s.sync === "in_sync"
-          ? "The members report that they are in sync."
-          : "Sync is unavailable. Its cause is still unknown.",
-      ],
-    ];
-  }
-  if (device === "SRV-01")
-    return [
-      ["Review SRV-01", "Compare CPU pressure and local wait."],
-      ["Compare the probes", "Check the latest latencies."],
-    ];
-  if (device) {
-    const down = device === "SW-01" ? moment.portDown : moment.portDownB;
-    const early = telemetry.marks?.warning_s != null;
-    return [
-      [
-        "Inspect both ends of " + port(telemetry, device),
-        down
-          ? device + " reports the port down."
-          : early
-            ? "The CRC increase predates the latency spike."
-            : device + " logged new CRC errors.",
-      ],
-      [
-        "Review the optical readings",
-        "No transceiver measurements are available yet.",
-      ],
-    ];
-  }
-  const missing = telemetry.missing ?? [];
-  return missing.length
-    ? [["Complete the missing checks", missing.join(", ") + " not measured."]]
-    : [["Keep watching", "Nothing measured explains this alert."]];
-}
-
 /** The name of the port that leads to the storage. */
 export function port(telemetry: Snapshot, device: string) {
   const link = telemetry.lldp.find((x) => x.local === device);

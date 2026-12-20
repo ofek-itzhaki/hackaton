@@ -3,33 +3,20 @@ import * as requests from "./api";
 
 export const incidentKeys = {
   all: ["incidents"] as const,
-  datacenters: () => [...incidentKeys.all, "datacenters"] as const,
-  list: (dc: string) => [...incidentKeys.all, "list", dc] as const,
-  case: (id: string) => [...incidentKeys.all, "detail", id] as const,
-  report: (id: string) => [...incidentKeys.case(id), "report"] as const,
-  runs: (id: string) => [...incidentKeys.case(id), "runs"] as const,
+  list: () => [...incidentKeys.all, "list"] as const,
+  report: (id: string) =>
+    [...incidentKeys.all, "detail", id, "report"] as const,
   events: (run: string) => ["investigations", run, "events"] as const,
 };
 export const incidentQueries = {
-  // Both lists are polled so a new alert shows up without a reload.
-  datacenters: () =>
+  // The one source for the sidebar, the open incident and its latest run.
+  // It is polled, so a new call shows up without a reload.
+  list: () =>
     queryOptions({
-      queryKey: incidentKeys.datacenters(),
-      queryFn: ({ signal }) => requests.getDatacenters(signal),
-      refetchInterval: 4000,
+      queryKey: incidentKeys.list(),
+      queryFn: ({ signal }) => requests.getIncidents(signal),
+      refetchInterval: 2000,
       staleTime: 0,
-    }),
-  inDatacenter: (dc: string) =>
-    queryOptions({
-      queryKey: incidentKeys.list(dc),
-      queryFn: ({ signal }) => requests.getIncidents(dc, signal),
-      refetchInterval: 4000,
-      staleTime: 0,
-    }),
-  detail: (id: string) =>
-    queryOptions({
-      queryKey: [...incidentKeys.case(id), "incident"] as const,
-      queryFn: ({ signal }) => requests.getIncident(id, signal),
     }),
   report: (id: string) =>
     queryOptions({
@@ -37,19 +24,12 @@ export const incidentQueries = {
       queryFn: ({ signal }) => requests.getReport(id, signal),
       enabled: !!id,
     }),
-  runs: (id: string) =>
-    queryOptions({
-      queryKey: incidentKeys.runs(id),
-      queryFn: ({ signal }) => requests.getRuns(id, signal),
-      enabled: !!id,
-      refetchInterval: 10000,
-    }),
   events: (run: string) =>
     queryOptions({
       queryKey: incidentKeys.events(run),
       queryFn: ({ signal }) => requests.getEvents(run, signal),
       enabled: !!run,
-      // Completed streams are immutable. Re-read partial history when a panel reopens.
+      // Completed streams are immutable. Re-read partial history when a chat reopens.
       staleTime: (q) =>
         q.state.data?.at(-1)?.type.match(/^investigation\.(completed|failed)$/)
           ? Infinity
