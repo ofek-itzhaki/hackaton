@@ -18,7 +18,7 @@ from pathlib import Path
 CRC = ("Cisco rising CRC errors", "warning", {"component": "SW-01", "port": "Eth1/7"})
 WRITE = ("Slow storage write", "critical", {"component": "SRV-01", "svc": "files-a"})
 PORT = ("Cisco port down", "critical", {"component": "SW-01", "port": "Eth1/7"})
-# Grafana has no rule for this one yet. See task 5.5.
+# Grafana has no rule for this one yet. See task 1.5.
 STANDBY = ("Standby gateway down", "warning", {"component": "CP-02"})
 CASES = {"network": [CRC, WRITE], "server": [WRITE], "port": [PORT], "ha": [STANDBY]}
 LAST = Path(__file__).resolve().parents[1] / ".last-alert.json"
