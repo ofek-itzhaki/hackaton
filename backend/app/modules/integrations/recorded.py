@@ -1,12 +1,16 @@
-from app.contracts.integrations import Sample, Snapshot, Source
+from app.contracts.integrations import Marks, Sample, Snapshot, Source
+from app.core.errors import Unavailable
+from app.data import calls, frames
 
-from .fixtures import calls, frames
+BY_COMPONENT = {"SW": "network", "NA": "network", "SRV": "server", "CP": "ha"}
 
 
-class MockIntegrations:
+class RecordedIntegrations:
+    """Replays one recorded run per scenario. Needs no network."""
+
     def list(self):
         return [
-            Source(name=vendor, mode="mock", devices=ds)
+            Source(name=vendor, mode="recorded", devices=ds)
             for vendor, ds in [
                 ("Cisco Nexus", ["SW-01", "SW-02"]),
                 ("NetApp", ["NA-01", "NA-02"]),
@@ -16,9 +20,15 @@ class MockIntegrations:
             ]
         ]
 
-    def snapshot(self, incident):
-        rows = frames[incident.scenario]
-        ha = incident.scenario == "ha"
+    async def snapshot(self, incident):
+        case = incident.scenario
+        if case == "unknown":
+            # A new incident offline. Replay the run that fits the component in the alert.
+            case = BY_COMPONENT.get((incident.component or "").split("-")[0])
+        rows = frames.get(case)
+        if rows is None:
+            raise Unavailable("There is no recording of this incident")
+        ha = case == "ha"
         point = rows[1 if ha else 4]
         samples = []
         for row in rows[:4] if ha else rows:
@@ -38,11 +48,14 @@ class MockIntegrations:
                 )
             )
         return Snapshot(
-            run_id=point["run_id"],
+            telemetry_run_id=point["run_id"],
             samples=samples,
             lldp=point["lldp"],
             interfaces=point["storage"]["interfaces"],
+            marks=Marks(baseline_s=0, impact_s=30, recovery_s=90)
+            if ha
+            else Marks(baseline_s=0, warning_s=90, impact_s=120, recovery_s=210),
             hosts=point["hosts"],
             gateway=point["ha"],
-            calls=[c for c in calls if c["expected"]["run_id"] == point["run_id"]],
+            calls=[c for c in calls if c["result"]["run_id"] == point["run_id"]],
         )

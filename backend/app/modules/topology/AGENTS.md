@@ -1,10 +1,8 @@
-# מפתח 4 · DC א׳, טופולוגיה ונתוני שרתים
+# Map
 
-קראו את [משימות היום](../../../../docs/tasks/04-topology.md) ואת [הכללים המשותפים](../../../../AGENTS.md).
+Read [the shared rules](../../../../AGENTS.md) first.
 
-- בעלות על `modules/topology`, `modules/integrations/service.py`, מחברי Cisco ושרתים, שני החוזים המקבילים ו־`features/topology`, `features/integrations`. `netapp.py` שייך ל־3 ו־`checkpoint.py` ל־5.
-- בנו שני providers עצמאיים. `IntegrationProvider.snapshot(incident)` אוסף נתונים. `TopologyProvider.build(snapshot)` מפיק מכשירים וקשרים בלי קריאה נוספת לרשת. שניהם נוצרים באמצעות `build(settings=...)`. הפעילו כל אחד בנפרד עם `TOPOLOGY_MODE` או `INTEGRATIONS_MODE`.
-- תעדו למפתחים 3 ו־5 את ממשק המחברים בתחילת היום. השתמשו בדגימה אחידה לפי זמן ותרחיש והבחינו בין נתון חסר, נתון ישן וערך אפס. תאמו עם מפתח 3 את מספר הדגימות לפני שינוי.
-- קשר מסוג LLDP מתאר שכנות פיזית שדווחה. קשר שרת לשירות מגיע ממיפוי. תייגו מקור והימנעו מהמצאת כבל כשהנתון חסר. בדקו איפוס מוני CRC.
-- חלקכם בשרתים הוא קריאת נתוני שתי המכונות ומיפוי התלויות. העבירו ל־5 את מזהי השרתים ונקודות הזמן. הוא מטפל בהתראות ובמחזור חיי התקרית.
-- הוסיפו בדיקות ב־`backend/tests/test_topology.py` וב־`test_servers.py`. ודאו ששני תרחישי הכתיבה האיטית נבדלים בנתוני המתג וההמתנה המקומית.
+- `build(snapshot)` turns a snapshot into devices and links. It makes no request, so a stored snapshot always draws the same map.
+- A link with origin `lldp` was reported by a device. Links from servers to services come from the service mapping and say so. Never draw a cable that nobody reported.
+- In the network fault, LLDP has no neighbors before second 90. That is missing data, not a disconnected cable.
+- The current code expects every device to be present. Make it accept a partial snapshot and mark the rest as not measured before connecting live data.

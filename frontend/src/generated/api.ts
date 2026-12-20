@@ -273,6 +273,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Readiness */
+        get: operations["readiness_api_readiness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topology": {
         parameters: {
             query?: never;
@@ -361,6 +378,17 @@ export interface components {
             incident_id: string;
             /** Question */
             question: string;
+        };
+        /** Check */
+        Check: {
+            /** Detail */
+            detail: string;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean | null;
+            /** Required */
+            required: boolean;
         };
         /** Datacenter */
         Datacenter: {
@@ -452,6 +480,8 @@ export interface components {
         };
         /** Incident */
         Incident: {
+            /** Component */
+            component?: string | null;
             /** Datacenter Id */
             datacenter_id: string;
             /** Id */
@@ -459,13 +489,15 @@ export interface components {
             latest_run?: components["schemas"]["Run"] | null;
             /** Opened At */
             opened_at: string;
-            /** Run Id */
-            run_id: string;
+            /** Path */
+            path?: ("a" | "b" | "shared") | null;
             /**
              * Scenario
              * @enum {string}
              */
-            scenario: "network" | "ha" | "server";
+            scenario: "network" | "ha" | "server" | "unknown";
+            /** Service */
+            service?: string | null;
             /**
              * Severity
              * @enum {string}
@@ -476,6 +508,8 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "resolved";
+            /** Telemetry Run Id */
+            telemetry_run_id?: string | null;
             /** Title */
             title: string;
         };
@@ -487,6 +521,20 @@ export interface components {
             source: string;
             /** Target */
             target: string;
+        };
+        /**
+         * Marks
+         * @description Times of the samples worth showing. None means that the moment was not observed.
+         */
+        Marks: {
+            /** Baseline S */
+            baseline_s?: number | null;
+            /** Impact S */
+            impact_s?: number | null;
+            /** Recovery S */
+            recovery_s?: number | null;
+            /** Warning S */
+            warning_s?: number | null;
         };
         /** Match */
         Match: {
@@ -509,8 +557,24 @@ export interface components {
             findings: components["schemas"]["Finding"][];
             /** Incident Id */
             incident_id: string;
+            /** Missing */
+            missing?: string[];
             /** Recovery */
             recovery: string;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * Scenario
+             * @default unknown
+             * @enum {string}
+             */
+            scenario: "network" | "ha" | "server" | "unknown";
+            /**
+             * Status
+             * @default complete
+             * @enum {string}
+             */
+            status: "pending" | "partial" | "complete" | "failed";
         };
         /** Run */
         Run: {
@@ -529,25 +593,25 @@ export interface components {
         /** Sample */
         Sample: {
             /** Cpu Pct */
-            cpu_pct: number;
+            cpu_pct: number | null;
             /** Local Wait Ms */
-            local_wait_ms: number;
+            local_wait_ms: number | null;
             /** Observed At */
             observed_at: string;
             /** Probe A Ms */
-            probe_a_ms: number;
+            probe_a_ms: number | null;
             /** Probe B Ms */
-            probe_b_ms: number;
+            probe_b_ms: number | null;
             /** Sw01 Crc */
-            sw01_crc: number;
+            sw01_crc: number | null;
             /** Sw02 Crc */
-            sw02_crc: number;
+            sw02_crc: number | null;
             /** Sync */
-            sync: string;
+            sync: string | null;
             /** T S */
             t_s: number;
             /** Volume Ms */
-            volume_ms: number;
+            volume_ms: number | null;
         } & {
             [key: string]: unknown;
         };
@@ -585,17 +649,23 @@ export interface components {
             lldp: {
                 [key: string]: unknown;
             }[];
-            /** Run Id */
-            run_id: string;
+            marks?: components["schemas"]["Marks"];
+            /** Missing */
+            missing?: string[];
             /** Samples */
             samples: components["schemas"]["Sample"][];
+            /** Telemetry Run Id */
+            telemetry_run_id: string;
         };
         /** Source */
         Source: {
             /** Devices */
             devices: string[];
-            /** Mode */
-            mode: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "recorded" | "live";
             /** Name */
             name: string;
         };
@@ -693,8 +763,8 @@ export interface operations {
     };
     device_api_devices__device_id__get: {
         parameters: {
-            query?: {
-                incident_id?: string;
+            query: {
+                incident_id: string;
             };
             header?: never;
             path: {
@@ -1135,10 +1205,30 @@ export interface operations {
             };
         };
     };
+    readiness_api_readiness_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Check"][];
+                };
+            };
+        };
+    };
     topology_api_topology_get: {
         parameters: {
-            query?: {
-                incident_id?: string;
+            query: {
+                incident_id: string;
             };
             header?: never;
             path?: never;
@@ -1169,7 +1259,9 @@ export interface operations {
     grafana_api_webhooks_grafana_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string;
+            };
             path?: never;
             cookie?: never;
         };

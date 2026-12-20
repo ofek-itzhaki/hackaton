@@ -121,6 +121,41 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "Check": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ok"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "required",
+          "ok",
+          "detail"
+        ],
+        "title": "Check",
+        "type": "object"
+      },
       "Datacenter": {
         "properties": {
           "alert": {
@@ -347,6 +382,17 @@
       },
       "Incident": {
         "properties": {
+          "component": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component"
+          },
           "datacenter_id": {
             "title": "Datacenter Id",
             "type": "string"
@@ -369,18 +415,42 @@
             "title": "Opened At",
             "type": "string"
           },
-          "run_id": {
-            "title": "Run Id",
-            "type": "string"
+          "path": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "b",
+                  "shared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
           },
           "scenario": {
             "enum": [
               "network",
               "ha",
-              "server"
+              "server",
+              "unknown"
             ],
             "title": "Scenario",
             "type": "string"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
           },
           "severity": {
             "enum": [
@@ -398,6 +468,17 @@
             "title": "Status",
             "type": "string"
           },
+          "telemetry_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telemetry Run Id"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -410,8 +491,7 @@
           "title",
           "severity",
           "status",
-          "opened_at",
-          "run_id"
+          "opened_at"
         ],
         "title": "Incident",
         "type": "object"
@@ -437,6 +517,57 @@
           "origin"
         ],
         "title": "Link",
+        "type": "object"
+      },
+      "Marks": {
+        "description": "Times of the samples worth showing. None means that the moment was not observed.",
+        "properties": {
+          "baseline_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline S"
+          },
+          "impact_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact S"
+          },
+          "recovery_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery S"
+          },
+          "warning_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning S"
+          }
+        },
+        "title": "Marks",
         "type": "object"
       },
       "Match": {
@@ -496,8 +627,48 @@
             "title": "Incident Id",
             "type": "string"
           },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "recovery": {
             "title": "Recovery",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "scenario": {
+            "default": "unknown",
+            "enum": [
+              "network",
+              "ha",
+              "server",
+              "unknown"
+            ],
+            "title": "Scenario",
+            "type": "string"
+          },
+          "status": {
+            "default": "complete",
+            "enum": [
+              "pending",
+              "partial",
+              "complete",
+              "failed"
+            ],
+            "title": "Status",
             "type": "string"
           }
         },
@@ -546,44 +717,100 @@
         "additionalProperties": true,
         "properties": {
           "cpu_pct": {
-            "title": "Cpu Pct",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct"
           },
           "local_wait_ms": {
-            "title": "Local Wait Ms",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Wait Ms"
           },
           "observed_at": {
             "title": "Observed At",
             "type": "string"
           },
           "probe_a_ms": {
-            "title": "Probe A Ms",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probe A Ms"
           },
           "probe_b_ms": {
-            "title": "Probe B Ms",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probe B Ms"
           },
           "sw01_crc": {
-            "title": "Sw01 Crc",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sw01 Crc"
           },
           "sw02_crc": {
-            "title": "Sw02 Crc",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sw02 Crc"
           },
           "sync": {
-            "title": "Sync",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sync"
           },
           "t_s": {
             "title": "T S",
             "type": "integer"
           },
           "volume_ms": {
-            "title": "Volume Ms",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Ms"
           }
         },
         "required": [
@@ -661,9 +888,15 @@
             "title": "Lldp",
             "type": "array"
           },
-          "run_id": {
-            "title": "Run Id",
-            "type": "string"
+          "marks": {
+            "$ref": "#/components/schemas/Marks"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
           },
           "samples": {
             "items": {
@@ -671,10 +904,14 @@
             },
             "title": "Samples",
             "type": "array"
+          },
+          "telemetry_run_id": {
+            "title": "Telemetry Run Id",
+            "type": "string"
           }
         },
         "required": [
-          "run_id",
+          "telemetry_run_id",
           "samples",
           "lldp",
           "interfaces",
@@ -694,6 +931,10 @@
             "type": "array"
           },
           "mode": {
+            "enum": [
+              "recorded",
+              "live"
+            ],
             "title": "Mode",
             "type": "string"
           },
@@ -895,9 +1136,8 @@
           {
             "in": "query",
             "name": "incident_id",
-            "required": false,
+            "required": true,
             "schema": {
-              "default": "INC-0043",
               "title": "Incident Id",
               "type": "string"
             }
@@ -1494,6 +1734,28 @@
         ]
       }
     },
+    "/api/readiness": {
+      "get": {
+        "operationId": "readiness_api_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Check"
+                  },
+                  "title": "Response Readiness Api Readiness Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness"
+      }
+    },
     "/api/topology": {
       "get": {
         "operationId": "topology_api_topology_get",
@@ -1501,9 +1763,8 @@
           {
             "in": "query",
             "name": "incident_id",
-            "required": false,
+            "required": true,
             "schema": {
-              "default": "INC-0043",
               "title": "Incident Id",
               "type": "string"
             }
@@ -1540,6 +1801,18 @@
     "/api/webhooks/grafana": {
       "post": {
         "operationId": "grafana_api_webhooks_grafana_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

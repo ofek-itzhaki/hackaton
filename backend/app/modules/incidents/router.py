@@ -1,14 +1,15 @@
 import asyncio
 import hashlib
+import hmac
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Header, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.contracts.agent import Report
+from app.contracts.agent import Report, Step
 from app.contracts.incidents import Datacenter, Event, Incident, Run, Start, Webhook
-from app.core.dependencies import Services, services
+from app.core.dependencies import Services, case_file, services
 
 router = APIRouter(tags=["incidents"])
 
@@ -29,10 +30,8 @@ def incident(request: Request, incident_id: str) -> Incident:
 
 
 @router.get("/incidents/{incident_id}/report")
-def report(request: Request, incident_id: str) -> Report:
-    deps = services(request)
-    case = deps.incidents.get(incident_id)
-    return deps.agent.report(case, deps.integrations.snapshot(case))
+async def report(request: Request, incident_id: str) -> Report:
+    return (await case_file(services(request), incident_id))[2]
 
 
 async def investigate(deps: Services, run: Run):
@@ -47,9 +46,18 @@ async def investigate(deps: Services, run: Run):
     try:
         emit("investigation.started", "Review started")
         case = deps.incidents.get(run.incident_id)
-        snapshot = deps.integrations.snapshot(case)
+        snapshot = await deps.integrations.snapshot(case)
+        deps.archive.save_snapshot(case.id, run.id, snapshot)
+        report = None
         async for update in deps.agent.investigate(case, snapshot):
-            emit(update.type, update.label, update.step, update.detail)
+            if isinstance(update, Step):
+                emit(update.type, update.label, update.step, update.detail)
+            else:
+                report = update.model_copy(update={"run_id": run.id})
+        if report is None:
+            raise RuntimeError("The agent ended without a report")
+        # Store it before the last event, which makes the screen read it again.
+        deps.archive.save_report(run.id, report)
         emit("investigation.completed", "Review complete")
     except Exception:
         logging.exception("Investigation failed")
@@ -74,7 +82,14 @@ def runs(request: Request, incident_id: str) -> list[Run]:
     return services(request).incidents.runs(incident(request, incident_id).id)
 
 
-@router.post("/webhooks/grafana", status_code=202)
+def verify_webhook(request: Request, authorization: Annotated[str, Header()] = ""):
+    token = request.app.state.settings.webhook_token
+    expected = f"Bearer {token.get_secret_value()}" if token else ""
+    if token and not hmac.compare_digest(authorization.encode(), expected.encode()):
+        raise HTTPException(401, "Invalid webhook token")
+
+
+@router.post("/webhooks/grafana", status_code=202, dependencies=[Depends(verify_webhook)])
 def grafana(request: Request, body: Webhook, bg: BackgroundTasks) -> list[Run]:
     alerts = [a for a in body.alerts if a.status == "firing"]
     resolved = [

@@ -1,17 +1,7 @@
-import pytest
 from fastapi.testclient import TestClient
 
 from app.contracts.incidents import Event
-from app.core.config import Settings
 from app.main import create_app
-
-
-@pytest.fixture
-def cfg(tmp_path, monkeypatch):
-    for k in ("AGENT", "INCIDENTS", "INTEGRATIONS", "KNOWLEDGE", "TOPOLOGY"):
-        monkeypatch.setenv(k + "_MODE", "mock")
-    url = "sqlite:///" + str(tmp_path / "test.db")
-    return Settings(_env_file=None, database_url=url, mock_step_seconds=0)
 
 
 def alert(status, starts="2026-12-21T09:00:00Z"):

@@ -8,12 +8,16 @@ import time
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-port = int(os.getenv("API_PORT", "8000"))
-web = int(os.getenv("WEB_PORT", "3000"))
+port = int(os.getenv("API_PORT", "8010"))
+# 0.0.0.0 lets Grafana in a container reach the webhook. Set WEBHOOK_TOKEN with it.
+host = os.getenv("API_HOST", "127.0.0.1")
+web = int(os.getenv("WEB_PORT", "3010"))
 env = {**os.environ, "RELAY_API_URL": f"http://127.0.0.1:{port}"}
-if "--mock" in sys.argv:
-    for name in ("AGENT", "TOPOLOGY", "KNOWLEDGE", "INCIDENTS", "INTEGRATIONS"):
-        env[name + "_MODE"] = "mock"
+demo = "--demo" in sys.argv
+# A reload stops a running review, so the demo does not watch files.
+reload = [] if demo else ["--reload", "--reload-dir", "app"]
+if demo:
+    env |= {"MEASUREMENTS": "recorded", "AGENT_ENGINE": "rules"}
     env["DATABASE_URL"] = f"sqlite:///{root}/backend/relay.db"
 
 
@@ -38,11 +42,9 @@ try:
                 "-m",
                 "uvicorn",
                 "app.main:app",
-                "--reload",
-                "--reload-dir",
-                "app",
+                *reload,
                 "--host",
-                "127.0.0.1",
+                host,
                 "--port",
                 str(port),
             ],

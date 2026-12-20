@@ -1,10 +1,21 @@
-# מפתח 3 · אתר ואחסון
+# Web app
 
-קראו את [משימות היום](../docs/tasks/03-web-storage.md) ואת [הכללים המשותפים](../AGENTS.md).
+Read [the shared rules](../AGENTS.md) first. Look and wording are in [DESIGN.md](../DESIGN.md). The interface is in English.
 
-- אתם מחזיקים את `src/app`, `src/lib`, `src/features/investigation`, רכיבי התצוגה, בדיקות הדפדפן ואת מחבר NetApp ב־`backend/app/modules/integrations/netapp.py`. לבעלי התחומים האחרים יש בעלות על התיקיות שלהם ב־`src/features` לפי הטבלה המשותפת.
-- `Workspace.tsx` טוען את נתוני החקירה במקביל. `tour.jsx` והקבצים שלידו הם הממשק שיובא מהאבטיפוס. שמרו על ניווט בין תקריות, מפה, צ׳אט זמין, תצוגת מסלולים ומצב מופחת תנועה. הרחבות חדשות ב־TypeScript. אל תשנו את העותק שב־demo.
-- שמרו על `QueryClient` אחד לכל הרכבה של Providers. שכבת HTTP מוקלדת ב־`api.ts`, מפתחות ו־`queryOptions` ב־`queries.ts`, פעולות כתיבה ב־`mutations.ts`. כל משתנה של בקשת קריאה שייך למפתח. העבירו `signal`. הימנעו משכפול נתוני שרת ב־useState.
-- קובץ האירועים שייך למפתח 5. הסכימו על הצגת ההתקדמות החיה ועל ההבדל בינה לבין שחזור. אל תפתחו מנוי EventSource נוסף לאותה הרצה.
-- ב־NetApp החזירו נפח, ממשקים, מצב LIF וזמן עיבוד עם זמן מדידה. תיאום המיזוג ל־Snapshot באחריות מפתח 4. אל תגעו ב־service.py המשותף של האינטגרציות.
-- הריצו `make lint`, `make build` ו־`make e2e`. ודאו שהמעבר בין תקריות אינו משאיר תשובות מתקרית אחרת. בדקו גם 390px. שמרו על רישיונות הרכיבים המועתקים.
+**Server data**
+- Types come from `src/generated/api.ts`. Requests go in `features/<domain>/api.ts`, keys and `queryOptions` in `queries.ts`, writes in `mutations.ts`.
+- Every request variable is part of the query key. Pass `signal`. Do not copy server data into `useState`.
+- After a write, refresh only the keys it changed. Search is a query even though it uses POST.
+- `features/incidents/stream.ts` opens the only event stream of a run and writes it to the query cache. Read it from there. Do not open a second `EventSource`.
+
+**The investigation screen**
+- `features/investigation/` was imported from a prototype. `tour.jsx` draws the map and expects five findings in a fixed order: impact, gateways, network, storage, decision.
+- Assume that any finding, sample or measurement can be absent. Show "Not measured", never a number from an example.
+- Pick samples by `snapshot.marks`, not by their position in the list. `investigation.jsx` and `speech.js` still use positions. Replace them when you touch that code.
+- Show clearly whether the person sees a replay, a running check or a stored result.
+- Changing incident clears the previous answer and draft.
+
+**Before you finish**
+- New files are TypeScript. Do not convert the imported `.jsx` files along the way.
+- Check 390 px and 1440 px, the keyboard, and reduced motion.
+- `make e2e` needs `make demo` running in another terminal.

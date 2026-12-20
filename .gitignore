@@ -18,3 +18,4 @@ playwright-report/
 *.zip
 next-env.d.ts
 relay-simulation-plans/
+.last-alert.json

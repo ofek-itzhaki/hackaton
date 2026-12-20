@@ -1,3 +1,5 @@
+"""One recorded run per scenario and the starter documents."""
+
 import json
 from pathlib import Path
 

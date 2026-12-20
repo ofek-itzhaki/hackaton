@@ -699,7 +699,7 @@ export default function Tour({
   function save() {
     const text = [
       title,
-      incident.datacenter_id + " • Simulated incident review",
+      incident.datacenter_id + " • Lab incident review",
       ...steps.map(
         (s) => s[0] + "\n" + s[1] + "\n" + s[2] + " " + JSON.stringify(s[3]),
       ),

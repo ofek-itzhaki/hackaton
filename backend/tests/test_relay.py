@@ -4,17 +4,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
 from app.main import create_app
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    for k in ("AGENT", "INCIDENTS", "INTEGRATIONS", "KNOWLEDGE", "TOPOLOGY"):
-        monkeypatch.setenv(k + "_MODE", "mock")
-    cfg = Settings(
-        _env_file=None, database_url="sqlite:///" + str(tmp_path / "test.db"), mock_step_seconds=0
-    )
+def client(cfg):
     with TestClient(create_app(cfg)) as api:
         yield api
 
@@ -38,7 +32,7 @@ def test_schema(client):
 def test_diagnosis(client, case, result, status):
     root = "/api/incidents/" + case
     snapshot = client.get(root + "/snapshot").json()
-    assert snapshot["run_id"] == client.get(root).json()["run_id"]
+    assert snapshot["telemetry_run_id"] == client.get(root).json()["telemetry_run_id"]
     topo = client.get("/api/topology", params={"incident_id": case}).json()
     assert len(topo["devices"]) == 8
     device = client.get("/api/devices/SW-01", params={"incident_id": case}).json()
@@ -117,7 +111,7 @@ def test_webhook_resume(client):
 def test_missing_and_failure(client, monkeypatch):
     assert client.get("/api/incidents/missing/report").status_code == 404
 
-    def fail(_case):
+    async def fail(_case):
         raise RuntimeError("private details")
 
     monkeypatch.setattr(client.app.state.services.integrations, "snapshot", fail)
@@ -130,8 +124,6 @@ def test_missing_and_failure(client, monkeypatch):
 def test_one_provider_can_be_replaced(client, monkeypatch):
     from app.modules.topology import service
 
-    cfg = client.app.state.settings.model_copy(update={"topology_mode": "real"})
-
     class Fake:
         def build(self, snapshot):
             from app.contracts.topology import Topology
@@ -139,8 +131,9 @@ def test_one_provider_can_be_replaced(client, monkeypatch):
             return Topology(devices=[], links=[])
 
     monkeypatch.setattr(service, "build", lambda *, settings: Fake())
-    with TestClient(create_app(cfg)) as mixed:
-        assert mixed.get("/api/topology").json() == {"devices": [], "links": []}
-        assert mixed.get("/api/health").json()["topology_mode"] == "real"
-        assert mixed.get("/api/health").json()["agent_mode"] == "mock"
+    with TestClient(create_app(client.app.state.settings)) as mixed:
+        assert mixed.get("/api/topology", params={"incident_id": "INC-0043"}).json() == {
+            "devices": [],
+            "links": [],
+        }
         assert mixed.get("/api/incidents/INC-0043/report").status_code == 200

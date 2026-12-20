@@ -1,10 +1,10 @@
-# מפתח 2 · מסמכים וזיכרון
+# Documents
 
-קראו את [משימות היום](../../../../docs/tasks/02-knowledge.md) ואת [הכללים המשותפים](../../../../AGENTS.md).
+Read [the shared rules](../../../../AGENTS.md) first.
 
-- בעלות על `app/modules/knowledge`, `contracts/knowledge.py`, `frontend/src/features/knowledge`. נקודת החיבור היא `build(settings, db)` שמחזירה `KnowledgeProvider`.
-- קבצים מתקבלים דרך ה־API הקיים. השתמשו ב־ID של היישום ולא בשם הקובץ כנתיב אחסון. שמרו על מגבלת גודל, קידוד וסיומות נתמכות. התייחסו לטקסט כמידע לציטוט בלבד.
-- בחיפוש לפי תקרית אפשר להחזיר רק מסמכים גלובליים ומסמכים מאותה תקרית. בדקו את הסינון גם בצד השרת. החזירו שם, מזהה וקטע מקור. מחיקה מסירה גם כל מקטע משויך.
-- כל שינוי טבלאות עובר במיגרציה משלכם בתיאום עם מפתח 5. שמרו אפשרות לדמו ב־SQLite. אם נדרש אינדקס וקטורי אִפשרו אותו ב־PostgreSQL בנפרד.
-- בפרונט השתמשו ב־`knowledgeQueries` וב־`useDocumentActions`. אחרי כתיבה רעננו גם חיפושים רלוונטיים ודוחות מושפעים. בקשו ממפתח 3 שינויים במסגרת המסך.
-- כתבו `backend/tests/test_knowledge.py`. בדקו מסמכים בעברית, מסמך ללא התאמה, הסרת מקור וציטוט בשיחה עם מפתח 1. הפעילו `KNOWLEDGE_MODE=real make dev` לבדיקת התחום.
+- Search returns documents of the same incident and global ones, and nothing else. Filter in the query, before ranking.
+- A result carries the document's ID, name and the passage it came from, so an answer can cite it.
+- Deleting a document removes everything derived from it. A deleted source must not be cited again.
+- Label past incidents as history. They suggest what to check and do not prove a cause.
+- The runbook is in Hebrew. Search must find a word with a prefix, such as "לאופטיקה" for "אופטיקה".
+- Everything has to work on SQLite. Word search is enough for today, and vector search is out of scope.

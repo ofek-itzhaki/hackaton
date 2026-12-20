@@ -3,6 +3,7 @@ import re
 
 from app.contracts.agent import Answer, Evidence, Finding, Report, Step
 from app.contracts.knowledge import Search
+from app.core.errors import InvalidInput
 
 THOUGHTS = [
     "Is it one server or both?",
@@ -13,27 +14,28 @@ THOUGHTS = [
 ]
 
 
-class MockAgent:
-    """Deterministic explanations of recorded measurements. Never calls a model."""
+class RulesAgent:
+    """Explains a snapshot with fixed rules. Works offline and never calls a model."""
 
-    delay = 0.0
-
-    def __init__(self, knowledge):
+    def __init__(self, knowledge, step_seconds=0.0):
         self.knowledge = knowledge
+        self.step_seconds = step_seconds
 
     async def investigate(self, incident, snapshot):
-        for i, finding in enumerate(self.report(incident, snapshot).findings):
+        report = self.report(incident, snapshot)
+        for i, finding in enumerate(report.findings):
             yield Step(type="agent.thinking", step=i, label=THOUGHTS[i])
-            await asyncio.sleep(self.delay / 3)
+            await asyncio.sleep(self.step_seconds / 3)
             yield Step(type="tool.started", step=i, label=finding.tool)
-            await asyncio.sleep(self.delay * 2 / 3)
+            await asyncio.sleep(self.step_seconds * 2 / 3)
             yield Step(type="tool.completed", step=i, label=finding.title, detail=finding.text)
+        yield report
 
     def report(self, incident, snapshot):
         ha = snapshot.gateway["CP-02"] == "down"
         point = snapshot.samples[1 if ha else 4]
         local = point.local_wait_ms > 0
-        evidence = {c["tool"]: c["expected"] for c in snapshot.calls}
+        evidence = {c["tool"]: c["result"] for c in snapshot.calls}
         findings = []
 
         def add(title, text, tool, fallback, question, answer):
@@ -123,6 +125,7 @@ class MockAgent:
         )
         return Report(
             incident_id=incident.id,
+            scenario=incident.scenario,
             findings=findings,
             recovery="At +90 s, CP-02 returned to standby and synchronized."
             if ha
@@ -188,7 +191,7 @@ class MockAgent:
         if question.at_s is not None:
             at = next((s for s in snapshot.samples if s.t_s == question.at_s), None)
             if not at:
-                raise ValueError("Unknown sample")
+                raise InvalidInput("Unknown sample")
             refs.insert(0, Evidence(title=f"sample +{at.t_s}s", result=at.model_dump()))
             ans = (
                 f"At +{at.t_s} s · A {at.probe_a_ms} ms, B {at.probe_b_ms} ms. Incident review · "

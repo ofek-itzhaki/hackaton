@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 
 from app.contracts.integrations import Snapshot, Source
-from app.core.dependencies import services
+from app.core.dependencies import case_file, services
 
 router = APIRouter(tags=["integrations"])
 
@@ -12,6 +12,5 @@ def integrations(request: Request) -> list[Source]:
 
 
 @router.get("/incidents/{incident_id}/snapshot")
-def snapshot(request: Request, incident_id: str) -> Snapshot:
-    deps = services(request)
-    return deps.integrations.snapshot(deps.incidents.get(incident_id))
+async def snapshot(request: Request, incident_id: str) -> Snapshot:
+    return (await case_file(services(request), incident_id))[1]

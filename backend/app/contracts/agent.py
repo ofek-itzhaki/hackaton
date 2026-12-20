@@ -3,7 +3,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-from .incidents import Incident
+from .incidents import Incident, Scenario
 from .integrations import Snapshot
 from .topology import Topology
 
@@ -36,8 +36,16 @@ class Finding(BaseModel):
 
 class Report(BaseModel):
     incident_id: str
+    # The investigation that produced it. Empty before the first one ends.
+    run_id: str | None = None
+    status: Literal["pending", "partial", "complete", "failed"] = "complete"
+    # Empty while pending. Otherwise exactly five, in the order the map visits them:
+    # impact, gateways, network, storage, decision. A check that was not made says so.
     findings: list[Finding]
     recovery: str
+    scenario: Scenario = "unknown"
+    # Checks that could not be completed, in words for the person on call.
+    missing: list[str] = Field(default_factory=list)
     confirmed_cause: str | None = None
 
 
@@ -51,8 +59,14 @@ class Step(BaseModel):
 
 
 class AgentProvider(Protocol):
-    def investigate(self, incident: Incident, snapshot: Snapshot) -> AsyncIterator[Step]: ...
-    def report(self, incident: Incident, snapshot: Snapshot) -> Report: ...
+    def investigate(self, incident: Incident, snapshot: Snapshot) -> AsyncIterator[Step | Report]:
+        """Yields each step as it happens and ends with one Report, which the router stores."""
+        ...
+
+    def report(self, incident: Incident, snapshot: Snapshot) -> Report:
+        """What to show before a stored report exists. Never calls a model or a tool."""
+        ...
+
     async def chat(
         self, question: ChatRequest, report: Report, snapshot: Snapshot, topology: Topology
     ) -> Answer: ...

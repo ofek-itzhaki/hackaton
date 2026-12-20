@@ -4,7 +4,8 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-Scenario = Literal["network", "ha", "server"]
+# A new incident is "unknown" until the evidence classifies it.
+Scenario = Literal["network", "ha", "server", "unknown"]
 
 
 class Start(BaseModel):
@@ -25,8 +26,12 @@ class Incident(BaseModel):
     severity: Literal["critical", "warning"]
     status: Literal["open", "resolved"]
     opened_at: str
-    # The recorded simulation. An investigation is identified by latest_run.id.
-    run_id: str
+    # What the alert named. Empty when the alert did not say.
+    component: str | None = None
+    service: str | None = None
+    path: Literal["a", "b", "shared"] | None = None
+    # The measured run. An investigation is identified by latest_run.id.
+    telemetry_run_id: str | None = None
     # "Under investigation" is derived from latest_run.status == "running".
     latest_run: Run | None = None
 

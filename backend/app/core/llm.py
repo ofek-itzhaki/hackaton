@@ -1,0 +1,166 @@
+"""The language model, as the product uses it. Prompts and decisions belong to modules/agent.
+
+tools = telemetry_tools(reader, {"servers_compare_writes"}, until_s=120)
+async for message in llm.run(SYSTEM, question, tools, Conclusion):
+    ...                                  # see LLM.run
+conclusion = message.parsed_output       # a Conclusion
+"""
+
+from collections.abc import AsyncIterator, Callable, Iterable
+from contextlib import contextmanager
+from functools import cached_property
+from typing import TypeVar
+
+from anthropic import APIError, AsyncAnthropic, AuthenticationError
+from anthropic.lib.tools import BetaAsyncFunctionTool, ToolError, beta_async_tool
+from pydantic import BaseModel
+
+from app.contracts.telemetry import ToolResult
+from app.core.config import Settings
+from app.core.errors import Unavailable
+from app.core.telemetry import TelemetryError, TelemetrySession
+
+NO_CREDENTIALS = "No working credentials for the language model. Set LLM_API_KEY in .env"
+T = TypeVar("T", bound=BaseModel)
+
+
+class LLMError(Unavailable):
+    """The model did not finish. The message is safe to show."""
+
+
+class LLM:
+    def __init__(self, settings: Settings, http_client=None):
+        self.settings = settings
+        self.http_client = http_client
+
+    @cached_property
+    def client(self) -> AsyncAnthropic:
+        key = self.settings.llm_api_key
+        return AsyncAnthropic(
+            api_key=key.get_secret_value() if key else None,
+            timeout=self.settings.agent_timeout_s,
+            max_retries=1,
+            http_client=self.http_client,
+        )
+
+    async def close(self):
+        if "client" in self.__dict__:
+            await self.client.close()
+
+    async def check(self) -> str:
+        """Verifies credentials and model access. Does not generate tokens."""
+        with _safe_errors():
+            return (await self.client.models.retrieve(self.settings.llm_model)).id
+
+    def _request(self, system: str, prompt: str):
+        return {
+            "model": self.settings.llm_model,
+            "max_tokens": 16000,
+            "system": system,
+            "messages": [{"role": "user", "content": prompt}],
+            "output_config": {"effort": self.settings.llm_effort},
+            "cache_control": {"type": "ephemeral"},
+            # A refused request continues on the model Anthropic recommends for it.
+            "betas": ["server-side-fallback-2026-07-01"],
+            "fallbacks": "default",
+        }
+
+    async def ask(self, system: str, prompt: str, output: type[T]) -> T:
+        """One question, one typed answer, no tools."""
+        with _safe_errors():
+            message = await self.client.beta.messages.parse(
+                **self._request(system, prompt), output_format=output
+            )
+        return _finished(message).parsed_output
+
+    async def run(
+        self,
+        system: str,
+        prompt: str,
+        tools: Iterable[BetaAsyncFunctionTool],
+        output: type[BaseModel],
+    ) -> AsyncIterator:
+        """Lets the model choose tools until it returns an `output`.
+
+        Yields a message when the model answers and, if it asked for tools, the same message
+        again as soon as they ran. Report progress from `on_result` after each yield.
+        """
+        runner = self.client.beta.messages.tool_runner(
+            **self._request(system, prompt),
+            tools=list(tools),
+            output_format=output,
+            max_iterations=self.settings.agent_max_turns,
+        )
+        message = None
+        with _safe_errors():
+            async for message in runner:
+                yield message
+                if await runner.generate_tool_call_response():
+                    yield message
+        _finished(message)
+
+
+@contextmanager
+def _safe_errors():
+    """Provider errors can quote the request. Keep them in the log, not in the response."""
+    try:
+        yield
+    except AuthenticationError as exc:
+        raise LLMError(NO_CREDENTIALS) from exc
+    except APIError as exc:
+        raise LLMError("The language model is unavailable") from exc
+    except TypeError as exc:
+        # What the SDK raises when it finds no credentials at all.
+        if "authentication" not in str(exc):
+            raise
+        raise LLMError(NO_CREDENTIALS) from exc
+
+
+def _finished(message):
+    reason = message.stop_reason if message else None
+    if reason != "end_turn" or message.parsed_output is None:
+        raise LLMError(
+            {
+                "refusal": "The model declined the request",
+                "max_tokens": "The answer was too long",
+                "tool_use": "The check limit was reached",
+            }.get(reason, "The model returned no answer")
+        )
+    return message
+
+
+def telemetry_tools(
+    telemetry: TelemetrySession,
+    allow: Iterable[str],
+    until_s: int,
+    on_result: Callable[[str, dict, ToolResult | TelemetryError], None] | None = None,
+) -> list[BetaAsyncFunctionTool]:
+    """Turns allowed read tools into model tools that cannot look past `until_s`.
+
+    Without the limit a tool reads the present, where a short fault is already over.
+    """
+
+    def wrap(name):
+        tool = telemetry.tools[name]
+
+        async def call(**arguments):
+            asked = arguments.get("at_s")
+            arguments["at_s"] = until_s if asked is None else min(asked, until_s)
+            try:
+                result = await telemetry.call(name, **arguments)
+            except TelemetryError as exc:
+                if on_result:
+                    on_result(name, arguments, exc)
+                raise ToolError(str(exc)) from exc
+            if on_result:
+                on_result(name, arguments, result)
+            return result.model_dump_json()
+
+        return beta_async_tool(
+            call, name=name, description=tool.description, input_schema=tool.inputSchema
+        )
+
+    allowed = sorted(set(allow))
+    if unknown := [name for name in allowed if name not in telemetry.tools]:
+        raise ValueError(f"Not read tools: {', '.join(unknown)}")
+    return [wrap(name) for name in allowed]

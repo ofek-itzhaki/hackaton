@@ -1,4 +1,4 @@
-const backend = process.env.RELAY_API_URL || "http://127.0.0.1:8000";
+const backend = process.env.RELAY_API_URL || "http://127.0.0.1:8010";
 export default {
   devIndicators: false,
   agentRules: false,

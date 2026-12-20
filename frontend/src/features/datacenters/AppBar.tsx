@@ -29,7 +29,7 @@ export function AppBar({ children }: { children?: ReactNode }) {
         </nav>
       )}
       <span className="spacer" />
-      <span className="demo">Simulation</span>
+      <span className="demo">Lab data</span>
     </header>
   );
 }

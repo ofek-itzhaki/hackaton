@@ -1,10 +1,20 @@
-# מפתח 5 · DC ב׳, התראות, חקירות ודוחות
+# Alerts and incidents
 
-קראו את [משימות היום](../../../../docs/tasks/05-incidents.md) ואת [הכללים המשותפים](../../../../AGENTS.md).
+Read [the shared rules](../../../../AGENTS.md) first.
 
-- בעלות על `modules/incidents`, `contracts/incidents.py`, `modules/integrations/checkpoint.py` ו־`frontend/src/features/incidents`. תיאום סדר מיגרציות עם מפתח 2. נקודת החיבור היא `build(settings, db)` שמחזירה `IncidentProvider`.
-- חלקכם בשרתים הוא תרגום התראות שרתים לאירועים, שיוך לפי מזהה ושירות, ומעקב אחרי התאוששות. קבלו את המדידות ממפתח 4. אל תכתבו קורא מדדים נוסף.
-- קלט Grafana עובר אימות. התראת firing חוזרת מקבלת את אותה הרצה. resolved מקושרת לאירוע מתאים. הימנעו מברירת המחדל של תרחיש הרשת במצב אמיתי.
-- הבדילו בין `Incident.run_id` שמזהה הקלטת סימולציה ל־`Run.id` שמזהה חקירה ביישום. שמרו סדר עולה של `seq` בכל הרצה ואירוע סיום יחיד. בדקו ניתוק והתחברות עם `Last-Event-ID`.
-- תיאום עם מפתח 1 על קבלת עדכוני כלים ודוח סופי. אל תציגו צעדים מוקלטים כאילו בוצעו כעת. ל־Check Point בדקו מצב שני החברים וסנכרון. Standby תקין אינו תקלה.
-- הוסיפו `backend/tests/test_incidents.py`. בדקו webhook כפול, התראת שרת, שגיאת ספק וחידוש SSE. הפעילו `INCIDENTS_MODE=real make dev` לאחר מימוש.
+**Grafana alerts**
+- A real alert has no `incident_id`. It has `alertname`, `severity`, `component`, and sometimes `port` or `svc`. See `scripts/alert.py`.
+- Today an alert without `incident_id` is attached to INC-0043. This is a leftover of the demo and the first thing to replace.
+- One fault sends several alerts. Attach them to the one open incident of the same site and path, and start one investigation.
+- Store every alert in the `alerts` table, also when it matches nothing. Never attach an unknown alert to a default incident.
+- A repeated delivery returns the same run. The `dedup` column enforces it.
+- A new incident starts as `unknown`. The investigation classifies it.
+
+**Recovery**
+- A `resolved` alert does not prove recovery. Grafana also sends it when measurements stop.
+- Resolve an incident after three consecutive healthy samples.
+
+**Runs and events**
+- `seq` rises by one within a run, and the last event is `investigation.completed` or `investigation.failed`. A client reconnects with `Last-Event-ID`.
+- Save the report before the last event. That event makes the screen read it.
+- A restart stops running investigations and marks them failed.

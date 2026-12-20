@@ -6,9 +6,9 @@
 backend/app/
   main.py                  FastAPI + lifespan
   contracts/               Pydantic models and Protocols
-  core/                    settings, database, dependency wiring
+  core/                    settings, wiring, telemetry, model, storage, errors
   modules/<domain>/        router.py, service.py, optional models.py
-  mocks/                   deterministic providers and fixtures
+  data/                    recorded runs and starter documents
 backend/migrations/        Alembic
 frontend/src/
   app/                     layout, providers, entry point, styles
@@ -23,22 +23,30 @@ docs/tasks/                personal checklists and integration times
 
 שרת אחד מחבר חמישה תחומים. הקריאות בין המודולים הן קריאות Python דרך ממשקים. פרטי HTTP מרוכזים בנתבים. שירות חיצוני יכול להיכנס דרך מחבר בתחום שלו.
 
-## החלפת mock אחד
+## הוספת פיצ׳ר מתחילתו ועד סופו
 
-1. פתחו את החוזה ב־`backend/app/contracts`, את המימוש לדוגמה ב־`backend/app/mocks` ואת קובץ ההנחיות של התחום. חפשו את המתודות הנדרשות ב־Protocol ואת צורת הפלט במודלי Pydantic.
-2. כתבו מחלקה בתחום שלכם והחזירו אותה מהפונקציה `build` ב־`modules/<domain>/service.py`. השאירו את החתימה הקיימת. החיבור כבר רשום ב־`core/dependencies.py`. אם צריך ספק חיצוני, הגדירו את הגדרותיו בצד השרת בלבד.
-3. לדוגמה, לאחר מימוש ידע, הריצו `KNOWLEDGE_MODE=real make dev`. שאר התחומים ממשיכים עם נתוני דמה. בדקו את `/api/health`. אם נדרש SDK של סוכן, אפשר להתקין `cd backend && uv sync --frozen --extra agents`. ברירת המחדל אינה דורשת SDK.
-4. בדקו עם ספק דמה מבודד. דוגמה ב־`backend/tests/test_relay.py` בפונקציה `test_one_provider_can_be_replaced`. לפני שילוב שינויים בחוזה הפעילו `make types`, `make test`, `make lint`. אחראי האינטגרציה מחדש את הטיפוסים לאחר המיזוג.
+1. מגדירים את הקלט והפלט ב־`contracts/` ומריצים `make types`.
+2. מרחיבים את `modules/<domain>/service.py`. הקוד שם כבר עובד, ולכן משפרים אותו במקום. פונקציית `build` בסוף הקובץ מקבלת את ההגדרות והשירותים המשותפים.
+3. מוסיפים נתיב ב־`router.py` ובדיקה ב־`backend/tests/`.
+4. מוסיפים שאילתה ותצוגה ב־`frontend/src/features/<domain>/`.
+5. בודקים בדפדפן ומריצים `make check`.
 
-| משתנה | פרוטוקול | פרמטרים של build | תפקיד |
-|---|---|---|---|
-| AGENT_MODE | AgentProvider | settings, knowledge | דוח ותשובה עם ראיות |
-| KNOWLEDGE_MODE | KnowledgeProvider | settings, db | קובץ, חיפוש ומחיקה |
-| INTEGRATIONS_MODE | IntegrationProvider | settings | תצפיות שרת, מתג, אחסון ושער |
-| TOPOLOGY_MODE | TopologyProvider | settings | המרת snapshot למכשירים וקשרים |
-| INCIDENTS_MODE | IncidentProvider | settings, db | תקריות, הרצות ויומן |
+| רוצים | משתמשים ב־ |
+|---|---|
+| לקרוא מדידה | `async with telemetry.session() as reader` ואז `reader.call(name, at_s=...)` |
+| לתת למודל לבחור בדיקות | `telemetry_tools(...)` יחד עם `llm.run(...)` |
+| לשאול את המודל שאלה אחת | `llm.ask(system, prompt, Output)` |
+| לשמור או לקרוא תוצאה | `core/archive.py` |
+| להחזיר שגיאה צפויה | `NotFound`, ‏`InvalidInput` או `Unavailable` מ־`core/errors.py` |
+| לבדוק בלי רשת | `recorded_telemetry` ו־`scripted_llm` מ־`tests/fakes.py` |
 
-כדי לשמור הגדרות בין הרצות אפשר להעתיק את `.env.example` ל־`.env` בשורש. משתני סביבה מקבלים עדיפות. לא מעלים את הקובץ ל־Git. `API_PORT` ו־`WEB_PORT` הם משתני shell של סקריפט ההרצה. ערך `MOCK_STEP_SECONDS` שולט במשך המדומה של כל בדיקה, 3 שניות כברירת מחדל.
+דוגמה עובדת לכל אלה נמצאת ב־`backend/tests/test_platform.py`.
+
+לקוח המודל מאפשר ל־Anthropic להעביר למודל חלופי בקשה שהמודל הראשון סירב לה. כדי לבטל, הסירו את `fallbacks` ואת `betas` מ־`core/llm.py`.
+
+### הגדרות
+
+מעתיקים את `.env.example` ל־`.env` ומשנים רק מה שצריך. משתני סביבה מקבלים עדיפות, והקובץ לא עולה ל־Git. `API_PORT`, ‏`WEB_PORT`, ‏`API_HOST` ו־`TELEMETRY_DIR` מוגדרים בטרמינל. `make doctor` מציג מה זמין, ו־`GET /api/readiness` מחזיר את אותו מידע לשרת פעיל.
 
 ## הממשק בין האתר לשרת
 
@@ -54,9 +62,9 @@ docs/tasks/                personal checklists and integration times
 | הפעלה | `POST /api/webhooks/grafana` או `POST /api/investigations` |
 | מעקב | `GET /api/incidents/{id}/runs`, `GET /api/investigations/{run_id}/events` ואז `GET /api/investigations/{run_id}/stream?after=…` |
 
-`Incident.run_id` מתייחס להקלטת המדידות. `Run.id` הוא המזהה הייחודי של חקירה ביישום. האירועים מקבלים `seq` עולה. בחיבור מחדש נלקח הגבוה מבין `after` ו־`Last-Event-ID`. בדמו יש התחלה, חמש בדיקות עם מחשבה (`agent.thinking`), התחלה וסיום, ולבסוף סיום או כשל. הסוכן מפיק את העדכונים ב־`AgentProvider.investigate`, ומודול התקריות ממספר ושומר אותם. ‏`Incident.status` הוא `open` או `resolved`; ‏״בחקירה״ נגזר מ־`latest_run.status`. התראת firing חדשה פותחת את התקרית, ו־resolved סוגרת אותה. הרצות ברקע תלויות בתהליך המקומי. עצירתו באמצע חקירה אינה מחדשת את העבודה. בהפעלה הבאה ספק ה־mock מסמן את ההרצה ככשל.
+`telemetry_run_id` מזהה את ריצת המדידות. `Run.id` הוא המזהה הייחודי של חקירה ביישום. האירועים מקבלים `seq` עולה. בחיבור מחדש נלקח הגבוה מבין `after` ו־`Last-Event-ID`. בדמו יש התחלה, חמש בדיקות עם מחשבה (`agent.thinking`), התחלה וסיום, ולבסוף סיום או כשל. הסוכן מפיק את העדכונים ב־`AgentProvider.investigate`, ומודול התקריות ממספר ושומר אותם. ‏`Incident.status` הוא `open` או `resolved`; ‏״בחקירה״ נגזר מ־`latest_run.status`. התראת firing חדשה פותחת את התקרית, ו־resolved סוגרת אותה. הרצות ברקע תלויות בתהליך המקומי. עצירתו באמצע חקירה אינה מחדשת את העבודה. בהפעלה הבאה ההרצה מסומנת ככשל.
 
-בממשק שהועבר מהדמו יש שש עמדות ציוד במיקומים קבועים. לכל תרחיש נדרשים חמישה ממצאים לפי הסדר השפעה, שערים, מתגים, אחסון והחלטה. השחזור קורא דגימות 0, 3, 4, 7 ברשת ובשרת, ו־0, 1, 3 בתרחיש HA. שילוב נתונים חיים דורש התאמה לחוזה הזה או מעבר משותף לבחירת דגימות לפי זמן. מקור האמת לדוגמאות הוא `backend/app/mocks/fixtures`.
+בממשק שהועבר מהדמו יש שש עמדות ציוד במיקומים קבועים. לכל תרחיש נדרשים חמישה ממצאים לפי הסדר השפעה, שערים, מתגים, אחסון והחלטה. השחזור קורא כרגע דגימות לפי מיקומן. [משימה 3.2](tasks/03-screen.md) מעבירה אותו לנקודות הזמן ב־`snapshot.marks`. ההקלטות נמצאות ב־`backend/app/data`.
 
 ## הוספת שאילתה לפרונט
 
@@ -85,8 +93,8 @@ make db-upgrade
 make dev
 ```
 
-החיבור והסיסמה מיועדים לסביבה מקומית בלבד. הנתונים מאוחסנים ב־volume. לעצירת המסד הפעילו `docker compose stop db`. לחזרה לברירת המחדל הריצו `unset DATABASE_URL`. `make mock` תמיד בוחר SQLite. המיגרציה הראשונה מכינה את ההרחבה ב־PostgreSQL. החיפוש המדומה מבוסס מילים. אין הפקת embeddings בבסיס הנוכחי.
+החיבור והסיסמה מיועדים לסביבה מקומית בלבד. הנתונים מאוחסנים ב־volume. לעצירת המסד הפעילו `docker compose stop db`. לחזרה לברירת המחדל הריצו `unset DATABASE_URL`. `make demo` תמיד בוחר SQLite. המיגרציה הראשונה מכינה את ההרחבה ב־PostgreSQL. החיפוש מבוסס מילים. אין הפקת embeddings בבסיס הנוכחי.
 
 ## בדיקות לפני מסירה
 
-הריצו `make lint test build`. לאחר מכן הריצו את השרת והפעילו `make e2e` בטרמינל נוסף. שגיאת טיפוסים אחרי שינוי API מחייבת בדיקת ההבדל במפרט והרצת `make types`. אם שינוי לא מופיע ב־`make mock`, בדקו אם הוא בוצע בספק האמיתי שנטען רק ב־`make dev`.
+הריצו `make check`. לאחר מכן הריצו את השרת והפעילו `make e2e` בטרמינל נוסף. שגיאת טיפוסים אחרי שינוי API מחייבת בדיקת ההבדל במפרט והרצת `make types`. `make demo` לא טוען שינויים בשרת תוך כדי עבודה. לפיתוח משתמשים ב־`make dev`.

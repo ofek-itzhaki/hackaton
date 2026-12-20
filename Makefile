@@ -1,4 +1,4 @@
-.PHONY: setup dev mock seed db-upgrade types lint test build e2e
+.PHONY: doctor telemetry telemetry-record alert check setup dev demo seed db-upgrade types lint test build e2e
 setup:
 	cd backend && uv sync --frozen
 	pnpm --dir frontend install --frozen-lockfile
@@ -6,8 +6,22 @@ setup:
 dev:
 	backend/.venv/bin/python scripts/dev.py
 
-mock:
-	backend/.venv/bin/python scripts/dev.py --mock
+demo:
+	backend/.venv/bin/python scripts/dev.py --demo
+
+telemetry:
+	@python3 scripts/telemetry.py
+
+telemetry-record:
+	backend/.venv/bin/python scripts/telemetry.py record
+
+alert:
+	@backend/.venv/bin/python scripts/alert.py $(or $(CASE),network)
+
+doctor:
+	@cd backend && .venv/bin/python -m app.doctor
+
+check: lint test build
 
 db-upgrade:
 	cd backend && .venv/bin/alembic upgrade head
