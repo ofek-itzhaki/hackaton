@@ -40,7 +40,8 @@ it("ends with the terminal event even if the run row is stale", () => {
 
 it("reads the incident and its library from the address", () => {
   expect(parseRoute("")).toEqual({ page: "home" });
-  expect(parseRoute("#dc/DC-01")).toEqual({ page: "datacenter", id: "DC-01" });
+  // Addresses of the removed datacenter pages lead to the newest chat.
+  expect(parseRoute("#dc/DC-01")).toEqual({ page: "home" });
   expect(parseRoute("#incident/INC-0043/library")).toEqual({
     page: "incident",
     id: "INC-0043",

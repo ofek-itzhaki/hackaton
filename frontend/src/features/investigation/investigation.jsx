@@ -20,11 +20,9 @@ import { TreeView } from "@/components/ui/tree-view";
 
 const vendors = ["Check Point", "Cisco Nexus", "NetApp"];
 export const panels = {
-  knowledge: "Knowledge",
+  knowledge: "Used by Atlas",
   sources: "Sources & servers",
-  runs: "Investigations",
-  checks: "Recorded checks",
-  report: "Incident report",
+  report: "Report",
   snapshot: "Compare samples",
   devices: "Device explorer",
   notes: "Shift handoff",
@@ -124,7 +122,7 @@ export function DeviceMenu({ children, devices, go, hold }) {
     </ContextMenu>
   );
 }
-export function Options({ inspect, hold }) {
+export function Options({ inspect, hold, again }) {
   return (
     <DropdownMenu
       align="end"
@@ -147,19 +145,13 @@ export function Options({ inspect, hold }) {
         </button>
       )}
       items={[
-        "devices",
-        "snapshot",
-        "checks",
-        "knowledge",
-        "sources",
-        "runs",
-        "notes",
-        "report",
-      ].map((id) => ({
-        label: panels[id],
-        divider: id === "notes",
-        onSelect: () => inspect(id),
-      }))}
+        ...["devices", "snapshot", "sources", "notes"].map((id) => ({
+          label: panels[id],
+          divider: id === "notes",
+          onSelect: () => inspect(id),
+        })),
+        ...(again ? [{ label: "Check again", onSelect: again }] : []),
+      ]}
     />
   );
 }
@@ -168,27 +160,29 @@ export function MapOptions({ prefs, setPrefs }) {
     anchor = useRef();
   return (
     <div className="map-options">
-      <button
-        className="ctrl"
+      <Button
+        variant="secondary"
+        size="sm"
         aria-label="Map settings"
         title="Map settings"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         ref={anchor}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 20 20"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          fill="white"
-        >
-          <path d="M1 6h18M1 14h18" />
-          <circle cx="6" cy="6" r="2.5" />
-          <circle cx="14" cy="14" r="2.5" />
-        </svg>
-      </button>
+        icon={
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 20 20"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            fill="white"
+          >
+            <path d="M1 6h18M1 14h18" />
+            <circle cx="6" cy="6" r="2.5" />
+            <circle cx="14" cy="14" r="2.5" />
+          </svg>
+        }
+      />
       <Popover
         width={246}
         anchor={anchor}

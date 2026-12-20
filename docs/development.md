@@ -23,6 +23,10 @@ docs/tasks/                personal checklists and integration times
 
 שרת אחד מחבר חמישה תחומים. הקריאות בין המודולים הן קריאות Python דרך ממשקים. פרטי HTTP מרוכזים בנתבים. שירות חיצוני יכול להיכנס דרך מחבר בתחום שלו.
 
+## לוגים
+
+אין עדיין מקור לוגים אמיתי. `modules/integrations/logs.py` גוזר שורות לוג מהמדידות שב־`Snapshot`: כל שורה היא שינוי שנמדד בין שתי דגימות. `AgentProvider.ask_infrastructure` מקבל את השורות ועונה על שאלה שאינה קשורה לתקרית. ב־`RulesAgent` הסינון הוא לפי שם רכיב, אתר ומילות מפתח בעברית ובאנגלית. מי שמממש סוכן אמיתי צריך לממש גם את הפעולה הזו.
+
 ## הוספת פיצ׳ר מתחילתו ועד סופו
 
 1. מגדירים את הקלט והפלט ב־`contracts/` ומריצים `make types`.
@@ -54,13 +58,15 @@ docs/tasks/                personal checklists and integration times
 
 | שימוש | נתיבים עיקריים |
 |---|---|
-| בחירת DC | `GET /api/datacenters` ואז `GET /api/incidents?datacenter_id=…` |
-| פתיחת תקרית | `GET /api/incidents/{id}` ובמקביל `/api/incidents/{id}/report`, `/api/incidents/{id}/snapshot` ו־`/api/topology?incident_id=…` |
+| רשימת התקריות | `GET /api/incidents`, נקרא מחדש כל 2 שניות. כולל את ההרצה האחרונה של כל תקרית |
+| פתיחת תקרית | במקביל `GET /api/incidents/{id}/report`, `/api/incidents/{id}/snapshot` ו־`/api/topology?incident_id=…` |
 | תצפיות | `GET /api/integrations` ו־`GET /api/devices/{device_id}?incident_id=…` |
 | צ׳אט | `POST /api/chat` עם `incident_id`, `question`, `context` ו־`at_s` אופציונלי |
+| הבדיקה הבאה | `POST /api/incidents/{incident_id}/next-check`. התשובה היא `Answer`. קריאות האופטיקה מדומות ונמצאות ב־`modules/agent/next_check.py` |
+| צ׳אט על התשתית | `POST /api/chat/infrastructure` עם `question`. ‏`GET /api/logs` מחזיר את שורות הלוג של כל האתרים |
 | מסמכים | `GET/POST /api/knowledge/documents`, מחיקה ב־`DELETE /api/knowledge/documents/{id}`, חיפוש ב־`POST /api/knowledge/search` |
 | הפעלה | `POST /api/webhooks/grafana` או `POST /api/investigations` |
-| מעקב | `GET /api/incidents/{id}/runs`, `GET /api/investigations/{run_id}/events` ואז `GET /api/investigations/{run_id}/stream?after=…` |
+| מעקב | `GET /api/investigations/{run_id}/events` ואז `GET /api/investigations/{run_id}/stream?after=…` |
 
 `telemetry_run_id` מזהה את ריצת המדידות. `Run.id` הוא המזהה הייחודי של חקירה ביישום. האירועים מקבלים `seq` עולה. בחיבור מחדש נלקח הגבוה מבין `after` ו־`Last-Event-ID`. בדמו יש התחלה, חמש בדיקות עם מחשבה (`agent.thinking`), התחלה וסיום, ולבסוף סיום או כשל. הסוכן מפיק את העדכונים ב־`AgentProvider.investigate`, ומודול התקריות ממספר ושומר אותם. ‏`Incident.status` הוא `open` או `resolved`; ‏״בחקירה״ נגזר מ־`latest_run.status`. התראת firing חדשה פותחת את התקרית, ו־resolved סוגרת אותה. הרצות ברקע תלויות בתהליך המקומי. עצירתו באמצע חקירה אינה מחדשת את העבודה. בהפעלה הבאה ההרצה מסומנת ככשל.
 
@@ -80,7 +86,7 @@ const preload = (id: string) => cache.prefetchQuery(incidentQueries.report(id))
 
 4. העלאה, מחיקה, הפעלת חקירה ושליחת שאלה מוגדרות ב־`mutations.ts`. חיפוש הוא query גם כשהתעבורה ב־POST. רעננו בהצלחה רק מפתחות מושפעים. דוגמה ב־`features/knowledge/mutations.ts`.
 5. `Providers` יוצר לקוח יציב. ברירת המחדל היא 30 שניות עד התיישנות, 5 דקות לשמירת מידע לא פעיל וניסיון חוזר אחד בשגיאת רשת או שרת. אין ניסיון כתיבה חוזר אוטומטי. בחירה, טיוטה והגדלת מפה נשארות במצב התצוגה.
-6. `features/incidents/stream.ts` משלב שורות SSE במטמון, מסיר כפילויות וסוגר חיבור בעת יציאה. יומן חלקי נטען מחדש כשפותחים את הפאנל. הרשימה ב־Runs והחיווי שלידה קוראים אותו מפתח.
+6. `features/incidents/stream.ts` משלב שורות SSE במטמון, מסיר כפילויות וסוגר חיבור בעת יציאה. יומן חלקי נטען מחדש כשפותחים את הפאנל. הרשימה בצד, התקרית הפתוחה וההרצה שלה נקראות מאותו מפתח. ‏`calls.ts` מזהה קריאה חדשה לפי מזהה התקרית ו־`opened_at`.
 
 ## מסד נתונים
 

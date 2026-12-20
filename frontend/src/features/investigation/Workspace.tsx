@@ -1,75 +1,224 @@
-import { useQuery } from "@tanstack/react-query";
-import { links, useRoute } from "@/lib/route";
+import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { EmptyState } from "@/components/ui/empty-state";
+import { links, parseRoute, useRoute } from "@/lib/route";
 import type { Schema } from "@/lib/api";
-import { AppBar } from "../datacenters/AppBar";
-import { DatacenterPage } from "../datacenters/DatacenterPage";
-import { HomePage } from "../datacenters/HomePage";
+import { InfrastructureChat } from "../agent/InfrastructureChat";
+import { CallFlight } from "../incidents/CallFlight";
+import { Sidebar } from "../incidents/Sidebar";
+import { useCalls, type Call } from "../incidents/calls";
 import { useInvestigation } from "../incidents/live";
 import { incidentQueries } from "../incidents/queries";
 import { integrationQueries } from "../integrations/queries";
 import { KnowledgePanel } from "../knowledge/KnowledgePanel";
 import { topologyQueries } from "../topology/queries";
+import { isEngaged, readThread, useChats } from "./thread";
 import Tour from "./tour";
 
 export default function Workspace() {
   const route = useRoute();
-  switch (route.page) {
-    case "library":
-      return (
-        <>
-          <AppBar />
-          <KnowledgePanel
-            back="Datacenters"
-            onBack={() => (location.hash = links.home)}
-          />
-        </>
-      );
-    case "datacenter":
-      return <DatacenterPage key={route.id} id={route.id} />;
-    case "incident":
-      // The key drops every answer that belongs to another incident.
-      return <Review key={route.id} id={route.id} library={route.library} />;
-    default:
-      return <HomePage />;
+  const list = useQuery(incidentQueries.list());
+  const [menu, setMenu] = useState(false);
+  const client = useQueryClient();
+  const chats = useChats();
+  const openId = route.page === "incident" ? route.id : undefined;
+  const incident = list.data?.find((i) => i.id === openId);
+  const { call, queue, stage, finish } = useCalls(list.data, openId);
+  const calling = list.data?.find((i) => i.id === call?.id);
+
+  // The address without an incident opens the newest chat.
+  const newest = list.data?.[0]?.id;
+  useEffect(() => {
+    if (route.page === "home" && newest)
+      location.replace(links.incident(newest));
+  }, [route.page, newest]);
+
+  // Every chat is ready before it is opened, so switching never shows a blank.
+  useEffect(() => {
+    for (const { id, latest_run } of list.data ?? []) {
+      const ignore = () => {};
+      client.ensureQueryData(incidentQueries.report(id)).catch(ignore);
+      client.ensureQueryData(integrationQueries.snapshot(id)).catch(ignore);
+      client.ensureQueryData(topologyQueries.map(id)).catch(ignore);
+      if (latest_run?.status === "completed")
+        client
+          .ensureQueryData(incidentQueries.events(latest_run.id))
+          .catch(ignore);
+    }
+  }, [client, list.data]);
+
+  // Atlas brings the reader along, unless they are in the middle of something.
+  function read() {
+    const here = parseRoute(location.hash);
+    if (!call || here.page === "library") return;
+    // A question about the infrastructure is not interrupted either.
+    if (here.page === "chat") {
+      const thread = readThread(here.id);
+      if (thread.messages.length || isEngaged(thread)) return;
+    }
+    const id = here.page === "incident" ? here.id : undefined;
+    const busy =
+      id &&
+      id !== call.id &&
+      ((here.page === "incident" && here.library) ||
+        isEngaged(readThread(id)) ||
+        incident?.latest_run?.status === "running");
+    if (busy) return id;
+    if (id !== call.id) location.hash = links.incident(call.id);
+    return call.id;
   }
+
+  return (
+    <div
+      className="shell"
+      data-dispatched={call?.stage === "away" ? "" : undefined}
+    >
+      <Sidebar
+        incidents={list.data}
+        error={list.error?.message}
+        calls={queue}
+        openId={openId}
+        library={route.page === "library"}
+        chats={chats}
+        chatId={route.page === "chat" ? route.id : undefined}
+        open={menu}
+        onClose={() => setMenu(false)}
+      />
+      <div className="stage">
+        <header className="topbar">
+          <button
+            type="button"
+            className="ctrl menu-button"
+            aria-label="Show incidents"
+            aria-expanded={menu}
+            aria-controls="incident-list"
+            onClick={() => setMenu(!menu)}
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            >
+              <path d="M4 7h16M4 12h16M4 17h10" />
+            </svg>
+          </button>
+          <b>
+            {route.page === "library"
+              ? "Library"
+              : route.page === "chat"
+                ? (chats.find((c) => c.id === route.id)?.title ?? "New chat")
+                : (incident?.title ?? "Relay")}
+          </b>
+        </header>
+        {route.page === "library" ? (
+          <KnowledgePanel />
+        ) : route.page === "chat" ? (
+          <InfrastructureChat key={route.id} id={route.id} />
+        ) : incident && route.page === "incident" ? (
+          // The key drops every answer that belongs to another incident.
+          <Review
+            key={incident.id}
+            incident={incident}
+            library={route.library}
+            call={call?.id === incident.id ? call : undefined}
+            onGreeted={() => call && finish(call.key)}
+          />
+        ) : (
+          <div className="loading">
+            {list.error ? (
+              <>
+                <p role="alert">{list.error.message}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void list.refetch()}
+                >
+                  Retry
+                </Button>
+              </>
+            ) : !list.data ? (
+              "Loading incidents…"
+            ) : openId ? (
+              <p>This incident does not exist.</p>
+            ) : (
+              list.data.length === 0 && (
+                <EmptyState title="No incidents" icon={null} />
+              )
+            )}
+          </div>
+        )}
+      </div>
+      {call && calling && (
+        <CallFlight
+          key={call.key}
+          call={call}
+          from={calling.datacenter_id}
+          hasDock={() => {
+            const here = parseRoute(location.hash);
+            return here.page === "incident" && !here.library;
+          }}
+          onLeave={() => stage("away")}
+          onRead={read}
+          onBack={() => {
+            const here = parseRoute(location.hash);
+            if (here.page === "incident" && here.id === call.id)
+              stage("greeting");
+            else finish(call.key);
+          }}
+        />
+      )}
+    </div>
+  );
 }
-function Review({ id, library }: { id: string; library: boolean }) {
-  const incident = useQuery(incidentQueries.detail(id));
+function Review({
+  incident,
+  library,
+  call,
+  onGreeted,
+}: {
+  incident: Schema["Incident"];
+  library: boolean;
+  call?: Call;
+  onGreeted: () => void;
+}) {
+  const { id } = incident;
   const report = useQuery(incidentQueries.report(id));
   const snapshot = useQuery(integrationQueries.snapshot(id));
   const topology = useQuery(topologyQueries.map(id));
-  const investigation = useInvestigation(id);
-  const queries = [incident, report, snapshot, topology];
+  const investigation = useInvestigation(incident, !!call);
+  const queries = [report, snapshot, topology];
   const error = queries.find((q) => q.error)?.error ?? investigation.error;
-  if (
-    !incident.data ||
-    !report.data ||
-    !snapshot.data ||
-    !topology.data ||
-    !investigation.ready
-  )
+  if (!report.data || !snapshot.data || !topology.data || !investigation.ready)
     return (
-      <>
-        <AppBar />
-        <div className="loading">
-          {error ? (
-            <>
-              <p role="alert">{error.message}</p>
-              <button onClick={() => queries.forEach((q) => void q.refetch())}>
-                Retry
-              </button>
-              <a href={links.home}>Datacenters</a>
-            </>
-          ) : (
-            "Loading evidence…"
-          )}
-        </div>
-      </>
+      <div className="loading">
+        {error ? (
+          <>
+            <p role="alert">{error.message}</p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => queries.forEach((q) => void q.refetch())}
+            >
+              Retry
+            </Button>
+          </>
+        ) : (
+          "Loading evidence…"
+        )}
+      </div>
     );
   return (
     <Tour
-      incident={incident.data satisfies Schema["Incident"]}
+      incident={incident}
       investigation={investigation}
+      callStage={call?.stage}
+      onGreeted={onGreeted}
       library={library}
       report={report.data}
       telemetry={snapshot.data}

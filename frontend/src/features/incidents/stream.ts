@@ -13,14 +13,13 @@ export function mergeEvent(rows: EventRow[] = [], event: EventRow) {
 export function useRunStream(run: Schema["Run"] | undefined, ready: boolean) {
   const client = useQueryClient();
   const runId = run?.id,
-    incident = run?.incident_id,
     active = run?.status === "running";
   useEffect(() => {
-    if (!runId || !incident || !ready) return;
+    if (!runId || !ready) return;
     const key = incidentKeys.events(runId);
     const rows = client.getQueryData<EventRow[]>(key);
     const refresh = () =>
-      client.invalidateQueries({ queryKey: incidentKeys.case(incident) });
+      client.invalidateQueries({ queryKey: incidentKeys.all });
     const terminal = rows
       ?.at(-1)
       ?.type.match(/^investigation\.(completed|failed)$/);
@@ -49,8 +48,8 @@ export function useRunStream(run: Schema["Run"] | undefined, ready: boolean) {
       }
     };
     es.onerror = () => {
-      void client.invalidateQueries({ queryKey: incidentKeys.runs(incident) });
+      void client.invalidateQueries({ queryKey: incidentKeys.list() });
     };
     return () => es.close();
-  }, [client, ready, runId, active, incident]);
+  }, [client, ready, runId, active]);
 }

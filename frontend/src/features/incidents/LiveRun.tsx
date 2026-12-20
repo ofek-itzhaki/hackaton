@@ -1,8 +1,6 @@
-import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ThinkingLoader } from "@/components/ui/thinking-loader";
-import { ToolCallCard } from "@/components/ui/tool";
 import { TypedAnswer } from "../investigation/TypedAnswer";
 import { CHECKS, type Investigation } from "./live";
 
@@ -15,114 +13,53 @@ const phases = [
   "Choosing the next step",
 ];
 
-/** The investigation as it happens: each thought, the tool it led to, the result. */
+/** The investigation as it happens, in one line of text and the current thought. */
 export function LiveRun({
   investigation: { state, checks, step, run },
-  expanded,
-  expand,
   start,
   starting,
-  error,
 }: {
   investigation: Investigation;
-  expanded: boolean;
-  expand: (open: boolean) => void;
   start: () => void;
   starting: boolean;
-  error?: string;
 }) {
   const done = checks.filter((c) => c.done).length;
   const running = state === "running";
-  const [before, setBefore] = useState(state);
-  const [finale, setFinale] = useState(false);
-  if (state !== before) {
-    setBefore(state);
-    setFinale(before === "running" && state === "completed");
-  }
-  const open = running || state === "failed" || expanded;
-  const tone = running ? "active" : state === "completed" ? "done" : "paused";
+  const now = checks.at(-1);
   return (
     <section
-      id="activity"
-      className={"run-state live-run " + tone}
+      className={"run-state live-run " + (running ? "active" : "paused")}
       aria-label="Atlas investigation"
-      data-finale={finale || undefined}
     >
       <div className="live-head">
-        {running || state === "completed" ? (
+        {running ? (
           <span className="run-title">
             <ThinkingLoader
               size="sm"
               variant="plain"
               phases={phases}
               phase={step}
-              done={!running}
-              doneLabel={done + " checks complete"}
             />
           </span>
         ) : (
-          <b>{state === "idle" ? "Not checked yet" : "Stopped"}</b>
+          <b>
+            {state === "idle"
+              ? "Not checked yet"
+              : "Stopped after " + done + " of " + CHECKS + " checks"}
+          </b>
         )}
         {running && (
           <Badge tone="purple" live>
             Live
           </Badge>
         )}
-        {state === "failed" && (
-          <Badge tone="warning">
-            {done} of {CHECKS}
-          </Badge>
-        )}
-        {state === "completed" && (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
-          >
-            {expanded ? "Hide" : "Details"}
-          </Button>
-        )}
       </div>
-      {running && (
-        <div className="run-meter" aria-hidden="true">
-          {Array.from({ length: CHECKS }, (_, i) => (
-            <i
-              key={i}
-              className={i < done ? "checked" : i === done ? "checking" : ""}
-            />
-          ))}
+      {running && now?.thought && (
+        <div className="live-thought" key={run?.id + "-" + now.step}>
+          <TypedAnswer text={now.thought} animate={!now.done} onDone={noop} />
         </div>
       )}
-      {open && checks.length > 0 && (
-        <ol className="live-log">
-          {checks.map((c) => (
-            <li key={run?.id + "-" + c.step}>
-              {c.thought && !(running && c.done) && (
-                <div className="live-thought">
-                  <TypedAnswer
-                    text={c.thought}
-                    animate={!c.done && running}
-                    onDone={noop}
-                  />
-                </div>
-              )}
-              {c.tool && (
-                <ToolCallCard
-                  name={c.tool}
-                  summary={c.title ?? "Checking…"}
-                  status={c.done ? "success" : running ? "running" : "error"}
-                  result={c.detail}
-                  error="Not finished."
-                  openOnError={false}
-                />
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {(state === "idle" || state === "failed") && (
+      {!running && (
         <Button loading={starting} onClick={start}>
           {state === "idle" ? "Start" : "Start again"}
         </Button>

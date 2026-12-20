@@ -5,6 +5,8 @@ from app.contracts.agent import Answer, Evidence, Finding, Report, Step
 from app.contracts.knowledge import Search
 from app.core.errors import InvalidInput
 
+from . import next_check
+
 THOUGHTS = [
     "Is it one server or both?",
     "Did a gateway fail over?",
@@ -12,6 +14,16 @@ THOUGHTS = [
     "Is the storage slow?",
     "What should we check first?",
 ]
+
+
+# Words that name a device family, in English and Hebrew.
+FAMILIES = {
+    ("SW-01", "SW-02"): r"switch|cisco|nexus|crc|מתג|סיסקו",
+    ("NetApp", "NA-01", "NA-02"): r"storage|netapp|volume|אחסון|נטאפ",
+    ("CP-01", "CP-02"): r"gateway|check ?point|firewall|standby|failover|sync|שער|גיבוי|סנכרון",
+    ("SRV-01", "SRV-02"): r"server|host|write|latency|slow|שרת|כתיב|איטי|האטה",
+}
+MAX_LOGS = 12
 
 
 class RulesAgent:
@@ -127,6 +139,7 @@ class RulesAgent:
             incident_id=incident.id,
             scenario=incident.scenario,
             findings=findings,
+            next_check=next_check.choose(standby_down=ha, waits_locally=local),
             recovery="At +90 s, CP-02 returned to standby and synchronized."
             if ha
             else "At +210 s, three consecutive probes were healthy with no new CRC errors.",
@@ -198,3 +211,55 @@ class RulesAgent:
                 + ans
             )
         return Answer(ans=ans, sources=refs)
+
+    async def run_next_check(self, check, snapshot):
+        await asyncio.sleep(self.step_seconds)
+        return next_check.run(check, snapshot)
+
+    async def ask_infrastructure(self, question, logs):
+        q = question.question.strip()
+
+        def asks(pattern):
+            return re.search(pattern, q, re.I)
+
+        devices = {d.upper() for d in re.findall(r"(?<![A-Za-z])(?:SRV|SW|NA|CP)-\d{2}\b", q, re.I)}
+        if not devices:
+            for names, pattern in FAMILIES.items():
+                if asks(pattern):
+                    devices.update(names)
+        places = {p.upper() for p in re.findall(r"(?<![A-Za-z])(?:DC|INC)-\d+\b", q, re.I)}
+        failures = asks(r"error|fail|fault|problem|wrong|warning|שגיא|תקל|בעי|אזהר|כשל")
+        found = [
+            e
+            for e in logs
+            if (not devices or e.device in devices)
+            and (not places or {e.datacenter_id, e.incident_id} & places)
+            and (not failures or e.level != "info")
+        ]
+        sources = []
+        if found:
+            shown = found[:MAX_LOGS]
+            entries = [e.model_dump() for e in shown]
+            sources.append(Evidence(title="Logs", result={"entries": entries}))
+            # Name what recurs, worst first. The entries themselves are the evidence.
+            counts = {}
+            for e in found:
+                if e.level != "info":
+                    counts[e.device] = counts.get(e.device, 0) + 1
+            total = "1 log entry matches" if len(found) == 1 else f"{len(found)} log entries match"
+            ans = f"{total}. "
+            if len(found) > len(shown):
+                ans = f"{total}. Showing the newest {len(shown)}. "
+            if counts:
+                worst = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+                ans += "Errors and warnings: " + ", ".join(f"{d} ({n})" for d, n in worst) + "."
+            else:
+                ans += "No errors or warnings among them."
+            latest = found[0]
+            ans += f"\nNewest: {latest.device} in {latest.datacenter_id}. {latest.message}."
+        else:
+            scope = ", ".join(sorted(devices | places)) or "this question"
+            ans = f"No matching log entries for {scope}. The logs hold changes only, not steady readings."
+        for doc in self.knowledge.search(Search(query=q[:500]))[:2]:
+            sources.append(Evidence(title=doc.name, result=doc.model_dump()))
+        return Answer(ans=ans, sources=sources)
