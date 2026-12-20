@@ -1,3 +1,4 @@
+import { Pressable } from "@/components/ui/button";
 import { Control, Icon, labels } from "./ui";
 
 /** Replays the investigation and moves between its five stations. */
@@ -23,7 +24,7 @@ export function Playbar({
       />
       <div className="rail">
         {labels.map((name, i) => (
-          <button
+          <Pressable
             key={name}
             data-rail={i}
             className={(stage === i ? "here " : "") + (live === i ? "now" : "")}
@@ -32,10 +33,10 @@ export function Playbar({
           >
             <i />
             {name}
-          </button>
+          </Pressable>
         ))}
       </div>
-      <button
+      <Pressable
         className="follow"
         aria-pressed={follow}
         disabled={!run}
@@ -43,7 +44,7 @@ export function Playbar({
       >
         <Icon name="target" />
         {follow ? "Following" : "Follow"}
-      </button>
+      </Pressable>
     </div>
   );
 }

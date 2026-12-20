@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Pressable } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty";
 import { links } from "@/lib/route";
 import { useAskAtlas, useRunNextCheck } from "../agent/mutations";
 import { CallIntro } from "../incidents/CallIntro";
@@ -608,13 +609,9 @@ export default function Tour({
               <Icon name="link" size={15} />
               {device ? device.id : stage === 0 ? incident.id : context}
               {!!stage && (
-                <button
-                  type="button"
-                  aria-label="Clear context"
-                  onClick={() => select(0)}
-                >
+                <Pressable aria-label="Clear context" onClick={() => select(0)}>
                   <Icon name="cross" size={13} />
-                </button>
+                </Pressable>
               )}
             </Composer>
           </div>

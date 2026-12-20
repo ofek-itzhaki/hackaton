@@ -77,20 +77,6 @@
   padding: 8px 12px 10px;
   border-top: 1px solid var(--line);
 }
-.side-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 500;
-}
-.side-link:not(:disabled):hover,
-.side-link[aria-current] {
-  background: #e9ebef;
-}
 
 /* One incident, one chat */
 .chat-row a {
@@ -647,13 +633,6 @@ aside > .thread,
   from {
     opacity: 0;
   }
-}
-[data-still],
-[data-still] .answer-sources,
-[data-still] .log-lines,
-[data-still] .ui-ma,
-.pin-card[data-still] :is(.pin-head, .pin-text) {
-  animation: none !important;
 }
 .pin-card[data-still] .pin-sweep {
   display: none;

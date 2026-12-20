@@ -1,3 +1,5 @@
+import { Pressable } from "@/components/ui/button";
+
 /** The result of a run, as a document in the chat. Opens the full report. */
 export function ReportCard({
   findings,
@@ -12,8 +14,7 @@ export function ReportCard({
   onOpen: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Pressable
       className="report-card"
       data-still={still || undefined}
       aria-label="Open report"
@@ -43,6 +44,6 @@ export function ReportCard({
       >
         <path d="M9 6l6 6-6 6" />
       </svg>
-    </button>
+    </Pressable>
   );
 }

@@ -1,7 +1,8 @@
 import { useState, type ReactNode, type Ref } from "react";
 import { Button } from "@/components/ui/button";
-import { MessageActions } from "@/components/ui/message-actions";
-import { ToolCallCard } from "@/components/ui/tool";
+import { Textarea } from "@/components/ui/textarea";
+import { MessageActions } from "@/components/blocks/message-actions";
+import { ToolCallCard } from "@/components/blocks/tool";
 import type { Schema } from "@/lib/api";
 import { ReplyProgress } from "./activity";
 import { LogLines } from "./LogLines";
@@ -25,9 +26,9 @@ function Sources({
       )}
       {others.length > 0 && onOpen && (
         <p className="chat-links">
-          <button type="button" className="mention" onClick={onOpen}>
+          <Button variant="link" className="mention" onClick={onOpen}>
             {count}
-          </button>
+          </Button>
         </p>
       )}
       {others.length > 0 && !onOpen && (
@@ -126,7 +127,8 @@ export function Composer({
         onSend();
       }}
     >
-      <textarea
+      <Textarea
+        bare
         ref={inputRef}
         dir="auto"
         maxLength={2000}
@@ -148,26 +150,23 @@ export function Composer({
         <span className="spacer" />
         <Button
           type="submit"
-          size="sm"
-          className="send"
+          size="icon-sm"
+          className="send rounded-full disabled:bg-subtle disabled:text-muted-foreground disabled:opacity-100"
           aria-label="Send"
           disabled={!draft.trim() || busy}
-          icon={
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 19V5m-6 6 6-6 6 6" />
-            </svg>
-          }
-        />
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 19V5m-6 6 6-6 6 6" />
+          </svg>
+        </Button>
       </div>
     </form>
   );

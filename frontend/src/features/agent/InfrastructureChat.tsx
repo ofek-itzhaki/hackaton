@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import "boopface";
+import { Pressable } from "@/components/ui/button";
 import { useAutoScroll } from "../investigation/autoscroll";
 import { Composer, Conversation } from "../investigation/Conversation";
 import { patchThread, sendQuestion, useThread } from "../investigation/thread";
@@ -72,9 +73,9 @@ export function InfrastructureChat({ id }: { id: string }) {
         {empty && !busy && (
           <div className="suggestions">
             {suggestions.map((q) => (
-              <button className="question" key={q} onClick={() => ask(q)}>
+              <Pressable className="question" key={q} onClick={() => ask(q)}>
                 {q}
-              </button>
+              </Pressable>
             ))}
           </div>
         )}

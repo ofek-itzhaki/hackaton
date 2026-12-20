@@ -1,8 +1,8 @@
 import { Badge } from "@/components/ui/badge";
-import { ChangeSummary } from "@/components/ui/change-summary";
-import { CodeBlock } from "@/components/ui/code-block";
-import { EmptyState } from "@/components/ui/empty-state";
-import { NumberTicker } from "@/components/ui/number-ticker";
+import { ChangeSummary } from "@/components/blocks/change-summary";
+import { CodeBlock } from "@/components/blocks/code-block";
+import { EmptyState } from "@/components/ui/empty";
+import { NumberTicker } from "@/components/blocks/number-ticker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { NOT_MEASURED, isSlow, ms } from "./measured";
 

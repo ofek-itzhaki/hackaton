@@ -1,0 +1,231 @@
+/*
+ * The one place where Relay's look is defined. DESIGN.md explains every value.
+ *
+ * Layers, weakest first. Utility classes always win over the legacy stylesheets,
+ * so a component from components/ui looks the same wherever it is placed.
+ */
+@layer theme, base, legacy, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Written before Tailwind. They shrink as screens move to components/ui. Add nothing to them. */
+@import "./legacy/workspace.css" layer(legacy);
+@import "./legacy/panels.css" layer(legacy);
+@import "./legacy/incidents.css" layer(legacy);
+/* Colours for components/blocks, which carry their own styles. */
+@import "./legacy/blocks.css";
+
+/* ---- Tokens ---------------------------------------------------------- */
+
+/* In the theme layer, so a media query in a legacy stylesheet can still change --bar or --side. */
+@layer theme {
+  :root {
+    color-scheme: light;
+
+    /* Neutral first. Colour only marks a state. */
+    --ink: #202127;
+    --muted: #696d76;
+    --line: #e5e6ea;
+    --line-strong: #8a8e98;
+    --canvas: #f8f9fc;
+    --surface: #ffffff;
+    --subtle: #f4f5f7;
+    /* One colour for every control: the primary button, a checked box, a switch that is on. */
+    --action: var(--ink);
+    --action-hover: #373942;
+    --focus: #4476aa;
+
+    /* Atlas owns violet: anything the agent is doing right now. Faults stay red. */
+    --atlas: #6d53f0;
+    --atlas-text: #4f36c4;
+    --atlas-tint: #f1eeff;
+    --atlas-ring: #ded7ff;
+
+    /* Brand. Logo and brand marks only. */
+    --accent: #dc5036;
+    --accent-text: #a83c26;
+    --accent-tint: #fff5f0;
+
+    /* States. Each one also needs an icon and a label. */
+    --alert: #cf4638;
+    --danger: #a5382b;
+    --danger-soft: #fdeeea;
+    --success: #137055;
+    --success-badge: #369f77;
+    --success-soft: #e6f3ee;
+    --warning: #b87a19;
+    --warning-text: #855007;
+    --warning-soft: #fbf1dc;
+
+    /* The map. */
+    --fault-wire: #e2604d;
+    --wire: #a3a6ae;
+    --wire-standby: #b8bdc6;
+    --device-border: #a9adb6;
+
+    /* Layout. */
+    --side: clamp(354px, 29vw, 436px);
+    /* The bar holds the menu button. It only exists when the sidebar is a drawer. */
+    --bar: 0px;
+    --nav: clamp(268px, 21vw, 304px);
+    --sheet: clamp(320px, 27vw, 400px);
+    --space-4: 4px;
+    --space-8: 8px;
+    --space-12: 12px;
+    --space-16: 16px;
+
+    /* components/blocks read their colours from these. */
+    --aui-font: var(--font-sans);
+    --aui-font-mono: var(--font-mono);
+    --aui-muted: var(--muted);
+    --aui-border: var(--line);
+    --aui-border-strong: var(--line-strong);
+    --aui-primary: var(--action);
+    --aui-on-primary: var(--surface);
+    --aui-blue: var(--action);
+    --aui-purple: var(--atlas-text);
+    --aui-radius: var(--radius-sm);
+    --aui-focus: var(--focus);
+    --aui-ink: var(--ink);
+    --aui-surface: var(--surface);
+    --aui-subtle: var(--subtle);
+    --aui-success: var(--success);
+    --aui-success-soft: var(--success-soft);
+    --aui-warning: var(--warning-text);
+    --aui-warning-soft: var(--warning-soft);
+    --aui-danger: var(--danger);
+    --aui-danger-soft: var(--danger-soft);
+  }
+}
+
+/*
+ * What Tailwind may use. Every default palette, size and shadow is removed first,
+ * so a class such as bg-red-500 or text-3xl does not exist in this project.
+ */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --breakpoint-*: initial;
+  --font-*: initial;
+  --ease-*: initial;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  /* The rounded cut of the system font. Safari shows it, other browsers fall back. */
+  --font-display:
+    ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont,
+    "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Six sizes. Nothing below 11px. */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 1.5;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.5;
+  --text-sm: 13px;
+  --text-sm--line-height: 1.5;
+  --text-base: 14px;
+  --text-base--line-height: 1.5;
+  --text-lg: 19px;
+  --text-lg--line-height: 1.3;
+  --text-xl: 28px;
+  --text-xl--line-height: 1.2;
+
+  /* xs small tags, sm controls, md cards and floating panels, lg map tiles. */
+  --radius-xs: 5px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+
+  /* Shadow only under controls that sit on the canvas and under floating layers. */
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-float:
+    0 0 0 1px rgb(0 0 0 / 0.06), 0 18px 40px -12px rgb(0 0 0 / 0.18),
+    0 4px 12px -4px rgb(0 0 0 / 0.06);
+
+  /* The layout stacks below sm and the side sheet overlays below lg. */
+  --breakpoint-sm: 740px;
+  --breakpoint-lg: 1180px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-canvas: var(--canvas);
+  --color-subtle: var(--subtle);
+  --color-border: var(--line);
+  --color-border-strong: var(--line-strong);
+  --color-input: var(--line);
+  --color-ring: var(--focus);
+
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+
+  --color-primary: var(--action);
+  --color-primary-hover: var(--action-hover);
+  --color-primary-foreground: var(--surface);
+  --color-secondary: var(--subtle);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--subtle);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--subtle);
+  --color-accent-foreground: var(--ink);
+
+  --color-atlas: var(--atlas);
+  --color-atlas-foreground: var(--atlas-text);
+  --color-atlas-soft: var(--atlas-tint);
+  --color-atlas-ring: var(--atlas-ring);
+
+  --color-brand: var(--accent);
+
+  --color-alert: var(--alert);
+  --color-destructive: var(--danger);
+  --color-destructive-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-badge: var(--success-badge);
+  --color-warning: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-mark: var(--warning);
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+  body {
+    background: var(--surface);
+    color: var(--ink);
+    font: 14px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* One focus ring for everything that takes the keyboard. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

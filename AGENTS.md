@@ -66,7 +66,7 @@ Own the feature, not a folder. Change every file it needs, in this order:
 
 1. The contract in `app/contracts/`, then `make types`, committed together.
 2. The service, then the router. A backend test next to it.
-3. `frontend/src/features/<domain>/`: `api.ts`, `queries.ts`, then the view.
+3. `frontend/src/features/<domain>/`: `api.ts`, `queries.ts`, then the view, built from `frontend/src/components/ui` as [frontend/AGENTS.md](frontend/AGENTS.md) says.
 4. Try it in the browser, then `make check`. Run `make e2e` if the screen changed.
 
 `tests/test_platform.py` shows how to test against recorded telemetry and a scripted model, without a network.

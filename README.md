@@ -105,7 +105,7 @@ make dev
 | פיצ׳ר ודף משימות | איפה מתחילים בקוד | מה בודקים קודם |
 |---|---|---|
 | 1 · [מאירועים לתקרית אחת](docs/tasks/01-alerts.md) | [קליטת התראות](backend/app/modules/incidents/router.py) ו־[רשימת התקריות](frontend/src/features/incidents/Sidebar.tsx) | האם שתי התראות על אותה תקלה מופיעות כתקרית אחת? |
-| 2 · [המדידות](docs/tasks/02-measurements.md) | [מחברי המדידות](backend/app/modules/integrations/) ו־[מסך ההשוואה](frontend/src/features/investigation/investigation.jsx) | האם רואים 240 מילישניות גם אחרי שהתקלה חלפה? |
+| 2 · [המדידות](docs/tasks/02-measurements.md) | [מחברי המדידות](backend/app/modules/integrations/) ו־[מסך ההשוואה](frontend/src/features/investigation/Samples.jsx) | האם רואים 240 מילישניות גם אחרי שהתקלה חלפה? |
 | 3 · [החקירה החיה](docs/tasks/03-investigation.md) | [הסוכן](backend/app/modules/agent/) ו־[כרטיס החקירה](frontend/src/features/incidents/LiveRun.tsx) | האם כל בדיקה מופיעה כשהיא קורית? |
 | 4 · [המסקנה, הדוח והמפה](docs/tasks/04-report.md) | [המפה](backend/app/modules/topology/service.py) ו־[המסך](frontend/src/features/investigation/Workspace.tsx) | האם תקרית נפתחת גם בלי דוח ובלי מדידות? |
 | 5 · [ידע ושיחה](docs/tasks/05-chat.md) | [שירות הידע](backend/app/modules/knowledge/service.py) ו־[מסך הידע](frontend/src/features/knowledge/KnowledgePanel.tsx) | האם מסמך ששויך לתקרית אחת מופיע רק בתשובות שלה? |

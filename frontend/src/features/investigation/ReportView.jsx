@@ -1,10 +1,12 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ProgressTracker } from "@/components/ui/progress";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { TagInput } from "@/components/ui/tag-input";
-import { TextArea } from "@/components/ui/text-area";
-import { TextField } from "@/components/ui/text-field";
+import { Textarea } from "@/components/ui/textarea";
 import { ago } from "@/lib/time";
 import { Icon } from "./ui";
 
@@ -48,11 +50,38 @@ export function ReportView({
           Next check · {nextCheck.label} · {checked ? "Done" : "Not run"}
         </p>
       )}
-      <ProgressTracker
-        title="Review checklist"
-        steps={tasks}
-        onChange={onCheck}
-      />
+      <section
+        className="grid gap-3 rounded-md border border-border p-5"
+        aria-label="Review checklist"
+      >
+        <div className="flex items-baseline justify-between gap-2">
+          <b className="text-base font-semibold">Review checklist</b>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {tasks.filter((t) => t.done).length}/{tasks.length}
+          </span>
+        </div>
+        <Progress
+          aria-label="Checklist progress"
+          value={
+            (100 * tasks.filter((t) => t.done).length) / (tasks.length || 1)
+          }
+        />
+        {tasks.map((task) => (
+          <label key={task.id} className="flex items-center gap-3 text-base">
+            <Checkbox
+              checked={task.done}
+              onCheckedChange={(done) =>
+                onCheck(
+                  tasks.map((t) =>
+                    t.id === task.id ? { ...t, done: done === true } : t,
+                  ),
+                )
+              }
+            />
+            {task.label}
+          </label>
+        ))}
+      </section>
       <div className="handoff-box">
         <Separator label="Shift handoff" />
         <div className="brief-row">
@@ -63,15 +92,14 @@ export function ReportView({
         </div>
         <div className="tokens">
           {handoff.tags.map((tag) => (
-            <Badge key={tag}>{tag}</Badge>
+            <Badge key={tag} shape="tag">
+              {tag}
+            </Badge>
           ))}
         </div>
         {handoff.note && <p dir="auto">{handoff.note}</p>}
-        <Button
-          variant="secondary"
-          icon={<Icon name="download" />}
-          onClick={onSave}
-        >
+        <Button variant="secondary" onClick={onSave}>
+          <Icon name="download" />
           Download report
         </Button>
       </div>
@@ -125,31 +153,40 @@ export function Notes({ handoff, update, save }) {
   return (
     <div className="shift">
       <p>Download the report to keep these notes.</p>
-      <TextField
-        label="Next owner"
-        maxLength={60}
-        value={handoff.owner}
-        onChange={(e) => patch({ owner: e.target.value })}
-        placeholder="Team or on-call lead"
-      />
-      <TagInput
-        label="Tags"
-        value={handoff.tags}
-        onChange={(tags) => patch({ tags })}
-        placeholder="Add tag"
-        hint="Press Enter to add a tag."
-      />
-      <TextArea
-        label="Handoff note"
-        value={handoff.note}
-        dir="auto"
-        minRows={3}
-        maxRows={7}
-        counter
-        maxLength={700}
-        placeholder="What still needs checking?"
-        onChange={(e) => patch({ note: e.target.value })}
-      />
+      <Field>
+        <FieldLabel htmlFor="handoff-owner">Next owner</FieldLabel>
+        <Input
+          id="handoff-owner"
+          maxLength={60}
+          value={handoff.owner}
+          onChange={(e) => patch({ owner: e.target.value })}
+          placeholder="Team or on-call lead"
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="handoff-tags">Tags</FieldLabel>
+        <TagInput
+          id="handoff-tags"
+          value={handoff.tags}
+          onChange={(tags) => patch({ tags })}
+          placeholder="Add tag"
+        />
+        <FieldDescription>Press Enter to add a tag.</FieldDescription>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="handoff-note">Handoff note</FieldLabel>
+        <Textarea
+          id="handoff-note"
+          value={handoff.note}
+          dir="auto"
+          maxLength={700}
+          placeholder="What still needs checking?"
+          onChange={(e) => patch({ note: e.target.value })}
+        />
+        <FieldDescription className="text-end tabular-nums">
+          {handoff.note.length}/700
+        </FieldDescription>
+      </Field>
       <Button onClick={save} variant="secondary">
         Download report with notes
       </Button>

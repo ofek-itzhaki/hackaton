@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button, Pressable } from "@/components/ui/button";
 import { Icon } from "./ui";
 
 /** The next check and the questions offered above the composer. */
@@ -6,21 +6,16 @@ export function Suggestions({ nextCheck, onNextCheck, questions, ask }) {
   return (
     <div className="suggestions">
       {nextCheck && (
-        <Button
-          variant="primary"
-          size="sm"
-          className="next-check"
-          icon={<Icon name="right" size={14} />}
-          onClick={onNextCheck}
-        >
+        <Button size="sm" className="next-check" onClick={onNextCheck}>
+          <Icon name="right" size={14} />
           {nextCheck.label}
         </Button>
       )}
       {questions.map((q) => (
-        <button className="question" key={q} onClick={() => ask(q)}>
+        <Pressable className="question" key={q} onClick={() => ask(q)}>
           <Icon name="reply" size={14} />
           {q}
-        </button>
+        </Pressable>
       ))}
     </div>
   );

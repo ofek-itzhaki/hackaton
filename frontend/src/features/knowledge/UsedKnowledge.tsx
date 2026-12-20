@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ToolCallCard } from "@/components/ui/tool";
+import { EmptyState } from "@/components/ui/empty";
+import { ToolCallCard } from "@/components/blocks/tool";
 import type { Used } from "./used";
 
 /** What the chat is based on: the documents and measurements Atlas cited. */
@@ -16,7 +16,6 @@ export function UsedKnowledge({
       {documents.length + checks.length + unmatched.length === 0 && (
         <EmptyState
           bare
-          icon={null}
           title="Nothing used yet"
           text="Documents and measurements appear here once Atlas uses them."
         />

@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/ui/empty";
 import { links, parseRoute, useRoute } from "@/lib/route";
 import type { Schema } from "@/lib/api";
 import { InfrastructureChat } from "../agent/InfrastructureChat";
@@ -88,9 +88,10 @@ export default function Workspace() {
       />
       <div className="stage">
         <header className="topbar">
-          <button
-            type="button"
-            className="ctrl menu-button"
+          <Button
+            variant="ghost"
+            size="icon"
+            className="menu-button"
             aria-label="Show incidents"
             aria-expanded={menu}
             aria-controls="incident-list"
@@ -108,7 +109,7 @@ export default function Workspace() {
             >
               <path d="M4 7h16M4 12h16M4 17h10" />
             </svg>
-          </button>
+          </Button>
           <b>
             {route.page === "library"
               ? "Library"
@@ -148,9 +149,7 @@ export default function Workspace() {
             ) : openId ? (
               <p>This incident does not exist.</p>
             ) : (
-              list.data.length === 0 && (
-                <EmptyState title="No incidents" icon={null} />
-              )
+              list.data.length === 0 && <EmptyState title="No incidents" bare />
             )}
           </div>
         )}

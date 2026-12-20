@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ThinkingLoader } from "@/components/ui/thinking-loader";
+import { ThinkingLoader } from "@/components/blocks/thinking-loader";
 import { TypedAnswer } from "../investigation/TypedAnswer";
 import { CHECKS, type Investigation } from "./live";
 
@@ -49,7 +49,7 @@ export function LiveRun({
           </b>
         )}
         {running && (
-          <Badge tone="purple" live>
+          <Badge tone="atlas" live>
             Live
           </Badge>
         )}

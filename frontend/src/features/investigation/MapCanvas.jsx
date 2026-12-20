@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, Pressable } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DeviceMenu, DevicePreview, MapOptions, vendors } from "./devices";
 import { Routes } from "./routes";
@@ -113,25 +113,22 @@ export function MapCanvas({
         <Button
           variant="secondary"
           size="sm"
+          className="max-lg:w-8 max-lg:px-0"
           aria-label="Find a device"
           title="Find a device (Cmd or Ctrl + K)"
           onClick={() => inspect("devices")}
-          icon={
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle cx="10" cy="10" r="6.5" />
-              <path d="m15 15 6 6" />
-            </svg>
-          }
         >
-          Devices
+          <svg
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="6.5" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <span className="max-lg:hidden">Devices</span>
         </Button>
       </div>
       <MapOptions prefs={prefs} setPrefs={setPrefs} />
@@ -139,7 +136,6 @@ export function MapCanvas({
         <SegmentedControl
           aria-label="Map view"
           value={mode}
-          size="md"
           options={[
             { value: "network", label: "Topology" },
             { value: "routes", label: "Agent routes" },
@@ -234,9 +230,12 @@ export function MapCanvas({
                   {snapshot.down ? "Sync lost" : "HA sync"}
                 </span>
                 {(!!snapshot.errors || snapshot.portDown) && (
-                  <button className="faultLabel" onClick={() => select(2, 2)}>
+                  <Pressable
+                    className="faultLabel"
+                    onClick={() => select(2, 2)}
+                  >
                     {devices[2].facts.port ?? "Port"}
-                  </button>
+                  </Pressable>
                 )}
                 {devices.map(({ id, col, i, bad, known, status }) => {
                   const highlighted =
@@ -247,7 +246,7 @@ export function MapCanvas({
                       device={devices[i]}
                       disabled={!prefs.previews}
                     >
-                      <button
+                      <Pressable
                         data-equipment={id}
                         style={{
                           left: 14 + col * 36 + "%",
@@ -285,7 +284,7 @@ export function MapCanvas({
                               ? "NetApp · " + status
                               : status}
                         </small>
-                      </button>
+                      </Pressable>
                     </DevicePreview>
                   );
                 })}
@@ -303,9 +302,9 @@ export function MapCanvas({
           action={() => adjust(scale - 0.2)}
           disabled={scale <= 0.6}
         />
-        <button className="percent" onClick={fit} aria-label="Reset zoom">
+        <Pressable className="percent" onClick={fit} aria-label="Reset zoom">
           {Math.round(scale * 100)}%
-        </button>
+        </Pressable>
         <Control
           label="Zoom in"
           name="plus"

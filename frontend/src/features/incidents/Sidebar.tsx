@@ -90,21 +90,17 @@ export function Sidebar({
                 document.querySelector<HTMLElement>(".infra textarea")?.focus();
               else location.hash = links.chat(newChatId());
             }}
-            icon={
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            }
           >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
             New chat
           </Button>
         </header>
@@ -161,29 +157,33 @@ export function Sidebar({
           )}
         </div>
         <footer>
-          <a
-            href={links.library}
-            className="side-link"
-            aria-current={library ? "page" : undefined}
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-9 px-2.5 text-foreground aria-[current]:bg-border"
           >
-            <svg
-              aria-hidden="true"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M5 4v16M10 4v16M14.5 4.8l4.5 15" />
-            </svg>
-            Library
-          </a>
-          <button
-            type="button"
-            className="side-link"
+            <a href={links.library} aria-current={library ? "page" : undefined}>
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 4v16M10 4v16M14.5 4.8l4.5 15" />
+              </svg>
+              Library
+            </a>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-9 px-2.5 text-foreground"
             title="Send a simulated alert"
             disabled={!next || simulate.isPending || calls.length > 0}
             onClick={() => {
@@ -192,7 +192,7 @@ export function Sidebar({
             }}
           >
             Simulate call
-          </button>
+          </Button>
         </footer>
       </nav>
       {open && (

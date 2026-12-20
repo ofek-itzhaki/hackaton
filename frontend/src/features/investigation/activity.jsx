@@ -1,6 +1,6 @@
 import { useLayoutEffect, useEffect, useRef, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { ThinkingLoader } from "@/components/ui/thinking-loader";
+import { ThinkingLoader } from "@/components/blocks/thinking-loader";
 import { ThinkingState } from "./thinking-open";
 
 import { LAST_PHASE, phaseAt, phaseRange, REPLAY_MS } from "./replay";

@@ -1,4 +1,9 @@
-import { Tooltip } from "@/components/ui/tooltip";
+import { Pressable } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 /** The five stations of an investigation, in the order the map visits them. */
 export const labels = ["Impact", "Gateways", "Switches", "Storage", "Decision"];
@@ -42,15 +47,18 @@ export function Icon({ name, size = 16 }) {
 }
 export function Control({ name, label, action, disabled, children }) {
   return (
-    <Tooltip content={label}>
-      <button
-        className="ctrl"
-        aria-label={label}
-        disabled={disabled}
-        onClick={action}
-      >
-        {children || <Icon name={name} size={17} />}
-      </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Pressable
+          className="ctrl"
+          aria-label={label}
+          disabled={disabled}
+          onClick={action}
+        >
+          {children || <Icon name={name} size={17} />}
+        </Pressable>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
 }

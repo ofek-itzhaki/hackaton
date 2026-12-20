@@ -1,161 +1,7 @@
-:root {
-  --ink: #202127;
-  --muted: #696d76;
-  --line: #e5e6ea;
-  --canvas: #f8f9fc;
-  --alert: #cf4638;
-  --accent: #dc5036;
-  --side: clamp(354px, 29vw, 436px);
-  /* The bar holds the menu button. It only exists when the sidebar is a drawer. */
-  --bar: 0px;
-  --nav: clamp(268px, 21vw, 304px);
-  color-scheme: light;
-
-  /* Design tokens. Prefer these over new literals. */
-  --surface: #ffffff;
-  --subtle: #f4f5f7;
-  --accent-text: #a83c26;
-  --accent-tint: #fff5f0;
-  --fault-wire: #e2604d;
-  --success: #137055;
-  --success-badge: #369f77;
-  --warning: #b87a19;
-  --warning-text: #855007;
-  --wire: #a3a6ae;
-  --wire-standby: #b8bdc6;
-  --device-border: #a9adb6;
-  --focus: #4476aa;
-  /* One colour for every control: the primary button, a checked box, a switch that is on. */
-  --action: var(--ink);
-  --action-hover: #373942;
-  --line-strong: #8a8e98;
-  /* Atlas owns violet: anything the agent is doing right now. Faults stay red. */
-  --atlas: #6d53f0;
-  --atlas-text: #4f36c4;
-  --atlas-tint: #f1eeff;
-  --atlas-ring: #ded7ff;
-  --radius-xs: 5px;
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 20px;
-  --radius-full: 999px;
-  --space-4: 4px;
-  --space-8: 8px;
-  --space-12: 12px;
-  --space-16: 16px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-  --font-display:
-    ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont,
-    "Helvetica Neue", sans-serif;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --sheet: clamp(320px, 27vw, 400px);
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-
-  /* Map the vendored UI kit onto the tokens above. */
-  --aui-font: var(--font-sans);
-  --aui-font-mono: var(--font-mono);
-  --aui-muted: var(--muted);
-  --aui-border: var(--line);
-  --aui-border-strong: var(--line-strong);
-  --aui-primary: var(--action);
-  --aui-on-primary: var(--surface);
-  --aui-blue: var(--action);
-  --aui-purple: var(--atlas-text);
-  --aui-radius: var(--radius-sm);
-  --aui-focus: var(--focus);
-  --aui-ink: var(--ink);
-  --aui-surface: var(--surface);
-  --aui-subtle: var(--subtle);
-  --aui-success: var(--success);
-  --aui-success-soft: #e6f3ee;
-  --aui-warning: var(--warning-text);
-  --aui-warning-soft: #fbf1dc;
-  --aui-danger: #a5382b;
-  --aui-danger-soft: #fdeeea;
-}
 /* Controls. Primary is filled, secondary is white, ghost is text. Violet is never a control. */
-:root .ui-button {
-  --ui-btn-dark-top: var(--action);
-  --ui-btn-dark-bottom: var(--action);
-  --ui-btn-dark-hover-top: var(--action-hover);
-  --ui-btn-dark-hover-bottom: var(--action-hover);
-  --ui-btn-edge-top: transparent;
-  --ui-btn-edge-mid: transparent;
-  --ui-btn-edge-bottom: transparent;
-  --ui-btn-ring: transparent;
-  --ui-btn-dark-shadow: transparent;
-  --ui-btn-on-ink: var(--surface);
-  --ui-btn-surface-hover: var(--subtle);
-  --ui-btn-fill: var(--subtle);
-  --ui-btn-hover: var(--ink);
-  --ui-btn-danger-bg: var(--aui-danger-soft);
-}
-:root .ui-button[data-variant="primary"] {
-  background: var(--action);
-}
-:root .ui-button[data-variant="primary"]:hover:not(:disabled) {
-  background: var(--action-hover);
-}
-:root .ui-button:is([aria-pressed="true"], [aria-expanded="true"]) {
-  background: var(--subtle);
-  color: var(--ink);
-}
-:root .ui-button[data-variant="secondary"][aria-pressed="true"] {
-  border-color: var(--action);
-}
-:root .ui-sw {
-  --ui-sw-on-hover: var(--action-hover);
-}
-:root .ui-progress__check {
-  border-radius: var(--radius-xs);
-}
 /* The kit replays the label when a button mounts, so every switch would move it. */
-:root .ui-button[data-ready]:not([data-loading]) .ui-button__label,
-:root .ui-button[data-ready]:not([data-loading]) .ui-button__icon {
-  animation: none;
-}
-:root .ui-progress {
-  border-radius: var(--radius-md);
-  box-shadow: none;
-}
-main:has(.sheet[data-open] .ui-button[data-variant="primary"])
-  .thread
-  .ui-button[data-variant="primary"] {
-  box-shadow: none;
-}
-.select {
-  appearance: none;
-  height: 32px;
-  max-width: 100%;
-  min-width: 0;
-  padding: 0 32px 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none' stroke='%23696d76' stroke-width='1.6'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E")
-    right 10px center no-repeat;
-  box-shadow: 0 1px 2px #0000000f;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
-}
-.select:hover {
-  background-color: var(--subtle);
-}
 /* A purple badge marks what Atlas is doing. */
-:root .ui-bdg {
-  --ui-bdg-purple-bg: var(--atlas-tint);
-  --ui-bdg-purple-fg: var(--atlas-text);
-}
 /* Kit syntax colours, darkened to reach 4.5:1 on the code background. */
-:root .ui-tcl,
-:root .ui-code {
-  --ui-tcl-str: #09796b;
-  --ui-tcl-num: #a85800;
-  --ui-code-str: #09796b;
-  --ui-code-num: #a85800;
-  --ui-code-lit: #a85800;
-}
 * {
   box-sizing: border-box;
 }
@@ -198,7 +44,6 @@ button,
 .playbar,
 .tools,
 .rail,
-.detailtop,
 .mapnote {
   display: flex;
   align-items: center;
@@ -362,10 +207,6 @@ aside {
     box-shadow 0.16s,
     border-color 0.16s,
     transform 0.16s;
-}
-.d0 .unit {
-  border-top-left-radius: 33%;
-  border-bottom-left-radius: 33%;
 }
 .vendor {
   width: 55%;
@@ -683,10 +524,6 @@ details[open] > summary:before {
 .check {
   margin: 10px 0;
 }
-.detailtop {
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
 .detail small {
   display: block;
   margin-bottom: 16px;
@@ -760,14 +597,6 @@ form:focus-within {
 }
 .composer textarea::placeholder {
   color: #81858e;
-}
-:root .send.ui-button {
-  --radius: var(--radius-full);
-}
-:root .send.ui-button[data-variant="primary"]:disabled {
-  background: #e8e9ed;
-  opacity: 1;
-  color: #9296a0;
 }
 .context {
   gap: 6px;
@@ -1128,7 +957,6 @@ form:focus-within {
 .map-options {
   right: 20px;
 }
-.settings-list,
 .shift,
 .explorer,
 .sample-view,
@@ -1138,29 +966,15 @@ form:focus-within {
   gap: 16px;
   min-width: 0;
 }
-.settings-list {
-  margin: 13px 0;
-}
-.key-hint,
 .brief-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.key-hint {
-  font-size: 12px;
-  margin-top: 10px;
-  color: var(--muted);
-}
 .minimal-labels .device small,
 .minimal-labels .pair {
   display: none;
-}
-.ui-hvc.device-preview {
-  pointer-events: auto;
-  font-size: 13px;
-  padding: 14px;
 }
 .device-preview .subtle,
 .device-preview .brief-row span:not([class]) {
@@ -1178,14 +992,7 @@ form:focus-within {
   font-size: 12px;
   font-weight: 500;
 }
-.ui-ctx,
-.ui-ctx__panel {
-  pointer-events: auto;
-}
 /* A ghost button whose label lines up with the text around it. */
-.flush.ui-button {
-  margin-left: calc(var(--px) * -1);
-}
 .readings {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1212,7 +1019,6 @@ form:focus-within {
   font-weight: 550;
   font-size: 13px;
 }
-.thread .sample-caption,
 .thread .shift p {
   font-size: 13px;
   color: #626773;
@@ -1243,18 +1049,7 @@ form:focus-within {
 .agent {
   gap: 8px;
 }
-.agent .ctrl + .ui-dd,
-.agent .ctrl + .ui-ddm {
-  margin-left: -5px;
-}
 @media (max-width: 960px) {
-  .find-device .ui-button__label {
-    display: none;
-  }
-  :root .find-device .ui-button {
-    width: var(--h);
-    padding: 0;
-  }
   .find-device {
     left: 12px;
   }
@@ -1266,10 +1061,6 @@ form:focus-within {
   .find-device,
   .map-options {
     top: 6px;
-  }
-  :root .find-device .ui-button,
-  :root .map-options .ui-button {
-    --h: 28px;
   }
   .find-device {
     left: 8px;
@@ -1294,35 +1085,6 @@ form:focus-within {
   .shift textarea {
     font-size: 16px;
   }
-}
-
-.sample-view .ui-cs {
-  --aui-blue: #424b58;
-  --aui-radius-lg: 10px;
-  --aui-muted: #5e646e;
-  --aui-subtle: #f4f5f7;
-}
-.sample-view .ui-cs__head {
-  padding: 7px 9px 10px;
-  font-size: 13px;
-}
-.sample-view .ui-cs__row {
-  grid-template-columns: minmax(0, 1fr) auto;
-  min-height: 39px;
-  gap: 6px;
-  padding: 7px 10px;
-}
-.sample-view :is(.ui-cs__label, .ui-cs__change, .ui-cs__period) {
-  font-size: 12px;
-}
-.sample-view .ui-cs__label {
-  white-space: normal;
-}
-.sample-view .ui-cs__change {
-  align-items: center;
-}
-.sample-view .ui-cs__text {
-  text-align: end;
 }
 .thread .answer-sources {
   margin: 5px 0 8px;
@@ -1355,10 +1117,6 @@ form:focus-within {
   box-decoration-break: clone;
   text-shadow: 0 0 12px #8f7bff59;
 }
-.history article .answer-sources,
-.history article .ui-ma {
-  animation: sheet-swap 240ms var(--ease-out);
-}
 
 /* Investigation and per-answer progress */
 .agent button.status {
@@ -1373,8 +1131,7 @@ form:focus-within {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.status i,
-.pause-mark {
+.status i {
   display: grid;
   place-items: center;
   font: 700 10px/1 system-ui;
@@ -1401,8 +1158,7 @@ form:focus-within {
   color: white;
   background: #198063;
 }
-.status.paused i,
-.pause-mark {
+.status.paused i {
   color: #885411;
   background: #faeacb;
 }
@@ -1421,15 +1177,6 @@ form:focus-within {
   justify-content: flex-start;
   gap: 7px;
   font-size: 13px;
-}
-.run-title .ui-tl,
-.reply-state .ui-tl {
-  --aui-muted: #272a32;
-  --ui-tl-ray: var(--atlas);
-  --ui-tl-shine: rgba(255, 255, 255, 0.47);
-  --ui-tl-done: #137055;
-  min-width: 0;
-  font-weight: 600;
 }
 .thread .run-state p {
   font-size: 13px;
@@ -1450,9 +1197,6 @@ form:focus-within {
   }
 }
 @media (max-width: 370px) {
-  .run-title .ui-tl[data-size="sm"] {
-    --ui-tl-font: 12px;
-  }
   .run-title {
     gap: 4px;
   }
@@ -1945,22 +1689,6 @@ main[data-sheet] {
   padding: 20px 32px 56px;
 }
 /* A link that matches the small ghost button. */
-.lib-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  margin-left: -12px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.lib-back:hover {
-  background: var(--subtle);
-  color: var(--ink);
-}
 .lib-head {
   display: flex;
   align-items: flex-end;
@@ -2009,9 +1737,6 @@ main[data-sheet] {
   background: none;
   font: inherit;
   color: var(--ink);
-}
-:root .lib-search .ui-button {
-  --radius: var(--radius-full);
 }
 .lib-bar {
   display: flex;
@@ -2398,9 +2123,6 @@ main[data-sheet] {
 }
 .used p.used-for + ul {
   margin-top: 10px;
-}
-.used .ui-tcl + .used-for {
-  margin: 4px 2px 0;
 }
 
 /* Part of the case did not load. The rest of the screen keeps working. */

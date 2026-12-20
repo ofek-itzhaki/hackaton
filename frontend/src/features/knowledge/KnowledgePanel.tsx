@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
 import { knowledgeQueries } from "./queries";
@@ -62,24 +64,20 @@ export function KnowledgePanel({
           <Button
             variant="ghost"
             size="sm"
-            className="flush"
+            className="-ml-3 justify-self-start"
             onClick={onBack}
-            icon={
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M15 6l-6 6 6 6" />
-              </svg>
-            }
           >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
             Back to investigation
           </Button>
         )}
@@ -107,7 +105,8 @@ export function KnowledgePanel({
               <circle cx="10" cy="10" r="6.5" />
               <path d="m15 15 6 6" />
             </svg>
-            <input
+            <Input
+              bare
               type="search"
               required
               minLength={2}
@@ -120,7 +119,12 @@ export function KnowledgePanel({
                 if (!e.target.value) search("");
               }}
             />
-            <Button type="submit" size="sm" variant="secondary">
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
+              className="rounded-full"
+            >
               Search
             </Button>
           </form>
@@ -139,14 +143,14 @@ export function KnowledgePanel({
           {id && (
             <label className="lib-scope">
               New uploads apply to
-              <select
-                className="select"
+              <NativeSelect
+                size="sm"
                 value={local ? "case" : "global"}
                 onChange={(e) => setLocal(e.target.value === "case")}
               >
                 <option value="case">{id} only</option>
                 <option value="global">All incidents</option>
-              </select>
+              </NativeSelect>
             </label>
           )}
         </div>
@@ -173,7 +177,8 @@ export function KnowledgePanel({
               <span className="lib-plus" aria-hidden="true" />
               <b>{upload.isPending ? "Uploading…" : "Upload"}</b>
               <small>TXT, MD, JSON, CSV · 1 MiB</small>
-              <input
+              <Input
+                bare
                 aria-label="Upload context file"
                 type="file"
                 disabled={upload.isPending}
@@ -205,11 +210,14 @@ export function KnowledgePanel({
                 <div className="lib-meta">
                   <bdi title={d.name}>{d.name}</bdi>
                   <small>{kinds[ext] ?? "Text"}</small>
-                  <Badge size="md">
+                  <Badge size="md" className="justify-self-start">
                     {d.scope === "global" ? "Shared" : d.scope}
                   </Badge>
                 </div>
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute right-2 bottom-2.5 hover:bg-destructive-soft hover:text-destructive"
                   disabled={remove.isPending}
                   aria-label={"Delete " + d.name}
                   title={"Delete " + d.name}
@@ -231,7 +239,7 @@ export function KnowledgePanel({
                   >
                     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
                   </svg>
-                </button>
+                </Button>
               </li>
             );
           })}

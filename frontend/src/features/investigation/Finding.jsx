@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { labels } from "./ui";
 import { vendors } from "./devices";
 
@@ -41,7 +42,8 @@ export function Finding({
       {stage === 0 && first && (
         <p>
           Check{" "}
-          <button
+          <Button
+            variant="link"
             className="mention"
             onClick={() =>
               server
@@ -53,18 +55,26 @@ export function Finding({
             }
           >
             {first}
-          </button>{" "}
+          </Button>{" "}
           first.
         </p>
       )}
       <p className="chat-links">
-        <button className="mention" onClick={() => inspect("knowledge")}>
+        <Button
+          variant="link"
+          className="mention"
+          onClick={() => inspect("knowledge")}
+        >
           Evidence
-        </button>
+        </Button>
         {stage === 0 && (
-          <button className="mention" onClick={() => inspect("snapshot")}>
+          <Button
+            variant="link"
+            className="mention"
+            onClick={() => inspect("snapshot")}
+          >
             Samples
-          </button>
+          </Button>
         )}
       </p>
     </section>

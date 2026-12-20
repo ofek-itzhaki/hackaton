@@ -1,3 +1,4 @@
+import { Button, Pressable } from "@/components/ui/button";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** The report, or what Atlas used, slides in next to the chat. */
@@ -37,9 +38,10 @@ export function SidePanel({
       <div className="sheet-inner">
         <header className="sheet-head">
           <b>{title}</b>
-          <button
-            type="button"
-            className="ctrl sheet-close"
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="sheet-close"
             aria-label="Close panel"
             onClick={onClose}
           >
@@ -55,7 +57,7 @@ export function SidePanel({
             >
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
-          </button>
+          </Button>
         </header>
         <div className="sheet-body" key={title}>
           {children}
@@ -110,8 +112,7 @@ export function MapNotes({ notes }: { notes: AtlasNote[] }) {
               top: row ? "76.19%" : "20%",
             }}
           >
-            <button
-              type="button"
+            <Pressable
               key={note.key}
               className="pin-card"
               data-still={before.has(note.key) || undefined}
@@ -130,7 +131,7 @@ export function MapNotes({ notes }: { notes: AtlasNote[] }) {
                 {note.text}
               </span>
               <span className="pin-sweep" aria-hidden="true" />
-            </button>
+            </Pressable>
             {older.length > 0 && (
               <span className="pin-more" aria-hidden="true">
                 +{older.length}
