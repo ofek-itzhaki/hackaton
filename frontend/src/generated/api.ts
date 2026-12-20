@@ -17,6 +17,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/infrastructure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Infrastructure */
+        post: operations["infrastructure_api_chat_infrastructure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datacenters": {
         parameters: {
             query?: never;
@@ -96,6 +113,23 @@ export interface paths {
         get: operations["incident_api_incidents__incident_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/incidents/{incident_id}/next-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Next Check */
+        post: operations["next_check_api_incidents__incident_id__next_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -267,6 +301,23 @@ export interface paths {
         put?: never;
         /** Search */
         post: operations["search_api_knowledge_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logs */
+        get: operations["logs_api_logs_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -519,6 +570,14 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * InfrastructureQuestion
+         * @description A question about the logs of every datacenter, outside any incident.
+         */
+        InfrastructureQuestion: {
+            /** Question */
+            question: string;
+        };
         /** Link */
         Link: {
             /** Origin */
@@ -527,6 +586,27 @@ export interface components {
             source: string;
             /** Target */
             target: string;
+        };
+        /**
+         * LogEntry
+         * @description One change in the recorded measurements. See modules/integrations/logs.py.
+         */
+        LogEntry: {
+            /** Datacenter Id */
+            datacenter_id: string;
+            /** Device */
+            device: string;
+            /** Incident Id */
+            incident_id: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "error";
+            /** Message */
+            message: string;
+            /** Observed At */
+            observed_at: string;
         };
         /**
          * Marks
@@ -555,6 +635,16 @@ export interface components {
             /** Size */
             size: number;
         };
+        /**
+         * NextCheck
+         * @description The check to run after the report. The person starts it, and it only reads.
+         */
+        NextCheck: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /** Report */
         Report: {
             /** Confirmed Cause */
@@ -565,6 +655,7 @@ export interface components {
             incident_id: string;
             /** Missing */
             missing?: string[];
+            next_check?: components["schemas"]["NextCheck"] | null;
             /** Recovery */
             recovery: string;
             /** Run Id */
@@ -658,6 +749,12 @@ export interface components {
             marks?: components["schemas"]["Marks"];
             /** Missing */
             missing?: string[];
+            /**
+             * Mode
+             * @default recorded
+             * @enum {string}
+             */
+            mode: "recorded" | "live";
             /** Samples */
             samples: components["schemas"]["Sample"][];
             /** Telemetry Run Id */
@@ -724,6 +821,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    infrastructure_api_chat_infrastructure_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InfrastructureQuestion"];
             };
         };
         responses: {
@@ -871,6 +1001,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Incident"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_check_api_incidents__incident_id__next_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
                 };
             };
             /** @description Validation Error */
@@ -1207,6 +1368,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logs_api_logs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEntry"][];
                 };
             };
         };

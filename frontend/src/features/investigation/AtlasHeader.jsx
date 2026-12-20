@@ -1,0 +1,112 @@
+import { Button, Pressable } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { panels } from "./devices";
+import { AtlasFlight } from "./flight";
+import { Icon } from "./ui";
+
+/** Atlas, what it is doing now, and the tools of the incident. */
+export function AtlasHeader({
+  flight,
+  chatAction,
+  runState,
+  mark,
+  status,
+  inspect,
+  hold,
+  again,
+  sheet,
+  closeSheet,
+  tools,
+}) {
+  return (
+    <>
+      <div className="agent">
+        <AtlasFlight {...flight} chatAction={chatAction} />
+        <div>
+          <strong>Atlas</strong>
+          <Pressable
+            className={"status " + runState}
+            aria-live="polite"
+            onClick={() => inspect("knowledge")}
+            title="Show what Atlas checked"
+          >
+            <i aria-hidden="true">{mark}</i>
+            {status}
+          </Pressable>
+        </div>
+        <span className="spacer" />
+        <Options inspect={inspect} hold={hold} again={again} />
+      </div>
+      <nav ref={tools} className="chat-tools" aria-label="Incident tools">
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Incident report"
+          aria-expanded={sheet === "report"}
+          className="px-2.5"
+          onClick={() =>
+            sheet === "report" ? closeSheet() : inspect("report")
+          }
+        >
+          <Icon name="report" />
+          Report
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Knowledge"
+          aria-expanded={sheet === "knowledge"}
+          className="px-2.5"
+          onClick={() =>
+            sheet === "knowledge" ? closeSheet() : inspect("knowledge")
+          }
+        >
+          <Icon name="link" />
+          Knowledge
+        </Button>
+      </nav>
+    </>
+  );
+}
+
+export function Options({ inspect, hold, again }) {
+  return (
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) hold();
+      }}
+    >
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Investigation menu">
+          <svg viewBox="0 0 20 16" fill="currentColor" aria-hidden="true">
+            {[4, 10, 16].map((x) => (
+              <circle key={x} cx={x} cy="8" r="1.5" />
+            ))}
+          </svg>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>Investigation</DropdownMenuLabel>
+        {["devices", "snapshot", "sources"].map((id) => (
+          <DropdownMenuItem key={id} onSelect={() => inspect(id)}>
+            {panels[id]}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => inspect("notes")}>
+          {panels.notes}
+        </DropdownMenuItem>
+        {again && (
+          <DropdownMenuItem onSelect={again}>Check again</DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

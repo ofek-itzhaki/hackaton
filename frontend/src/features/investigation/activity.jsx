@@ -1,68 +1,9 @@
 import { useLayoutEffect, useEffect, useRef, useState, useMemo } from "react";
-import { ThinkingLoader } from "@/components/ui/thinking-loader";
+import { Button } from "@/components/ui/button";
+import { ThinkingLoader } from "@/components/blocks/thinking-loader";
 import { ThinkingState } from "./thinking-open";
 
 import { LAST_PHASE, phaseAt, phaseRange, REPLAY_MS } from "./replay";
-export function investigationPlan(ha, server) {
-  return [
-    {
-      stage: 0,
-      label: "Comparing write latency",
-      source: "File probes",
-      finding: ha ? "Both paths at 5 ms" : "Path A at 240 ms, path B at 5 ms",
-    },
-    {
-      stage: 1,
-      label: "Checking gateway health",
-      source: "Check Point",
-      finding: ha ? "CP-02 down, CP-01 active" : "Gateways in sync",
-    },
-    {
-      stage: 2,
-      label: "Reading switch counters",
-      source: "Cisco Nexus",
-      finding:
-        ha || server ? "No new CRC errors" : "180 new CRC errors on SW-01",
-    },
-    {
-      stage: 3,
-      label: "Checking storage latency",
-      source: "NetApp",
-      finding: "Internal latency steady at 3 ms",
-    },
-    server
-      ? {
-          stage: 2,
-          label: "Checking host wait",
-          source: "SRV-01",
-          finding: "235 ms waiting locally",
-        }
-      : ha
-        ? {
-            stage: 1,
-            label: "Verifying standby recovery",
-            source: "ClusterXL",
-            finding: "CP-02 synchronized at +90 s",
-          }
-        : {
-            stage: 2,
-            label: "Rechecking port Eth1/7",
-            source: "Cisco Nexus",
-            finding: "No new errors across three samples",
-          },
-    {
-      stage: 4,
-      label: "Preparing the report",
-      source: server ? "SRV-01" : ha ? "Runbook §5" : "Runbook §3",
-      finding: server
-        ? "Review local wait on SRV-01"
-        : ha
-          ? "Confirm standby health with the NOC"
-          : "Inspect both ends of the link",
-    },
-  ];
-}
-
 /**
  * One clock for the map, the routes and Atlas. Without a phase it plays the
  * recording. With a phase it follows a live run: it moves inside that phase,
@@ -115,120 +56,36 @@ export function useReplay(phase = null, frozen = false) {
   };
 }
 
-export function Activity({
-  plan,
-  tick,
-  seconds,
-  paused,
-  select,
-  report,
-  recovery,
-  toggle,
-  expanded,
-  expand,
-}) {
-  const done = tick === plan.length;
-  const index = Math.min(tick, plan.length - 1);
-  const step = plan[index];
-  const text = done
-    ? plan.length + " checks complete"
-    : paused
-      ? "Investigation paused"
-      : step.label;
-  const duration =
-    String(Math.floor(seconds / 60)).padStart(2, "0") +
-    ":" +
-    String(seconds % 60).padStart(2, "0");
-  const activity = done ? "done" : paused ? "paused" : "active";
+/** The replay as it plays: what is checked now, and what was just found. */
+export function Activity({ plan, tick, paused, toggle }) {
+  const step = plan[Math.min(tick, plan.length - 1)];
   return (
     <section
-      id="activity"
-      className={"run-state " + activity}
+      className={"run-state " + (paused ? "paused" : "active")}
       aria-label="Atlas investigation"
     >
-      <button
-        className="run-title"
-        aria-expanded={expanded}
-        aria-controls="replay-log"
-        onClick={() => expand(!expanded)}
-      >
+      <div className="live-head">
         {paused ? (
-          <span className="pause-mark" aria-hidden="true">
-            Ⅱ
-          </span>
-        ) : null}
-        {paused ? (
-          <b>{text}</b>
+          <b>Replay paused</b>
         ) : (
-          <ThinkingLoader
-            size="sm"
-            variant="plain"
-            phases={plan.map((s) => s.label)}
-            phase={index}
-            done={done}
-            doneLabel={text}
-          />
-        )}
-        <time aria-label={seconds + " seconds of replay"}>{duration}</time>
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
-          <path
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            d="M3 6l5 5 5-5"
-          />
-        </svg>
-      </button>
-      {!done && (
-        <div className="run-meter" aria-hidden="true">
-          {plan.map((s, i) => (
-            <i
-              key={i}
-              className={i < tick ? "checked" : i === tick ? "checking" : ""}
+          <span className="run-title">
+            <ThinkingLoader
+              size="sm"
+              variant="plain"
+              phases={plan.map((s) => s.label)}
+              phase={tick}
             />
-          ))}
-        </div>
-      )}
-      {!done && (
-        <div className="run-note">
-          {paused
-            ? step.label
-            : tick === 0
-              ? "File probes"
-              : plan[tick - 1].finding}
-          {paused && <button onClick={toggle}>Resume</button>}
-        </div>
-      )}
-      <div id="replay-log" hidden={!expanded}>
-        <ol>
-          {plan.slice(0, tick + (done ? 0 : 1)).map((r, i) => (
-            <li key={i}>
-              <button
-                onClick={() =>
-                  i === 4 && i < tick ? recovery() : select(r.stage)
-                }
-              >
-                <span className="mark" aria-hidden="true">
-                  {tick > i ? "✓" : paused ? "Ⅱ" : "•"}
-                </span>
-                <span>
-                  <b>{r.source}</b>
-                  <span>{tick > i ? r.finding : r.label}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
+          </span>
+        )}
+        {paused && (
+          <Button variant="secondary" size="sm" onClick={toggle}>
+            Resume
+          </Button>
+        )}
       </div>
-      {done && (
-        <>
-          <div className="run-links">
-            <button onClick={report}>Report</button>
-            <button onClick={recovery}>Recovery</button>
-            <button onClick={() => select(4)}>Next steps</button>
-          </div>
-        </>
-      )}
+      <p>
+        {paused ? step.label : tick ? plan[tick - 1].finding : "File probes"}
+      </p>
     </section>
   );
 }

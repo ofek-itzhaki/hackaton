@@ -1,0 +1,794 @@
+/* The shell: incidents on the side, one open chat next to them. */
+.shell {
+  display: grid;
+  grid-template-columns: var(--nav) minmax(0, 1fr);
+}
+.stage {
+  min-width: 0;
+}
+.topbar {
+  display: none;
+}
+.sidebar {
+  position: relative;
+  z-index: 1;
+  height: 100dvh;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--subtle);
+  border-right: 1px solid var(--line);
+}
+.sidebar header {
+  display: grid;
+  gap: 16px;
+  padding: 18px 12px 10px;
+}
+.sidebar .brand {
+  border: 0;
+  padding: 0 6px;
+}
+.side-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 4px 12px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #d9d9de transparent;
+}
+.side-scroll > [role="alert"] {
+  margin: 8px 10px;
+  font-size: 12px;
+  color: var(--alert);
+}
+.sidebar h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 6px 6px;
+  font: 500 12px/1.5 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.sidebar [data-group="Incidents"] h2 {
+  margin: 10px 6px 10px;
+  font: 620 17px/1.4 var(--font-display);
+  letter-spacing: -0.3px;
+  color: var(--ink);
+}
+.side-count {
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--alert) 11%, white);
+  color: #a93428;
+  font: 600 12px/18px var(--font-sans);
+  letter-spacing: 0;
+}
+.sidebar ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sidebar footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+}
+
+/* One incident, one chat */
+.chat-row a {
+  --tone: var(--muted);
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 10px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  overflow: hidden;
+  transition: background-color 160ms;
+}
+/* Open incidents are what the shift looks at first. */
+[data-group="Incidents"] .chat-row {
+  padding-bottom: 8px;
+}
+[data-group="Incidents"] .chat-row a {
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 11px;
+  padding: 12px 12px 11px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--line) inset,
+    0 1px 2px #1f21270a;
+}
+[data-group="Incidents"] .chat-mark {
+  width: 30px;
+  height: 30px;
+}
+[data-group="Incidents"] .chat-mark svg {
+  width: 17px;
+  height: 17px;
+}
+[data-group="Incidents"] .chat-text b {
+  font-size: 14px;
+  font-weight: 620;
+  white-space: normal;
+  text-wrap: pretty;
+}
+[data-group="Incidents"] .chat-text small {
+  margin-top: 3px;
+}
+[data-group="Incidents"] .chat-row a:hover {
+  background: #fbfbfd;
+}
+.chat-row a:hover {
+  background: #ebedf1;
+}
+.chat-row a[aria-current],
+.question-row[aria-current] {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line) inset;
+}
+[data-group="Incidents"] .chat-row a[aria-current] {
+  box-shadow:
+    0 0 0 1.5px var(--action) inset,
+    0 1px 2px #1f21270a;
+}
+.question-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.question-row:hover {
+  background: #ebedf1;
+}
+.question-row span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.question-row small {
+  color: var(--atlas-text);
+  font-size: 12px;
+}
+.chat-row a:focus-visible {
+  outline-offset: -2px;
+}
+.chat-row [data-status="calling"],
+.chat-row [data-status="waiting"] {
+  --tone: var(--alert);
+}
+.chat-row [data-status="waiting"][data-severity="warning"],
+.chat-row [data-status="calling"][data-severity="warning"],
+.chat-row [data-status="failed"] {
+  --tone: var(--warning-text);
+}
+.chat-row [data-status="running"] {
+  --tone: var(--atlas-text);
+}
+.chat-row [data-status="checked"],
+.chat-row [data-status="resolved"] {
+  --tone: var(--success);
+}
+.chat-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 13%, white);
+  color: var(--tone);
+}
+.chat-mark svg {
+  width: 13px;
+  height: 13px;
+}
+[data-status="calling"] .chat-mark {
+  background: var(--tone);
+  color: #fff;
+}
+[data-status="resolved"] .chat-mark {
+  background: transparent;
+}
+[data-status="running"] .chat-mark {
+  background: conic-gradient(from 0turn, var(--atlas-ring) 20%, var(--atlas));
+  animation: chat-spin 1.1s linear infinite;
+}
+[data-status="running"] .chat-mark::after {
+  content: "";
+  position: absolute;
+  inset: 2.5px;
+  border-radius: inherit;
+  background: var(--subtle);
+}
+[data-status="running"][aria-current] .chat-mark::after {
+  background: var(--surface);
+}
+@keyframes chat-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+.chat-text {
+  min-width: 0;
+  display: grid;
+}
+.chat-text b {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 560;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-text small {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.chat-row time {
+  margin-left: auto;
+  font-size: 11px;
+}
+.chat-status {
+  color: var(--tone);
+  font-weight: 550;
+}
+
+/* A call comes in: the row opens up, slides in and rings until Atlas is there. */
+.chat-row[data-call] {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  animation: call-open 420ms var(--ease-out) backwards;
+}
+.chat-row[data-call] a {
+  animation: call-slide 520ms var(--ease-out) 60ms backwards;
+}
+[data-group] .chat-row[data-call="ringing"] a {
+  background: color-mix(in srgb, var(--tone) 8%, white);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 34%, white);
+}
+.chat-row[data-call="ringing"] .chat-mark {
+  animation: call-ring 620ms ease-in-out 320ms 2;
+}
+[data-group] .chat-row[data-call="away"] a[data-status][data-severity] {
+  --tone: var(--atlas-text);
+  background: var(--atlas-tint);
+  box-shadow: inset 0 0 0 1px var(--atlas-ring);
+}
+.chat-row[data-call="away"] a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+      100deg,
+      transparent 38%,
+      #8f7bff4d 48%,
+      #ffffffd9 50%,
+      #8f7bff4d 52%,
+      transparent 62%
+    )
+    100% 0 / 300% 100% no-repeat;
+  animation: call-read 1100ms cubic-bezier(0.4, 0, 0.2, 1) 760ms 2 both;
+}
+@keyframes call-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+}
+@keyframes call-slide {
+  from {
+    opacity: 0;
+    translate: -32px 0;
+  }
+}
+@keyframes call-ring {
+  20%,
+  60% {
+    rotate: -14deg;
+  }
+  40%,
+  80% {
+    rotate: 14deg;
+  }
+}
+@keyframes call-read {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* While Atlas is out on a call, its place in the chat stays empty. */
+.shell[data-dispatched] .atlas-dock > :not(.atlas-away) {
+  visibility: hidden;
+}
+.shell[data-dispatched] .atlas-away {
+  opacity: 1;
+}
+.call-flight {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.call-flight[data-ready] {
+  visibility: visible;
+}
+.call-flight canvas {
+  position: absolute;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+}
+.call-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+.call-face::before,
+.call-face boop-face {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+}
+.call-face::before {
+  content: "";
+  border-radius: 50%;
+  background: #fff;
+  transform: scale(var(--ring));
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3px var(--atlas-ring),
+    0 4px 12px #4f36c42e;
+}
+.call-rings i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 34px;
+  height: 34px;
+  margin: -17px;
+  border: 2px solid var(--atlas);
+  border-radius: 50%;
+  opacity: 0;
+}
+.call-flight[data-step="reading"] .call-rings i {
+  animation: call-wave 1300ms var(--ease-out) infinite;
+}
+.call-rings i:nth-child(2) {
+  animation-delay: 220ms !important;
+}
+.call-rings i:nth-child(3) {
+  animation-delay: 440ms !important;
+}
+@keyframes call-wave {
+  from {
+    opacity: 0.75;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 5;
+  }
+}
+/* Next to the row, over the map, so the list stays readable. */
+.call-bubble {
+  position: absolute;
+  left: var(--bubble-x);
+  top: var(--bubble-y);
+  translate: 0 -50%;
+  display: grid;
+  padding: 8px 13px;
+  border-radius: 13px;
+  background: #262831;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 18px;
+  white-space: nowrap;
+  box-shadow: 0 3px 9px #17192229;
+  opacity: 0;
+  transform-origin: 0 50%;
+  scale: 0.9;
+  transition:
+    opacity 160ms,
+    scale 260ms var(--ease-out),
+    background-color 160ms;
+}
+.call-bubble::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: inherit;
+  rotate: 45deg;
+}
+.call-flight[data-step] .call-bubble {
+  opacity: 1;
+  scale: 1;
+}
+.call-bubble > * {
+  grid-area: 1/1;
+}
+.call-bubble span {
+  clip-path: inset(0 100% 0 0);
+}
+.call-flight[data-step="reading"] .call-bubble span {
+  clip-path: none;
+  animation: call-type 900ms steps(24) 120ms backwards;
+}
+@keyframes call-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.call-bubble b {
+  font-weight: 600;
+  opacity: 0;
+}
+.call-bubble b::before {
+  content: "✓";
+  margin-right: 6px;
+  color: #80edc4;
+}
+.call-flight[data-step="read"] .call-bubble {
+  background: #17493d;
+}
+.call-flight[data-step="read"] .call-bubble b {
+  opacity: 1;
+}
+
+/* A chat opens with the call it is about. */
+.call-intro {
+  margin: -5px 0 18px;
+}
+/* Narrow screens: the list becomes a drawer behind a menu button. */
+@media (max-width: 1100px) {
+  :root {
+    --bar: 48px;
+    --nav: 0px;
+  }
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--bar);
+    padding: 0 12px 0 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar b {
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar .menu-button {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 51;
+    inset: 0 auto 0 0;
+    width: min(300px, 84vw);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 180ms ease-in,
+      visibility 0s 180ms;
+  }
+  .sidebar[data-open] {
+    transform: none;
+    visibility: visible;
+    box-shadow: 0 0 40px #1f212733;
+    transition: transform 300ms var(--ease-out);
+  }
+  .side-shade {
+    position: fixed;
+    z-index: 50;
+    inset: 0;
+    background: #1f212740;
+    animation: shade-in 200ms;
+  }
+}
+@media (min-width: 1101px) {
+  .side-shade {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .call-intro {
+    margin: 0 0 10px;
+  }
+}
+@keyframes shade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The report as a document in the chat. */
+.report-card {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 14px;
+  margin: 20px 0;
+  padding: 0 14px 0 12px;
+  min-height: 84px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+  transition: background-color 160ms;
+  animation: message-in 420ms var(--ease-out) backwards;
+}
+.report-card:hover,
+.report-card[aria-expanded="true"] {
+  background: var(--subtle);
+}
+.report-card > svg {
+  color: var(--muted);
+}
+.report-page {
+  align-self: end;
+  height: 66px;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 11px 9px 0;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  background: #fff;
+  box-shadow: 0 2px 8px #1f212714;
+  rotate: -3deg;
+  translate: 0 6px;
+  transition: translate 220ms var(--ease-out);
+}
+.report-card:hover .report-page {
+  translate: 0 2px;
+}
+.report-page i {
+  height: 4px;
+  border-radius: 2px;
+  background: #dfe2e8;
+}
+.report-page i:first-child {
+  width: 60%;
+  background: var(--action);
+}
+.report-page i:last-child {
+  width: 75%;
+}
+.report-text {
+  min-width: 0;
+  display: grid;
+  padding: 12px 0;
+}
+.report-text b {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.report-text span {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #52555e;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Switching chats: the conversation fades in. Whatever was already on screen,
+   like map notes, the report and the layout, is simply there. */
+aside > .thread,
+.infra > .thread {
+  animation: chat-in 180ms ease-out;
+}
+@keyframes chat-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+.pin-card[data-still] .pin-sweep {
+  display: none;
+}
+
+/* A question about the infrastructure: one column, no map. */
+.infra {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--bar));
+  background: var(--surface);
+}
+.infra-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px 22px;
+  border-bottom: 1px solid #eeeef1;
+}
+.infra-head boop-face {
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+.infra-head strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 610;
+}
+.infra-head small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.infra-column {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+/* The thread pads its column, so the box lines up with the answers. */
+.infra > .composer {
+  max-width: 808px;
+  padding: 8px 24px 20px;
+}
+.infra .suggestions {
+  display: flex;
+  flex-wrap: wrap;
+}
+.infra .question {
+  padding: 7px 13px;
+}
+.infra-start {
+  padding: 14vh 0 24px;
+}
+.infra-start h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 620;
+  line-height: 1.25;
+  letter-spacing: -0.7px;
+}
+.infra-start p {
+  font-size: 15px;
+}
+.log-lines ol {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.log-lines li {
+  --tone: var(--muted);
+  display: grid;
+  grid-template-columns: 62px 62px 104px minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.log-lines li + li {
+  border-top: 1px solid #eeeff2;
+}
+.log-lines [data-level="error"] {
+  --tone: #b23a2d;
+}
+.log-lines [data-level="warning"] {
+  --tone: var(--warning-text);
+}
+.log-lines time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.log-level {
+  display: inline-block;
+  color: var(--tone);
+  font-weight: 560;
+}
+.log-level::first-letter {
+  text-transform: uppercase;
+}
+.log-place {
+  color: var(--muted);
+}
+.log-place b {
+  color: var(--ink);
+  font-weight: 580;
+}
+@media (max-width: 740px) {
+  .infra > .composer {
+    padding: 8px 12px 12px;
+  }
+  .infra-start {
+    padding-top: 6vh;
+  }
+  .infra-start h1 {
+    font-size: 23px;
+  }
+  .log-lines li {
+    grid-template-columns: 62px 62px minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .log-message {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The report takes room from the map. Its notes say the same, so they step back. */
+@media (min-width: 1501px) and (max-width: 1760px) {
+  main[data-sheet] .pins {
+    display: none;
+  }
+  main[data-sheet] .follow {
+    min-width: 0;
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (min-width: 1501px) and (max-width: 1760px) {
+  main[data-sheet] .playbar {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  main[data-sheet] .rail {
+    flex: 1;
+    min-width: 0;
+    gap: 0;
+    justify-content: space-between;
+  }
+  main[data-sheet] .rail button {
+    padding-inline: 4px;
+  }
+  main[data-sheet] .follow {
+    flex: none;
+    padding-inline: 8px;
+  }
+}

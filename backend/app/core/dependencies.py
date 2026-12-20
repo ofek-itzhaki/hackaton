@@ -4,7 +4,7 @@ from starlette.requests import Request
 
 from app.contracts.agent import AgentProvider, Report
 from app.contracts.incidents import Incident, IncidentProvider
-from app.contracts.integrations import IntegrationProvider, Snapshot
+from app.contracts.integrations import IntegrationProvider, LogEntry, Snapshot
 from app.contracts.knowledge import KnowledgeProvider
 from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
@@ -13,6 +13,7 @@ from app.core.telemetry import Telemetry
 from app.modules.agent import service as agent
 from app.modules.incidents import service as incidents
 from app.modules.integrations import service as integrations
+from app.modules.integrations.logs import read_logs
 from app.modules.knowledge import service as knowledge
 from app.modules.topology import service as topology
 
@@ -49,10 +50,19 @@ def services(request: Request) -> Services:
     return request.app.state.services
 
 
-async def case_file(deps: Services, incident_id: str) -> tuple[Incident, Snapshot, Report]:
+def case_file(deps: Services, incident_id: str) -> tuple[Incident, Snapshot, Report]:
     """What every screen shows: the stored case, or a first look when nothing is stored yet."""
     incident = deps.incidents.get(incident_id)
     stored = deps.archive.latest(incident_id)
-    snapshot = stored.snapshot if stored else await deps.integrations.snapshot(incident)
+    snapshot = stored.snapshot if stored else deps.integrations.preview(incident)
     report = stored.report if stored else None
     return incident, snapshot, report or deps.agent.report(incident, snapshot)
+
+
+async def infrastructure_logs(deps: Services) -> list[LogEntry]:
+    """Every datacenter together, newest first. Reads the stored cases."""
+    entries = []
+    for incident in deps.incidents.list():
+        _, stored, _ = case_file(deps, incident.id)
+        entries += read_logs(incident, stored)
+    return sorted(entries, key=lambda e: e.observed_at, reverse=True)

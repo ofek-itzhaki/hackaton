@@ -9,9 +9,9 @@ it("keeps matching terms in different incident scopes separate", async () => {
   const cache = makeQueryClient();
   const a = knowledgeQueries.search("one", "cpu").queryKey;
   const b = knowledgeQueries.search("two", "cpu").queryKey;
-  const r = incidentQueries.runs("two").queryKey;
+  const r = incidentQueries.report("two").queryKey;
   cache.setQueryData(a, []);
-  cache.setQueryData(r, []);
+  cache.setQueryData(r, {} as Schema["Report"]);
   expect(cache.getQueryData(b)).toBeUndefined();
   await cache.invalidateQueries({ queryKey: knowledgeKeys.all });
   expect(cache.getQueryState(a)?.isInvalidated).toBe(true);
@@ -36,7 +36,7 @@ it("deduplicates simultaneous readers of the same query", async () => {
   const cache = makeQueryClient();
   const queryFn = vi.fn(async () => 1);
   const options = {
-    queryKey: incidentQueries.runs("one").queryKey,
+    queryKey: incidentQueries.report("one").queryKey,
     queryFn,
   };
   expect(

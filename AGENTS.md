@@ -17,7 +17,7 @@ One FastAPI server (`backend/`), one Next.js app (`frontend/`), SQLite by defaul
 | `make types` | Regenerate the API types after a contract change |
 | `make check` | Lint, tests and build. Must pass before you push and before you merge |
 
-Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. The second option of each is not written yet, and the server refuses to start with it and names the file to write.
+Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Live measurements cover servers and switches. Gateways and storage are not connected yet and show as not measured. `llm` is not written yet, and the server refuses to start with it and names the file to write.
 
 ## How an alert becomes a report
 
@@ -66,7 +66,7 @@ Own the feature, not a folder. Change every file it needs, in this order:
 
 1. The contract in `app/contracts/`, then `make types`, committed together.
 2. The service, then the router. A backend test next to it.
-3. `frontend/src/features/<domain>/`: `api.ts`, `queries.ts`, then the view.
+3. `frontend/src/features/<domain>/`: `api.ts`, `queries.ts`, then the view, built from `frontend/src/components/ui` as [frontend/AGENTS.md](frontend/AGENTS.md) says.
 4. Try it in the browser, then `make check`. Run `make e2e` if the screen changed.
 
 `tests/test_platform.py` shows how to test against recorded telemetry and a scripted model, without a network.

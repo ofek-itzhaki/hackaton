@@ -29,7 +29,7 @@
 ```text
 I own "the measurements" in Relay, from the server to the screen. You write the code, and I review it and try it in the product.
 
-Read AGENTS.md, frontend/AGENTS.md, docs/tasks/02-measurements.md and backend/app/modules/integrations/ (AGENTS.md, recorded.py, service.py), backend/app/contracts/integrations.py, backend/app/core/telemetry.py, frontend/src/features/investigation/investigation.jsx, speech.js and frontend/src/features/integrations/SourcePanel.tsx.
+Read AGENTS.md, frontend/AGENTS.md, docs/tasks/02-measurements.md and backend/app/modules/integrations/ (AGENTS.md, live.py, servers.py, cisco.py, recorded.py), backend/app/contracts/integrations.py, backend/app/core/telemetry.py, frontend/src/features/investigation/measured.ts, investigation.jsx and frontend/src/features/integrations/SourcePanel.tsx.
 
 The result we want:
 Relay collects what every system measured at the moment of the fault, and the person on call compares before, during and after on the screen.
@@ -51,56 +51,53 @@ How we work:
 
 ## המשימות
 
-**מה כבר עובד** — מדידות מוקלטות, מסך השוואה (**Compare samples**) ומסך מקורות (**Sources & servers**). לקוח המדידות החיות נמצא ב־`core/telemetry.py`.
+**מה כבר עובד** — מדידות חיות של שרתים ומתגים, מסך השוואה (**Compare samples**) ומסך מקורות (**Sources & servers**). שערים ואחסון עוד לא מחוברים ומוצגים כ״Not measured״.
 
-**אם הזמן קצר** — מחברים חיים לשרתים ולמתגים בלבד. השאר מוצגים כ״Not measured״.
+**אם הזמן קצר** — עושים קודם את 2.3, כי שערים ואחסון חסרים בכל תקלה חיה.
 
 ### 2.1 מדידות חיות של שרתים ומתגים
 
-**מה רואים בסוף** — מפעילים תקלת רשת במעבדה, ובמסך ההשוואה מופיעים המספרים שנמדדו עכשיו.
+**מה כבר מוכן** — `live.py`, ‏`servers.py` ו־`cisco.py` קוראים מהמעבדה, והמספרים מופיעים על המפה, בחקירה וב־**Compare samples**. בראש המסך כתוב ״Live data״ או ״Recorded data״. נשאר מסך המקורות.
+
+**מה רואים בסוף** — **Sources & servers** מציג מה נמדד בכל רכיב בשורות קריאות, ולא כ־JSON.
 
 **בשרת**
 
-- `servers.py` קורא `servers_compare_writes`. ‏`write_ms` של SRV-01 הופך ל־`probe_a_ms` ושל SRV-02 ל־`probe_b_ms`. ‏`cpu_pct` ו־`local_wait_ms` הם של SRV-01. כל `data` נשמר ב־`hosts[id]`.
-- `cisco.py` קורא `get_nd_fabric_network_analytics` לכל מתג. ‏`crc_total` הופך ל־`sw01_crc` או `sw02_crc`, והתוצאה נשמרת ב־`calls` כי המפה קוראת משם. ‏`get_nd_unified_topology` ממלא את `lldp`.
-- `live.py` עם `LiveIntegrations(telemetry)`, מחובר ב־`service.py`. הוא פותח session אחד, קורא כל 30 שניות של זמן מעבדה וממזג ל־`Snapshot`. ‏`telemetry_run_id` הוא `reader.run_id`.
-- עד 2.2, ‏`marks` קבועות כמו ב־`recorded.py`, עם תקלה בשנייה 120. שערים ואחסון נכנסים ל־`missing` עד 2.3, ולכן צריך את 4.1.
+- מקור שעוד לא מחובר לא מופיע היום ב־`LiveIntegrations.list()`. להחזיר גם אותו, עם שדה אופציונלי ב־`Source` שאומר שהוא לא מחובר.
 
 **במסך**
 
-- ב־`AppBar.tsx`, התווית הקבועה ״Lab data״ מוחלפת ב־**Live** או **Recorded** לפי `GET /api/integrations`.
-- **Sources & servers** מציג לכל שרת כתיבה, מעבד והמתנה כשורות קריאות, ולכל מתג שגיאות CRC. ה־JSON נשאר מאחורי פתיחה.
+- `SourcePanel.tsx` מציג לכל שרת כתיבה, מעבד והמתנה, ולכל מתג מצב פורט ושגיאות CRC. ערך חסר הוא ״Not measured״. ה־JSON נשאר מאחורי פתיחה.
 
-**איך מנסים** — עם `MEASUREMENTS=live` ב־`.env`: ‏`make telemetry`, ‏`start network`, ואז `make dev`. פותחים תקרית (INC-0043, או חדשה מ־`make alert` אחרי 1.1), לוחצים **Run checks** ופותחים את שני המסכים.
+**איך מנסים** — עם `MEASUREMENTS=live` ב־`.env`: ‏`make telemetry`, ‏`start network`, ואז `make dev`. אחרי דקה פותחים את INC-0043, לוחצים **Start** ופותחים את המסך.
 
 **DoD**
 
-- [ ] מוצגים 240 ו־5 מילישניות ו־180 שגיאות חדשות, ממדידה חיה.
-- [ ] בתקלת שרת מופיעים 235 המתנה מקומית ו־0 שגיאות.
-- [ ] `test_servers.py` ו־`test_cisco.py` עוברים מול `recorded_telemetry`.
+- [ ] ראיתי בעצמי 240 ו־5 מילישניות ו־180 שגיאות חדשות ממדידה חיה, ובתקלת שרת 235 המתנה מקומית.
+- [ ] מסך המקורות מציג את אותם מספרים בלי JSON.
 
-### 2.2 מוצאים את רגע התקלה
+### 2.2 הרגע של ההתראה הזאת
 
-**מה רואים בסוף** — בורר הזמן במסך ההשוואה מציג את הרגעים שבאמת נמדדו: לפני, אזהרה, תקלה והתאוששות.
+**מה כבר מוכן** — `find_marks` ב־`live.py` מוצא לפני, אזהרה, תקלה והתאוששות במדידות, ובורר הזמן מציג רק את מה שנמצא. אבל הוא מחפש רק ב־16 הדגימות האחרונות, 7.5 דקות של זמן מעבדה, ולא יודע על איזו התראה מדובר.
+
+**מה רואים בסוף** — התראה שהגיעה באיחור, או חקירה שהתחילה מאוחר, עדיין מציגות את התקלה הנכונה.
 
 **בשרת**
 
-- `observed_at` הוא שעון אמיתי ו־`t_s` הוא זמן המעבדה. מתחילים מהדגימה האחרונה לפני `incident.opened_at` והולכים אחורה.
-- חריגה היא כתיבה של 200 מילישניות ומעלה, פורט `down`, או שער שאינו `active` או `standby`. ‏`rising_3` הוא אזהרה בלבד.
-- `impact_s` היא החריגה הראשונה ברצף. ‏`recovery_s` היא הדגימה התקינה השלישית אחריה. מה שלא נצפה נשאר ריק. אם ההיסטוריה כבר נמחקה, מחזירים שגיאה ברורה.
+- `observed_at` הוא שעון אמיתי ו־`t_s` הוא זמן המעבדה. מתרגמים את `incident.opened_at` לזמן מעבדה, ומסיימים את החלון קצת אחריו במקום בהווה.
+- אם היו שתי תקלות, בוחרים את זו שלפני ההתראה. היום נבחרת הכתיבה האיטית ביותר.
+- אם ההיסטוריה כבר נמחקה, מחזירים `Unavailable` עם הסבר ברור.
 
 **במסך**
 
-- ב־`investigation.jsx`, הרשימה `phases` בוחרת דגימות לפי מיקום 0, 3, 4 ו־7. להחליף בחיפוש לפי `marks`. שלב בלי זמן לא מופיע בבורר.
-- ב־`speech.js`, ‏`caption` משתמש ב־`samples[3]` וב־`samples[4]`. להעביר לאותה פונקציית בחירה.
+- ב־**Compare samples**, ליד כל רגע מופיעה גם השעה האמיתית ולא רק `+120 s`.
 
-**איך מנסים** — מפעילים תקלה, מחכים דקה, מריצים `make alert` ופותחים **Compare samples**.
+**איך מנסים** — מפעילים תקלה, מחכים חמש דקות, מריצים `make alert` ופותחים **Compare samples**.
 
 **DoD**
 
-- [ ] התראה שנשלחה דקה אחרי התקלה עדיין מציגה את שנייה 120.
-- [ ] ארבעת התרחישים מקבלים `impact_s` של 120, 120, 30 ו־30.
-- [ ] בדיקות Vitest עם 0, 1, 3 ו־8 דגימות. שלוש התקלות המוקלטות נראות כמו קודם.
+- [ ] חקירה שהתחילה חמש דקות אחרי התקלה עדיין מציגה את שנייה 120.
+- [ ] בדיקה עם שתי תקלות באותה ריצה בוחרת את הנכונה.
 
 ### 2.3 אחסון ושערים
 
@@ -108,6 +105,7 @@ How we work:
 
 **בשרת**
 
+- מחבר חדש נוסף לרשימה `CONNECTORS` ב־`live.py`, וזה כל החיבור. אפשר להעתיק את המבנה של `servers.py`.
 - `netapp.py` קורא `get_volume_performance`. ‏`volume_ms` הוא `write_latency_ms` מהשורה שה־`kind` שלה `volume`. ‏`get_lifs` ממלא את `interfaces`.
 - `checkpoint.py` קורא `health_summary`. ‏`gateway` נראה כך: `{"CP-01": "active", "CP-02": "standby", "sync": "in_sync"}`. אותם ערכים נכנסים גם לדגימה. סנכרון `unavailable` הוא מדידה אמיתית.
 
@@ -129,12 +127,13 @@ How we work:
 
 **בשרת**
 
-- כל מחבר רץ בנפרד. ‏`TelemetryError` מוסיף את הרכיבים שלו ל־`missing`. איפוס של הריצה באמצע עוצר הכול עם שגיאה ברורה.
+- מחבר שנופל כבר מוסיף את הרכיבים שלו ל־`missing` והשאר ממשיכים. נשאר לוודא שכשלון של מתג אחד לא מוחק את מה שנמדד במתג השני.
+- איפוס של המעבדה באמצע עוצר את החקירה, אבל על המסך כתוב רק ״A provider failed״. להעביר את ההודעה של `Unavailable`.
 - שורה שה־`quality` שלה אינו `ok` נחשבת חסרה. מונה CRC שהתאפס מגיע עם `counter_reset`, ולא מחשבים ממנו הפרש.
 
 **במסך**
 
-- ערך `null` מוצג כ־״Not measured״ במסך ההשוואה, במקורות ובכיתובים של `speech.js`. גם הפרש CRC, כשהדגימה הקודמת חסרה או גדולה יותר.
+- ערך `null` כבר מוצג כ־״Not measured״ במפה, בהשוואה ובכיתובים. להשלים את מסך המקורות.
 - ליד כל מקור שחסר ב־`snapshot.missing` כתוב שהוא לא ענה.
 
 **איך מנסים** — מפילים מחבר אחד בבדיקה, ובדפדפן משתמשים ב־`page.route` שמחזיר `null` ו־`missing`.

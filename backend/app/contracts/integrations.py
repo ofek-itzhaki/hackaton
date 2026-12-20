@@ -39,6 +39,9 @@ class Marks(BaseModel):
 
 
 class Snapshot(BaseModel):
+    # Where these measurements came from. A stored snapshot keeps its own answer.
+    mode: Literal["recorded", "live"] = "recorded"
+    # Empty when nothing was measured yet.
     telemetry_run_id: str
     samples: list[Sample]
     lldp: list[dict]
@@ -49,6 +52,18 @@ class Snapshot(BaseModel):
     marks: Marks = Field(default_factory=Marks)
     # Component IDs without a valid measurement.
     missing: list[str] = Field(default_factory=list)
+
+    @classmethod
+    def empty(cls, mode: Literal["recorded", "live"]) -> Snapshot:
+        return cls(
+            mode=mode,
+            telemetry_run_id="",
+            samples=[],
+            lldp=[],
+            interfaces=[],
+            hosts={},
+            gateway={},
+        )
 
 
 class Reading(BaseModel):
@@ -72,6 +87,23 @@ class Connector(Protocol):
     async def read(self, telemetry: TelemetryReader, at_s: int) -> Reading: ...
 
 
+class LogEntry(BaseModel):
+    """One change in the recorded measurements. See modules/integrations/logs.py."""
+
+    observed_at: str
+    datacenter_id: str
+    incident_id: str
+    device: str
+    level: Literal["info", "warning", "error"]
+    message: str
+
+
 class IntegrationProvider(Protocol):
     def list(self) -> list[Source]: ...
-    async def snapshot(self, incident: Incident) -> Snapshot: ...
+    def preview(self, incident: Incident) -> Snapshot:
+        """What to show before the first investigation. Never reads telemetry."""
+        ...
+
+    async def snapshot(self, incident: Incident) -> Snapshot:
+        """The measurements of an investigation. Raises Unavailable when there are none."""
+        ...

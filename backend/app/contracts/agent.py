@@ -4,7 +4,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, Field
 
 from .incidents import Incident, Scenario, StoredAlert
-from .integrations import Snapshot
+from .integrations import LogEntry, Snapshot
 from .topology import Topology
 
 
@@ -13,6 +13,12 @@ class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     context: str = Field(default="Impact", max_length=80)
     at_s: int | None = Field(default=None, ge=0)
+
+
+class InfrastructureQuestion(BaseModel):
+    """A question about the logs of every datacenter, outside any incident."""
+
+    question: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
 class Evidence(BaseModel):
@@ -34,6 +40,13 @@ class Finding(BaseModel):
     answer: str
 
 
+class NextCheck(BaseModel):
+    """The check to run after the report. The person starts it, and it only reads."""
+
+    id: str
+    label: str
+
+
 class Report(BaseModel):
     incident_id: str
     # The investigation that produced it. Empty before the first one ends.
@@ -47,6 +60,8 @@ class Report(BaseModel):
     # Checks that could not be completed, in words for the person on call.
     missing: list[str] = Field(default_factory=list)
     confirmed_cause: str | None = None
+    # Empty when there is nothing to run from here.
+    next_check: NextCheck | None = None
 
 
 class Step(BaseModel):
@@ -91,4 +106,8 @@ class AgentProvider(Protocol):
 
     async def chat(
         self, question: ChatRequest, report: Report, snapshot: Snapshot, topology: Topology
+    ) -> Answer: ...
+    async def run_next_check(self, check: NextCheck, snapshot: Snapshot) -> Answer: ...
+    async def ask_infrastructure(
+        self, question: InfrastructureQuestion, logs: list[LogEntry]
     ) -> Answer: ...

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
 import { knowledgeQueries } from "./queries";
 import { useDocumentActions } from "./mutations";
@@ -18,11 +21,9 @@ const kinds: Record<string, string> = {
 export function KnowledgePanel({
   id,
   onBack,
-  back = "Back to investigation",
 }: {
   /** Without an incident the Library shows every document. */
   id?: string;
-  back?: string;
   onBack?: () => void;
 }) {
   const [local, setLocal] = useState(Boolean(id));
@@ -60,11 +61,14 @@ export function KnowledgePanel({
     >
       <div className="lib-wrap">
         {onBack && (
-          <button type="button" className="lib-back" onClick={onBack}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-3 justify-self-start"
+            onClick={onBack}
+          >
             <svg
               aria-hidden="true"
-              width="16"
-              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -74,8 +78,8 @@ export function KnowledgePanel({
             >
               <path d="M15 6l-6 6 6 6" />
             </svg>
-            {back}
-          </button>
+            Back to investigation
+          </Button>
         )}
         <header className="lib-head">
           <div>
@@ -101,7 +105,8 @@ export function KnowledgePanel({
               <circle cx="10" cy="10" r="6.5" />
               <path d="m15 15 6 6" />
             </svg>
-            <input
+            <Input
+              bare
               type="search"
               required
               minLength={2}
@@ -114,41 +119,38 @@ export function KnowledgePanel({
                 if (!e.target.value) search("");
               }}
             />
-            <Button type="submit" size="sm">
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
+              className="rounded-full"
+            >
               Search
             </Button>
           </form>
         </header>
         <div className="lib-bar">
-          <div className="lib-filters" role="group" aria-label="Show">
-            {(
-              [
-                ["all", "All"],
-                ["case", id ?? "Incidents"],
-                ["global", "Shared"],
-              ] as [Filter, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-              >
-                {label}
-                <span>{count(key)}</span>
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<Filter>
+            aria-label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All", count: count("all") },
+              { value: "case", label: id ?? "Incidents", count: count("case") },
+              { value: "global", label: "Shared", count: count("global") },
+            ]}
+          />
           {id && (
             <label className="lib-scope">
               New uploads apply to
-              <select
+              <NativeSelect
+                size="sm"
                 value={local ? "case" : "global"}
                 onChange={(e) => setLocal(e.target.value === "case")}
               >
                 <option value="case">{id} only</option>
                 <option value="global">All incidents</option>
-              </select>
+              </NativeSelect>
             </label>
           )}
         </div>
@@ -175,7 +177,8 @@ export function KnowledgePanel({
               <span className="lib-plus" aria-hidden="true" />
               <b>{upload.isPending ? "Uploading…" : "Upload"}</b>
               <small>TXT, MD, JSON, CSV · 1 MiB</small>
-              <input
+              <Input
+                bare
                 aria-label="Upload context file"
                 type="file"
                 disabled={upload.isPending}
@@ -207,11 +210,14 @@ export function KnowledgePanel({
                 <div className="lib-meta">
                   <bdi title={d.name}>{d.name}</bdi>
                   <small>{kinds[ext] ?? "Text"}</small>
-                  <Badge size="md">
+                  <Badge size="md" className="justify-self-start">
                     {d.scope === "global" ? "Shared" : d.scope}
                   </Badge>
                 </div>
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute right-2 bottom-2.5 hover:bg-destructive-soft hover:text-destructive"
                   disabled={remove.isPending}
                   aria-label={"Delete " + d.name}
                   title={"Delete " + d.name}
@@ -233,7 +239,7 @@ export function KnowledgePanel({
                   >
                     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
                   </svg>
-                </button>
+                </Button>
               </li>
             );
           })}
