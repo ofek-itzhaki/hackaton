@@ -29,19 +29,19 @@
 ```text
 I own "the conclusion, the report and the map" in Relay, from the server to the screen. You write the code, and I review it and try it in the product.
 
-Read AGENTS.md, frontend/AGENTS.md, docs/tasks/04-report.md and backend/app/modules/agent/ (AGENTS.md, rules.py), backend/app/modules/topology/ (AGENTS.md, service.py), backend/app/core/dependencies.py, backend/app/contracts/agent.py, DESIGN.md, frontend/src/features/investigation/Workspace.tsx and tour.jsx.
+Read AGENTS.md, frontend/AGENTS.md, docs/tasks/04-report.md and backend/app/modules/agent/ (AGENTS.md, rules.py, readings.py), backend/app/modules/topology/ (AGENTS.md, service.py), backend/app/core/dependencies.py, backend/app/contracts/agent.py, DESIGN.md, frontend/src/features/investigation/Workspace.tsx, measured.ts and tour.jsx.
 
 The result we want:
 Someone is woken at night, opens Relay on a phone and understands within seconds what broke, how sure we are and what to do next. Every claim opens the measurement behind it.
 
 Keep in mind:
-- A new incident starts with no report, few samples and scenario "unknown". Today the screen crashes or waits forever.
+- A new incident starts with no report, few samples and scenario "unknown". The screen already opens in that state. Keep it that way.
 - Never show a number that was not measured. Say "Not measured".
 - A suspicion is not a cause. confirmed_cause stays empty.
 - tour.jsx is large and was imported, and three of us touch it. Make small changes and do not rewrite it.
 
 How we work:
-1. Start with task 4.1 only. Read the server and the screen code it touches. Then tell me in plain Hebrew, in up to five lines, what I will see on the screen and what changes on each side. Wait for my OK.
+1. Start with task 4.2 only. Read the server and the screen code it touches. Then tell me in plain Hebrew, in up to five lines, what I will see on the screen and what changes on each side. Wait for my OK.
 2. Build one thin path first: contract, server, screen. Add a failing test for the main behaviour before the code that makes it pass.
 3. A task is done only when I can see it in the browser. If only one side works, say so and continue.
 4. If the page and the code disagree, or a decision is missing, stop and ask. Do not guess.
@@ -53,29 +53,11 @@ How we work:
 
 **מה כבר עובד** — המפה, הדוח והורדת הדוח עובדים על שלוש התקלות המוקלטות. החוזים כבר מאפשרים דוח ממתין, דוח חלקי ומדידה חסרה.
 
-**אם הזמן קצר** — עושים את 4.1 עד 4.3. הסיכום להעברת משמרת נשאר כמו היום.
+**אם הזמן קצר** — עושים את 4.2 ו־4.3. הסיכום להעברת משמרת נשאר כמו היום.
 
-### 4.1 תקרית נפתחת גם בלי נתונים
+### 4.1 תקרית נפתחת גם בלי נתונים (מוכן)
 
-**מה רואים בסוף** — פותחים תקרית שנוצרה לפני שנייה, ורואים את הכותרת, המפה ו־״Not checked yet״ במקום שגיאה או המתנה.
-
-**בשרת**
-
-- `case_file` ב־`dependencies.py`: כשאין תוצאה שמורה והמדידות מחזירות `Unavailable`, מחזירים `Snapshot` ריק ודוח `pending`.
-- `RulesAgent.report` קורא ישירות `gateway["CP-02"]` ו־`samples[4]`. עם תמונה ריקה הוא מחזיר דוח `pending`.
-- `topology/service.py` קורא ישירות `hosts[key]`, ‏`facts[key]` ו־`interfaces[n-1]`. לעבור לקריאה בטוחה. רכיב בלי מדידה מקבל `status="unknown"`.
-
-**במסך**
-
-- ב־`Workspace.tsx`, ‏`Review` מחכה לחמישה דברים. להשאיר חובה רק את התקרית, ולהציג שגיאה של בקשה אחת במקום שלה עם **Retry**.
-- ב־`tour.jsx`: ‏`steps[stage]`, ‏`current[1]` ו־`steps[4]` מניחים חמישה ממצאים. להוסיף ברירת מחדל ״Not checked yet״. ‏`sampleAt` צריך לעבוד גם בלי דגימות.
-
-**איך מנסים** — עוצרים את מקור המדידות, מפעילים עם `MEASUREMENTS=live`, שולחים `make alert CASE=server` ופותחים את התקרית.
-
-**DoD**
-
-- [ ] תקרית עם `findings: []` ו־`samples: []` נפתחת בלי שגיאה בקונסול. יש לזה בדיקה ב־`relay.spec.ts`.
-- [ ] שלוש התקלות המוקלטות נראות כמו קודם.
+פותחים תקרית שעוד לא נחקרה ורואים כותרת, מפה ו־״Not checked yet״. בקשה שנכשלה מציגה **Retry**, והשאר ממשיך לעבוד. במצב חי, פתיחת מסך לא קוראת מהמעבדה. יש לזה בדיקות ב־`test_live.py` וב־`relay.spec.ts`. **מתחילים מ־4.2.**
 
 ### 4.2 מפה שמראה רק מה שידוע
 
@@ -83,14 +65,14 @@ How we work:
 
 **בשרת**
 
-- רכיב שמופיע ב־`snapshot.missing` מקבל `unknown`. מתג שהפורט שלו נמדד נשאר ידוע גם כשאין לו שכן.
-- קישור `lldp` מופיע רק אם דווח. ממשק אחסון מותאם לפי `current_node` ולא לפי מיקום ברשימה. פורט למטה מסומן `down`.
+- מוכן: רכיב שלא נמדד מקבל `unknown`, פורט למטה מסומן `down`, וממשק אחסון מותאם לפי `current_node`.
+- נשאר: המפה מציירת קישורים קבועים. השרת כבר מחזיר לכל קישור `origin`, ו־`lldp` מופיע רק אם דווח.
 - `test_topology.py` עם תמונה ריקה, חלקית ומלאה.
 
 **במסך**
 
-- ב־`tour.jsx`, ‏`makeNodes` ופתקי המפה מציגים את `unknown` באפור, עם טקסט.
-- הצבע של פתק נקבע מהמצב של הרכיב. היום הוא תלוי גם בחיפוש הטקסט ״240 ms״.
+- מוכן: רכיב ופתק שלא נבדקו מופיעים באפור עם סימן שאלה ו־״Not measured״ (`makeNodes` ב־`measured.ts`).
+- הצבע של פתק עדיין נקבע בחיפוש מילים בכותרת הממצא. להחליף בשדה מהשרת.
 - לחיצה על רכיב מציגה את המדידות שלו. קישור שלא דווח לא מצויר.
 
 **איך מנסים** — עוצרים את `make telemetry` ופותחים תקרית חדשה. אחר כך מריצים `start port` ומשווים.
@@ -108,7 +90,7 @@ How we work:
 
 - קובץ חדש `modules/agent/reporting.py` עם `Draft` ו־`build_report(...)`, לפי [נקודות החיבור](README.md#נקודות-חיבור). מפתח 3 קורא לו בסוף החקירה. את החתימה עם גוף פשוט ממזגים עד 10:15.
 - תמיד חמישה ממצאים לפי סדר התחנות. ‏`Finding.result` נלקח מתוצאת הכלי. כלי שלא רץ או מספר שלא מופיע בתוצאה הופכים ל״Not checked״.
-- ב־`rules.py`, המספרים 180, 235 ו־5 כתובים בטקסט. לקחת אותם מהמדידות.
+- במסלול בלי מודל זה כבר קורה: `readings.py` בונה כל משפט מהמדידות. אפשר להשתמש בו גם ב־`build_report`.
 
 **במסך**
 
@@ -133,8 +115,7 @@ How we work:
 
 **במסך**
 
-- ב־`tour.jsx`, המשתנים `ha` ו־`server` נקבעים מ־`incident.scenario`. להחליף ל־`report.scenario`. ‏`unknown` מוצג כ־״Cause not identified yet״.
-- הצוות, הבדיקה הבאה וההפניה ״Check … first״ מגיעים מהדוח. היום הם כתובים במסך. לעדכן גם את הדוח שמורידים.
+- היום המסך מסיק את החשוד מהמדידות (`suspect`, ‏`ownerOf` ו־`nextChecks` ב־`measured.ts`). כשהשדות קיימים בדוח, קוראים אותם משם ומוחקים את הכפילות. ‏`unknown` מוצג כ־״Cause not identified yet״. לעדכן גם את הדוח שמורידים.
 
 **איך מנסים** — פותחים תקלת רשת, תקלת שרת ותקרית שלא סווגה, ומבקשים מחבר לומר מה הוא היה עושה.
 

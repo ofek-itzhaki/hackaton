@@ -1,0 +1,252 @@
+import { Button } from "@/components/ui/button";
+import type { Schema } from "@/lib/api";
+import { links } from "@/lib/route";
+import { ago } from "@/lib/time";
+import { newChatId, type Chat } from "../investigation/thread";
+import { callKey, type Call } from "./calls";
+import { useSimulateCall } from "./mutations";
+import { readStatus, statusLabels, type Status } from "./status";
+
+const glyphs: Partial<Record<Status, string>> = {
+  failed: "M9 7v10M15 7v10",
+  checked: "M6 12.5l4 4 8-9",
+  resolved: "M6 12.5l4 4 8-9",
+  waiting: "M12 6v7M12 17v.5",
+  calling: "M12 6v7M12 17v.5",
+};
+
+function Brand() {
+  return (
+    <a className="brand" href={links.home} aria-label="Relay, newest incident">
+      <svg
+        width="26"
+        height="24"
+        viewBox="0 0 28 26"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        aria-hidden="true"
+      >
+        <path d="M1 19 10 4h6L7 19m6 3L23 5m-2 17 5-9" />
+      </svg>
+      Relay
+    </a>
+  );
+}
+
+/** Every incident is a chat with Atlas. New calls slide in at the top. */
+export function Sidebar({
+  incidents,
+  error,
+  calls,
+  openId,
+  library,
+  chats,
+  chatId,
+  open,
+  onClose,
+}: {
+  incidents?: Schema["Incident"][];
+  error?: string;
+  calls: Call[];
+  openId?: string;
+  library: boolean;
+  /** Questions about the infrastructure, outside any incident. */
+  chats: Chat[];
+  chatId?: string;
+  /** On narrow screens the list is a drawer. */
+  open: boolean;
+  onClose: () => void;
+}) {
+  const simulate = useSimulateCall();
+  // The incident that has been quiet the longest calls next.
+  const next = incidents?.findLast((i) => i.latest_run?.status !== "running");
+  const groups: [string, Schema["Incident"][]][] = [
+    ["Incidents", incidents?.filter((i) => i.status === "open") ?? []],
+    ["Resolved", incidents?.filter((i) => i.status === "resolved") ?? []],
+  ];
+  return (
+    <>
+      <nav
+        id="incident-list"
+        className="sidebar"
+        aria-label="Incidents"
+        data-open={open || undefined}
+        onClick={(e) => {
+          if ((e.target as Element).closest("a")) onClose();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+        }}
+      >
+        <header>
+          <Brand />
+          <Button
+            variant="secondary"
+            onClick={() => {
+              onClose();
+              // An unused chat is already a new one.
+              if (chatId && !chats.some((c) => c.id === chatId))
+                document.querySelector<HTMLElement>(".infra textarea")?.focus();
+              else location.hash = links.chat(newChatId());
+            }}
+            icon={
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            }
+          >
+            New chat
+          </Button>
+        </header>
+        <div className="side-scroll">
+          {(error ?? simulate.error?.message) && (
+            <p role="alert">{error ?? simulate.error?.message}</p>
+          )}
+          {groups.map(
+            ([title, list]) =>
+              list.length > 0 && (
+                <section key={title} data-group={title}>
+                  <h2>
+                    {title}
+                    {title === "Incidents" && (
+                      <span className="side-count">{list.length} open</span>
+                    )}
+                  </h2>
+                  <ul>
+                    {list.map((incident) => {
+                      const key = callKey(incident);
+                      return (
+                        // Reopening an incident is a new row, so it enters again.
+                        <Row
+                          key={key}
+                          incident={incident}
+                          call={calls.find((c) => c.key === key)}
+                          current={incident.id === openId}
+                        />
+                      );
+                    })}
+                  </ul>
+                </section>
+              ),
+          )}
+          {chats.length > 0 && (
+            <section data-group="Questions">
+              <h2>Questions</h2>
+              <ul>
+                {chats.map(({ id, title, busy }) => (
+                  <li key={id}>
+                    <a
+                      className="question-row"
+                      href={links.chat(id)}
+                      aria-current={id === chatId ? "page" : undefined}
+                      title={title}
+                    >
+                      <span dir="auto">{title}</span>
+                      {busy && <small>Thinking</small>}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+        <footer>
+          <a
+            href={links.library}
+            className="side-link"
+            aria-current={library ? "page" : undefined}
+          >
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M5 4v16M10 4v16M14.5 4.8l4.5 15" />
+            </svg>
+            Library
+          </a>
+          <button
+            type="button"
+            className="side-link"
+            title="Send a simulated alert"
+            disabled={!next || simulate.isPending || calls.length > 0}
+            onClick={() => {
+              onClose();
+              if (next) simulate.mutate(next.id);
+            }}
+          >
+            Simulate call
+          </button>
+        </footer>
+      </nav>
+      {open && (
+        <div className="side-shade" aria-hidden="true" onClick={onClose} />
+      )}
+    </>
+  );
+}
+
+function Row({
+  incident,
+  call,
+  current,
+}: {
+  incident: Schema["Incident"];
+  call?: Call;
+  current: boolean;
+}) {
+  const status = readStatus(incident, call);
+  const label =
+    call?.stage === "away" ? "Atlas is on it" : statusLabels[status];
+  return (
+    <li className="chat-row" data-call={call?.stage}>
+      <a
+        href={links.incident(incident.id)}
+        data-incident-row={incident.id}
+        data-status={status}
+        data-severity={incident.severity}
+        aria-current={current ? "page" : undefined}
+        title={incident.id + " · " + incident.title}
+      >
+        <i className="chat-mark" aria-hidden="true">
+          {glyphs[status] && (
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={glyphs[status]} />
+            </svg>
+          )}
+        </i>
+        <span className="chat-text">
+          <b>{incident.title}</b>
+          <small>
+            <span className="chat-status">{label}</span>
+            <span>{incident.datacenter_id}</span>
+            <time dateTime={incident.opened_at}>{ago(incident.opened_at)}</time>
+          </small>
+        </span>
+      </a>
+    </li>
+  );
+}

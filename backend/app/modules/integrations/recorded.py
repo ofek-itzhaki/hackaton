@@ -20,7 +20,16 @@ class RecordedIntegrations:
             ]
         ]
 
+    def preview(self, incident):
+        try:
+            return self.replay(incident)
+        except Unavailable:
+            return Snapshot.empty("recorded")
+
     async def snapshot(self, incident):
+        return self.replay(incident)
+
+    def replay(self, incident):
         case = incident.scenario
         if case == "unknown":
             # A new incident offline. Replay the run that fits the component in the alert.

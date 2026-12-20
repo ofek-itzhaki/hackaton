@@ -11,7 +11,7 @@ Read [the shared rules](../AGENTS.md) first. Look and wording are in [DESIGN.md]
 **The investigation screen**
 - `features/investigation/` was imported from a prototype. `tour.jsx` draws the map and expects five findings in a fixed order: impact, gateways, network, storage, decision.
 - Assume that any finding, sample or measurement can be absent. Show "Not measured", never a number from an example.
-- Pick samples by `snapshot.marks`, not by their position in the list. `investigation.jsx` and `speech.js` still use positions. Replace them when you touch that code.
+- `measured.ts` is the only place that reads the snapshot: which sample, which device stands out, and what is missing. Use it instead of reading `samples` yourself. Never take a conclusion from `incident.scenario`.
 - Show clearly whether the person sees a replay, a running check or a stored result.
 - Changing incident clears the previous answer and draft.
 

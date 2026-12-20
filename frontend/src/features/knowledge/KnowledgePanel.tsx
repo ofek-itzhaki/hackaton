@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
 import { knowledgeQueries } from "./queries";
 import { useDocumentActions } from "./mutations";
@@ -18,11 +19,9 @@ const kinds: Record<string, string> = {
 export function KnowledgePanel({
   id,
   onBack,
-  back = "Back to investigation",
 }: {
   /** Without an incident the Library shows every document. */
   id?: string;
-  back?: string;
   onBack?: () => void;
 }) {
   const [local, setLocal] = useState(Boolean(id));
@@ -60,22 +59,29 @@ export function KnowledgePanel({
     >
       <div className="lib-wrap">
         {onBack && (
-          <button type="button" className="lib-back" onClick={onBack}>
-            <svg
-              aria-hidden="true"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M15 6l-6 6 6 6" />
-            </svg>
-            {back}
-          </button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="flush"
+            onClick={onBack}
+            icon={
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
+            }
+          >
+            Back to investigation
+          </Button>
         )}
         <header className="lib-head">
           <div>
@@ -114,35 +120,27 @@ export function KnowledgePanel({
                 if (!e.target.value) search("");
               }}
             />
-            <Button type="submit" size="sm">
+            <Button type="submit" size="sm" variant="secondary">
               Search
             </Button>
           </form>
         </header>
         <div className="lib-bar">
-          <div className="lib-filters" role="group" aria-label="Show">
-            {(
-              [
-                ["all", "All"],
-                ["case", id ?? "Incidents"],
-                ["global", "Shared"],
-              ] as [Filter, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-              >
-                {label}
-                <span>{count(key)}</span>
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<Filter>
+            aria-label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All", count: count("all") },
+              { value: "case", label: id ?? "Incidents", count: count("case") },
+              { value: "global", label: "Shared", count: count("global") },
+            ]}
+          />
           {id && (
             <label className="lib-scope">
               New uploads apply to
               <select
+                className="select"
                 value={local ? "case" : "global"}
                 onChange={(e) => setLocal(e.target.value === "case")}
               >

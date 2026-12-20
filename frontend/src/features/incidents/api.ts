@@ -1,28 +1,10 @@
 import { api, unwrap } from "@/lib/api";
 
-export const getDatacenters = (signal?: AbortSignal) =>
-  unwrap(api.GET("/api/datacenters", { signal }));
-export const getIncidents = (datacenter_id: string, signal?: AbortSignal) =>
-  unwrap(
-    api.GET("/api/incidents", { params: { query: { datacenter_id } }, signal }),
-  );
-export const getIncident = (incident_id: string, signal?: AbortSignal) =>
-  unwrap(
-    api.GET("/api/incidents/{incident_id}", {
-      params: { path: { incident_id } },
-      signal,
-    }),
-  );
+export const getIncidents = (signal?: AbortSignal) =>
+  unwrap(api.GET("/api/incidents", { signal }));
 export const getReport = (incident_id: string, signal?: AbortSignal) =>
   unwrap(
     api.GET("/api/incidents/{incident_id}/report", {
-      params: { path: { incident_id } },
-      signal,
-    }),
-  );
-export const getRuns = (incident_id: string, signal?: AbortSignal) =>
-  unwrap(
-    api.GET("/api/incidents/{incident_id}/runs", {
       params: { path: { incident_id } },
       signal,
     }),
@@ -36,3 +18,19 @@ export const getEvents = (run_id: string, signal?: AbortSignal) =>
   );
 export const startRun = (incident_id: string) =>
   unwrap(api.POST("/api/investigations", { body: { incident_id } }));
+/** Sends the same webhook Grafana would. A new start time makes it a new call. */
+export const simulateCall = (incident_id: string) =>
+  unwrap(
+    api.POST("/api/webhooks/grafana", {
+      body: {
+        alerts: [
+          {
+            fingerprint: "simulation-" + Date.now(),
+            startsAt: new Date().toISOString(),
+            status: "firing",
+            labels: { incident_id },
+          },
+        ],
+      },
+    }),
+  );

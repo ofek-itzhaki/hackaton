@@ -1,15 +1,16 @@
 import { links } from "@/lib/route";
-import { AppBar } from "../datacenters/AppBar";
+import { ago } from "@/lib/time";
+import { CallIntro } from "../incidents/CallIntro";
 import { LiveRun } from "../incidents/LiveRun";
 import { useStartRun } from "../incidents/mutations";
 import { CHECKS } from "../incidents/live";
 import { LAST_PHASE, livePhase } from "./replay";
-import { RunIndicator } from "../incidents/RunIndicator";
-import { useAskAtlas } from "../agent/mutations";
+import { useAskAtlas, useRunNextCheck } from "../agent/mutations";
 import { KnowledgePanel } from "../knowledge/KnowledgePanel";
-import { RunPanel } from "../incidents/RunPanel";
+import { UsedKnowledge } from "../knowledge/UsedKnowledge";
+import { collectUsed } from "../knowledge/used";
 import { SourcePanel } from "../integrations/SourcePanel";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   DeviceMenu,
   DevicePreview,
@@ -17,7 +18,6 @@ import {
   MapOptions,
   Explorer,
   Samples,
-  sampleAt,
   Notes,
   panels,
 } from "./investigation";
@@ -25,55 +25,42 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Separator } from "@/components/ui/separator";
+import {
+  investigationPlan,
+  makeNodes,
+  ownerOf,
+  sampleAt,
+  suspect,
+} from "./measured";
 import { Routes } from "./routes";
 import { useAutoScroll } from "./autoscroll";
 import { AtlasFlight } from "./flight";
+import { ReportCard } from "./ReportCard";
 import { SidePanel, MapNotes } from "./SidePanel";
-import { TypedAnswer } from "./TypedAnswer";
-
+import { Composer, Conversation } from "./Conversation";
 import {
-  Activity,
-  ReplyProgress,
-  investigationPlan,
-  useReplay,
-} from "./activity";
-import { ToolCallCard } from "@/components/ui/tool";
+  patchThread,
+  readThread,
+  sendQuestion,
+  useThread,
+  wasAsked,
+} from "./thread";
+import { Activity, useReplay } from "./activity";
 import { ProgressTracker } from "@/components/ui/progress";
-import { MessageActions } from "@/components/ui/message-actions";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 
 import { Tooltip } from "@/components/ui/tooltip";
 
-import { SmartRecommendation } from "@/components/ui/smart-recommendation";
-
+// Long enough for Atlas to fly home and the finale to play.
+const REPORT_DELAY_MS = 1900;
+// These stay open while the reader moves around the map.
+const lasting = (panel) => panel === "report" || panel === "knowledge";
 const labels = ["Impact", "Gateways", "Switches", "Storage", "Decision"];
 const reportSteps = [
   "Review both gateway states",
   "Check interface counters",
   "Confirm service recovery",
 ];
-const options = (ha) =>
-  ha
-    ? [
-        [
-          "Check the standby member",
-          "CP-02 is down while CP-01 still forwards traffic.",
-        ],
-        [
-          "Review the sync link",
-          "Sync is unavailable. Its cause is still unknown.",
-        ],
-      ]
-    : [
-        [
-          "Inspect both ends of Eth1/7",
-          "The CRC increase predates the latency spike.",
-        ],
-        [
-          "Review the optical readings",
-          "No transceiver measurements are available yet.",
-        ],
-      ];
 const glyphs = {
   report: "M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h5",
   arrow: "M12 19V5m-6 6 6-6 6 6",
@@ -164,30 +151,11 @@ function DeviceMark({ column }) {
   );
 }
 const vendors = ["Check Point", "Cisco Nexus", "NetApp"];
-const ids = ["CP-01", "CP-02", "SW-01", "SW-02", "NA-01", "NA-02"];
-const layer = (i) => Math.floor(i / 2) + 1;
-function makeNodes({ down, errors }, topology) {
-  const statuses = [
-    "Active",
-    down ? "Down" : "Standby",
-    errors ? "+" + errors + " CRC" : "Healthy",
-    "Healthy",
-    "3 ms",
-    "3 ms",
-  ];
-  return ids.map((id, i) => ({
-    id,
-    facts: topology.devices.find((d) => d.id === id)?.facts ?? {},
-    i,
-    col: layer(i) - 1,
-    bad: (down && i === 1) || (i === 2 && errors > 0),
-    crc: i === 2 ? errors : errors === null ? null : 0,
-    status: statuses[i],
-  }));
-}
 function Canvas({
   ha,
+  first,
   snapshot,
+  source,
   stage,
   focus,
   select,
@@ -244,26 +212,31 @@ function Canvas({
         backgroundSize: 20 * scale + "px " + 20 * scale + "px",
       }}
     >
-      <button
-        className="find-device"
-        aria-label="Find a device"
-        title="Find a device (Cmd or Ctrl + K)"
-        onClick={() => inspect("devices")}
-      >
-        <svg
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          fill="none"
-          aria-hidden="true"
+      <div className="find-device">
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label="Find a device"
+          title="Find a device (Cmd or Ctrl + K)"
+          onClick={() => inspect("devices")}
+          icon={
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle cx="10" cy="10" r="6.5" />
+              <path d="m15 15 6 6" />
+            </svg>
+          }
         >
-          <circle cx="10" cy="10" r="6.5" />
-          <path d="m15 15 6 6" />
-        </svg>
-        <span>Devices</span>
-      </button>
+          Devices
+        </Button>
+      </div>
       <MapOptions prefs={prefs} setPrefs={setPrefs} />
       <div className="mode">
         <SegmentedControl
@@ -325,7 +298,13 @@ function Canvas({
                 >
                   <path data-link="primary" d="M112 84H400" />
                   <path data-link="cross" d="M112 84C296 84 216 320 400 320" />
-                  <path data-link="files-b" d="M400 320H688" />
+                  <path
+                    data-link="files-b"
+                    className={
+                      snapshot.errorsB || snapshot.portDownB ? "fault" : ""
+                    }
+                    d="M400 320H688"
+                  />
                   <path
                     style={{ display: prefs.spares ? undefined : "none" }}
                     className={"spare" + disabled}
@@ -345,7 +324,9 @@ function Canvas({
                   />
                   <path
                     data-link="files-a"
-                    className={snapshot.errors ? "fault" : ""}
+                    className={
+                      snapshot.errors || snapshot.portDown ? "fault" : ""
+                    }
                     d="M400 84H688"
                   />
                   {!!snapshot.errors && !pause && live === 2 && (
@@ -355,19 +336,18 @@ function Canvas({
                 <span className={"pair" + disabled}>
                   {snapshot.down ? "Sync lost" : "HA sync"}
                 </span>
-                {!!snapshot.errors && (
+                {(!!snapshot.errors || snapshot.portDown) && (
                   <button className="faultLabel" onClick={() => select(2, 2)}>
-                    Eth1/7
+                    {devices[2].facts.port ?? "Port"}
                   </button>
                 )}
-                {devices.map(({ id, col, i, bad, status }) => {
+                {devices.map(({ id, col, i, bad, known, status }) => {
                   const highlighted =
                     focus === i || (focus === null && stage === col + 1);
                   return (
                     <DevicePreview
                       key={id}
                       device={devices[i]}
-                      ha={snapshot.down}
                       disabled={!prefs.previews}
                     >
                       <button
@@ -382,7 +362,7 @@ function Canvas({
                         className={
                           "device d" +
                           col +
-                          (bad ? " bad" : "") +
+                          (bad ? " bad" : known ? "" : " unmeasured") +
                           (highlighted ? " selected" : "")
                         }
                       >
@@ -391,14 +371,20 @@ function Canvas({
                           {col > 0 && <i className="jack in" />}
                           {col < 2 && <i className="jack out" />}
                           <span className="health">
-                            {bad ? "!" : <Icon name="check" size={12} />}
+                            {bad ? (
+                              "!"
+                            ) : known ? (
+                              <Icon name="check" size={12} />
+                            ) : (
+                              "?"
+                            )}
                           </span>
                         </span>
                         <strong>{id}</strong>
                         <small>
-                          {col === 1 && !bad
+                          {col === 1 && !bad && known
                             ? "Cisco Nexus"
-                            : col === 2
+                            : col === 2 && known
                               ? "NetApp · " + status
                               : status}
                         </small>
@@ -432,7 +418,14 @@ function Canvas({
       </div>
       <div className={"mapnote" + (live == null ? " timestamp" : "")}>
         {live == null ? (
-          "+" + snapshot.s.t_s + " s"
+          snapshot.measured ? (
+            "+" +
+            snapshot.s.t_s +
+            " s · " +
+            (source === "live" ? "Live data" : "Recorded data")
+          ) : (
+            "No measurements yet"
+          )
         ) : mode === "network" ? (
           <>
             {prefs.spares && (
@@ -443,7 +436,7 @@ function Canvas({
             )}
           </>
         ) : tick >= 4 ? (
-          "Recheck · " + (snapshot.server ? "SRV-01" : ha ? "CP-02" : "SW-01")
+          "Recheck · " + (first ?? "SW-01")
         ) : (
           "Evidence routes"
         )}
@@ -454,60 +447,101 @@ function Canvas({
 export default function Tour({
   incident,
   investigation,
+  callStage,
+  onGreeted,
   library,
   report,
   telemetry,
   topology,
 }) {
-  const ha = incident.scenario === "ha",
-    server = incident.scenario === "server";
+  // What stands out comes from the measurements, never from the incident's label.
+  const first = suspect(telemetry);
+  const ha = telemetry.gateway["CP-02"] === "down",
+    server = first === "SRV-01";
   const chat = useAskAtlas();
   const startRun = useStartRun();
+  const nextRun = useRunNextCheck();
   const [follow, setFollow] = useState(false),
     [stage, setStage] = useState(0),
     [focus, setFocus] = useState(null),
-    [expanded, expand] = useState(false),
     [completedAfter, setCompletedAfter] = useState(0),
-    [messages, update] = useState([]),
-    [draft, edit] = useState(""),
-    [pending, wait] = useState(null),
-    [chosen, choose] = useState(null),
     [tasks, check] = useState(
       reportSteps.map((label, i) => ({ id: String(i), label })),
+    );
+  const thread = useThread(incident.id);
+  const { messages, draft, asking, pending } = thread;
+  const patch = (change) => patchThread(incident.id, change);
+  const edit = (text) => patch(() => ({ draft: text }));
+  // The side panel: "report", "knowledge" or closed. `shown` lags while it closes.
+  // A finished investigation opens with its report, unless it was closed.
+  const opensReport = (id) =>
+    !!id &&
+    matchMedia("(min-width: 741px)").matches &&
+    readThread(incident.id).closedReport !== id;
+  const [sheet, setSheet] = useState(() =>
+      !callStage &&
+      investigation.state === "completed" &&
+      opensReport(investigation.run?.id)
+        ? "report"
+        : null,
     ),
-    [detail, show] = useState(null);
-  // The side panel: which tab is open, and which one stays rendered while it closes.
-  const [sheet, setSheet] = useState(null),
-    [shown, setShown] = useState(null);
+    [shown, setShown] = useState(sheet),
+    [asked, setAsked] = useState(false);
+  // What was already there when the chat opened does not enter again.
+  const [openedOn] = useState(
+    () =>
+      !callStage &&
+      investigation.state === "completed" &&
+      investigation.run?.id,
+  );
   const opener = useRef(null);
+  const tools = useRef(null);
+  // Opening a chat only fades its conversation in. The map, the report and the
+  // controls skip their entrance. A chat that Atlas is bringing in keeps it.
+  const screen = useRef(null);
+  useLayoutEffect(() => {
+    if (callStage) return;
+    const settle = () => {
+      for (const a of screen.current?.getAnimations({ subtree: true }) ?? [])
+        if (
+          a.effect.getComputedTiming().endTime !== Infinity &&
+          !a.effect.target?.matches(".thread")
+        )
+          a.finish();
+    };
+    settle();
+    const frame = requestAnimationFrame(settle);
+    return () => cancelAnimationFrame(frame);
+  }, []);
   // The Library opens on top of the workspace, so the run and chat continue.
   const leaveLibrary = () => {
     location.hash = links.incident(incident.id);
   };
   const [sample, changeSample] = useState("1");
-  const snapshot = sampleAt(
-    ha,
-    detail === "snapshot" ? sample : "1",
-    telemetry,
-    server,
-  );
-  const [handoff, setHandoff] = useState({
-    owner: server ? "Server team" : ha ? "NOC" : "Network team",
-    tags: [server ? "SRV-01" : ha ? "CP-02" : "SW-01"],
+  const snapshot = sampleAt(telemetry, sheet === "snapshot" ? sample : "1");
+  // The suggestion follows the measurements until the person edits the handoff.
+  const [edited, setEdited] = useState(null);
+  const suggested = {
+    owner: ownerOf(first),
+    tags: first ? [first] : [],
     note: "",
-  });
+  };
+  const handoff = edited ?? suggested;
+  const setHandoff = (next) => setEdited((old) => next(old ?? suggested));
   const composer = useRef();
   const scroll = useRef();
   // Live events drive the screen. The recording plays only when asked to.
   const { state, checks, step, run } = investigation;
   const [replayed, setReplayed] = useState(null);
   const running = state === "running";
+  // Atlas is still taking the call. The run shows once it has greeted.
+  const held = !!callStage;
   const replaying = !running && !!run && replayed === run.id;
   const completed = replaying || state === "completed";
-  const idle = !replaying && state === "idle";
+  const idle = !replaying && !held && state === "idle";
   const failed = !replaying && state === "failed";
   const plan = replaying
-    ? investigationPlan(ha, server)
+    ? investigationPlan(telemetry)
     : checks
         .filter((c) => c.done)
         .map((c) => ({
@@ -523,15 +557,22 @@ export default function Tour({
       : LAST_PHASE;
   const {
     tick,
-    seconds,
     clock,
     paused: pause,
     done: end,
     toggle,
     play,
     restart,
-  } = useReplay(phase, failed);
-  const runState = idle ? "idle" : end ? "done" : pause ? "paused" : "active";
+  } = useReplay(phase, failed || held);
+  const runState = held
+    ? "active"
+    : idle
+      ? "idle"
+      : end
+        ? "done"
+        : pause
+          ? "paused"
+          : "active";
   const steps = report.findings.map((f) => [
       f.title,
       f.text,
@@ -540,38 +581,42 @@ export default function Tour({
       f.question,
       f.answer,
     ]),
-    live = replaying ? plan[tick]?.stage : running ? step : undefined,
+    live = replaying ? plan[tick]?.stage : running && !held ? step : undefined,
     devices = makeNodes(snapshot, topology);
   const device = devices[focus],
+    // Empty until a report exists. Nothing is shown in place of a missing finding.
     current = steps[stage],
     context = device?.id || labels[stage];
   const explanation =
-    focus === 3 && !ha && !server
-      ? "No new CRC errors. Writes stayed at 5 ms."
-      : focus === 0 && ha
+    focus === 3 && first === "SW-01" && snapshot.errorsB === 0
+      ? "No new CRC errors." +
+        (snapshot.s.probe_b_ms == null
+          ? ""
+          : " Writes stayed at " + snapshot.s.probe_b_ms + " ms.")
+      : focus === 0 && ha && snapshot.s["CP-01"] === "active"
         ? "Active. There is no standby while CP-02 is down."
-        : current[1];
+        : current?.[1];
   const suggestion =
-    focus === 3 && !ha && !server ? "How does SW-01 compare?" : current[4];
+    focus === 3 && first === "SW-01" ? "How does SW-01 compare?" : current?.[4];
   const title = incident.title;
   // A finding stays hidden until the run has reached it. The summary waits for all.
   const reached = (i) =>
     completed || checks.some((c) => c.step === i && c.done);
-  const known = stage === 0 ? completed : reached(stage);
+  const known = !!current && (stage === 0 ? completed : reached(stage));
   const {
     glide,
     follow: keepUp,
     stop: stopScroll,
   } = useAutoScroll(
     scroll,
-    !detail &&
-      (running || chat.isPending || !!pending || messages.some((m) => m.fresh)),
+    running || asking || !!pending || messages.some((m) => m.fresh),
   );
   function select(i, node = null, auto = false) {
     if (!auto) setFollow(false);
     setFocus(node);
     setStage(i);
-    show(null);
+    // Picking something on the map leaves the panel that was covering it.
+    if (!auto) setSheet((old) => (!lasting(old) ? null : old));
     if (scroll.current && !auto) {
       stopScroll();
       scroll.current.scrollTop = 0;
@@ -580,73 +625,93 @@ export default function Tour({
   useEffect(() => {
     if (follow && live != null) select(live, null, true);
   }, [live, follow]);
+  const opened = useRef(false);
   useEffect(() => {
+    const first = !opened.current;
+    opened.current = true;
+    // A run that ended before this chat was opened stays above the conversation.
+    if (end && first) return;
     if (!end) {
-      expand(false);
       setCompletedAfter(0);
       return;
     }
     // Keep the result in chronological order, after the current exchange.
     setCompletedAfter(messages.length + (pending ? 1 : 0));
-    if (!detail && messages.length) keepUp();
+    if (messages.length) keepUp();
   }, [end]);
   useEffect(() => {
-    if (detail || !messages.length) return;
+    if (!messages.length) return;
     // A question always brings the chat down. An answer follows the reader.
     if (messages.at(-1).q) glide("end");
     else keepUp();
   }, [messages]);
   const started = useRef(false);
   useEffect(() => {
-    if (running && !detail) glide("end");
+    if (running) glide("end");
     // The finished run folds into a summary. Show it from its first line.
-    else if (started.current && !detail && !messages.length) glide("start");
+    else if (started.current && !messages.length) glide("start");
     started.current = running;
   }, [running]);
-  function openProgress() {
-    setFollow(false);
-    show(null);
-    expand(true);
-    requestAnimationFrame(() =>
-      document.getElementById("activity")?.scrollIntoView({ block: "start" }),
-    );
-  }
   function playback() {
     if (end) {
-      expand(false);
-      show(null);
       glide("start");
     }
     if (replaying) return toggle();
     restart();
     setReplayed(run.id);
   }
-  function openSheet(tab) {
-    if (!sheet) opener.current = document.activeElement;
-    setShown(tab);
-    setSheet(tab);
+  function openSheet(panel) {
+    if (sheet !== panel) opener.current = document.activeElement;
+    setAsked(true);
+    setShown(panel);
+    setSheet(panel);
   }
   function closeSheet() {
+    // The handoff is edited from the report, so closing it goes back there.
+    if (sheet === "notes" && completed) {
+      setShown("report");
+      setSheet("report");
+      return;
+    }
+    if (sheet === "report") patch(() => ({ closedReport: run?.id }));
     setSheet(null);
-    opener.current?.focus?.({ preventScroll: true });
+    const back = opener.current ?? tools.current?.querySelector("button");
+    back?.focus?.({ preventScroll: true });
   }
+  // The map belongs to a live run. Its report opens when Atlas is back.
+  const watched = useRef(false);
+  const sheetNow = useRef(sheet);
+  useEffect(() => {
+    sheetNow.current = sheet;
+  }, [sheet]);
+  useEffect(() => {
+    if (running) {
+      watched.current = true;
+      setSheet((old) => (old === "report" ? null : old));
+      return;
+    }
+    if (!watched.current || state !== "completed") return;
+    watched.current = false;
+    const id = setTimeout(() => {
+      // The reader may be looking at what Atlas used. That stays open.
+      if (sheetNow.current || !opensReport(run.id)) return;
+      opener.current = null;
+      setAsked(false);
+      setShown("report");
+      setSheet("report");
+    }, REPORT_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [running, state]);
   useEffect(() => {
     if (sheet) return;
     const id = setTimeout(() => setShown(null), 360);
     return () => clearTimeout(id);
   }, [sheet]);
   function inspect(type, at = "1") {
-    if (type === "knowledge") {
-      setSheet(null);
-      location.hash = links.incidentLibrary(incident.id);
-      return;
-    }
     if (location.hash === links.incidentLibrary(incident.id)) leaveLibrary();
-    if (type === "runs" || type === "report") return openSheet(type);
     if (type === "snapshot") changeSample(at);
     setFollow(false);
-    show(type);
-    scroll.current.scrollTop = 0;
+    openSheet(type);
   }
   useEffect(() => {
     const shortcut = (e) => {
@@ -673,28 +738,32 @@ export default function Tour({
   }
   function ask(q) {
     q = q.trim();
-    if (!q || pending || chat.isPending) return;
+    if (!q || pending || asking) return;
     setFollow(false);
-    show(null);
-    edit("");
-    update((old) => [...old, { q, context }]);
-    chat.mutate(
-      {
+    sendQuestion(
+      incident.id,
+      q,
+      context,
+      chat.mutateAsync({
         incident_id: incident.id,
         question: q,
         context,
-        at_s: detail === "snapshot" ? snapshot.s.t_s : null,
-      },
-      {
-        onSuccess: (answer) => wait({ ...answer, context }),
-        onError: (err) =>
-          update((old) => [...old, { ans: err.message, sources: [], context }]),
-      },
+        at_s: sheet === "snapshot" ? snapshot.s.t_s : null,
+      }),
     );
   }
-  function finishReply() {
-    wait(null);
-    update((old) => [...old, { ...pending, fresh: true }]);
+  // The one thing to do next. Its result arrives in the chat like any answer.
+  const nextCheck = report.next_check;
+  const checked = !!nextCheck && wasAsked(messages, nextCheck.label);
+  function runNext() {
+    if (pending || asking) return;
+    setFollow(false);
+    sendQuestion(
+      incident.id,
+      nextCheck.label,
+      "Next check",
+      nextRun.mutateAsync(incident.id),
+    );
   }
   function save() {
     const text = [
@@ -703,7 +772,10 @@ export default function Tour({
       ...steps.map(
         (s) => s[0] + "\n" + s[1] + "\n" + s[2] + " " + JSON.stringify(s[3]),
       ),
-      "Selected check: " + (chosen || "None"),
+      "Next check: " +
+        (nextCheck
+          ? nextCheck.label + (checked ? " (done)" : " (not run)")
+          : "None"),
       "Shift handoff",
       "Next owner: " + (handoff.owner.trim() || "Unassigned"),
       "Tags: " + (handoff.tags.join(", ") || "None"),
@@ -718,29 +790,39 @@ export default function Tour({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  const activity = detail ? null : !replaying ? (
+  // The run is in the chat only while there is something to follow or to do.
+  // Its finished checks are listed under Knowledge.
+  const progress = held ? null : replaying ? (
+    !end && (
+      <Activity plan={plan} tick={tick} paused={pause} toggle={playback} />
+    )
+  ) : state === "completed" ? null : (
     <LiveRun
       investigation={investigation}
-      expanded={expanded}
-      expand={expand}
       start={() => startRun.mutate(incident.id)}
       starting={startRun.isPending}
-      error={startRun.error?.message}
-    />
-  ) : (
-    <Activity
-      plan={plan}
-      tick={tick}
-      seconds={seconds}
-      paused={pause}
-      select={select}
-      report={() => inspect("report")}
-      recovery={() => inspect("snapshot", "2")}
-      toggle={playback}
-      expanded={expanded}
-      expand={expand}
     />
   );
+  // The only artifact in the chat. Everything else is text or a link.
+  const reportCard = !held && completed && end && (
+    <ReportCard
+      findings={steps.length}
+      open={sheet === "report"}
+      still={!replaying && openedOn === run?.id}
+      onOpen={() => inspect("report")}
+    />
+  );
+  // Everything behind what the chat says: each finished check and each answer.
+  const used = collectUsed([
+    ...steps.flatMap((s, i) =>
+      reached(i) ? [{ title: s[2], result: s[3], use: s[0] }] : [],
+    ),
+    ...messages.flatMap((m, i) =>
+      m.q === undefined
+        ? m.sources.map((s) => ({ ...s, use: messages[i - 1]?.q ?? "Chat" }))
+        : [],
+    ),
+  ]);
   const inHistory =
     end && completedAfter > 0 && messages.length >= completedAfter;
   // Every conclusion Atlas has reached so far, pinned on the map. A finding
@@ -753,12 +835,14 @@ export default function Tour({
       const named = devices.filter((d) => text.includes(d.id));
       const d = named.find((d) => d.bad) ?? named[0];
       const issue =
-        /down|errors|waiting|240 ms|slowed|lost|unavailable/i.test(p.finding) &&
-        !/^no /i.test(p.finding);
+        p.issue ??
+        (/down|errors|waiting|slowed|lost|unavailable/i.test(p.finding) &&
+          !/^(no |both switch|switches were)/i.test(p.finding));
       return [
         {
-          key: "check-" + k,
+          key: [replaying ? "replay" : run?.id, "check", k].join("-"),
           anchor: d ? d.i : (home[p.stage] ?? "path"),
+          open: /not (measured|checked)/i.test(p.finding),
           bad: d && p.stage > 0 ? d.bad && issue : issue,
           text: p.finding,
           origin: p.label,
@@ -782,36 +866,37 @@ export default function Tour({
         : [];
     }),
   ];
-  const status = idle
-    ? "Ready"
-    : failed
-      ? "Stopped"
-      : running
-        ? "Investigating · " + (step + 1) + " of " + CHECKS
-        : end
-          ? "Complete"
-          : (pause ? "Paused" : "Replaying") +
-            " · " +
-            (tick + 1) +
-            " of " +
-            plan.length;
+  const status = held
+    ? "Taking the call"
+    : idle
+      ? "Ready"
+      : failed
+        ? "Stopped"
+        : running
+          ? "Investigating · " + (step + 1) + " of " + CHECKS
+          : end
+            ? "Complete"
+            : (pause ? "Paused" : "Replaying") +
+              " · " +
+              (tick + 1) +
+              " of " +
+              plan.length;
   return (
     <>
-      <AppBar>
-        <a href={links.datacenter(incident.datacenter_id)}>
-          {incident.datacenter_id}
-        </a>
-        <Icon name="right" size={13} />
-        <span className={"severity " + (ha ? "warn" : "")} />
-        <span aria-current="page">{title}</span>
-      </AppBar>
       {library && <KnowledgePanel id={incident.id} onBack={leaveLibrary} />}
-      <main data-sheet={sheet ? "" : undefined} inert={library}>
+      <main
+        ref={screen}
+        data-incident={incident.id}
+        data-sheet={sheet ? "" : undefined}
+        inert={library}
+      >
         <section className="work" aria-label="Investigation map">
           <Canvas
             {...{
               ha,
+              first,
               snapshot,
+              source: telemetry.mode,
               stage,
               focus,
               select,
@@ -868,33 +953,58 @@ export default function Tour({
           </div>
         </section>
         <SidePanel
+          title={panels[shown] ?? "Report"}
           open={Boolean(sheet)}
-          tab={shown}
-          onTab={openSheet}
+          focus={asked}
           onClose={closeSheet}
         >
-          {shown === "runs" ? (
-            <RunPanel id={incident.id} />
-          ) : shown === "report" && !completed ? (
+          {shown === "sources" ? (
+            <SourcePanel id={incident.id} />
+          ) : shown === "devices" ? (
+            <Explorer
+              devices={devices}
+              selected={device}
+              onPick={(d) => select(d.col + 1, d.i)}
+            />
+          ) : shown === "snapshot" ? (
+            <Samples ha={ha} snapshot={snapshot} change={changeSample} />
+          ) : shown === "notes" ? (
+            <Notes handoff={handoff} update={setHandoff} save={save} />
+          ) : shown === "knowledge" ? (
+            <UsedKnowledge
+              used={used}
+              onLibrary={() => {
+                setSheet(null);
+                location.hash = links.incidentLibrary(incident.id);
+              }}
+            />
+          ) : shown && !(completed && steps.length) ? (
             <EmptyState
               bare
               icon={<Icon name="report" size={20} />}
               title={running ? "Not ready yet" : "No report yet"}
             />
-          ) : shown === "report" ? (
+          ) : shown ? (
             <div className="detail report-view">
               <div className="report-hero">
-                <span className="eyebrow">{incident.id}</span>
+                <span className="eyebrow">
+                  {incident.id} · {incident.datacenter_id} ·{" "}
+                  {incident.severity === "critical" ? "Critical" : "Warning"} ·{" "}
+                  {ago(incident.opened_at)}
+                </span>
                 <h2>{title}</h2>
                 <div className="report-flags">
                   <span>Cause unconfirmed</span>
                   <span>No configuration changes</span>
                 </div>
               </div>
-              <p>{steps[4][1]}</p>
+              <p>{steps.at(-1)[1]}</p>
               <p className="report-recovery">{report.recovery}</p>
-              {chosen && (
-                <p className="report-chosen">Selected check · {chosen}</p>
+              {nextCheck && (
+                <p className="report-chosen">
+                  Next check · {nextCheck.label} ·{" "}
+                  {checked ? "Done" : "Not run"}
+                </p>
               )}
               <ProgressTracker
                 title="Review checklist"
@@ -920,7 +1030,7 @@ export default function Tour({
                 </div>
                 {handoff.note && <p dir="auto">{handoff.note}</p>}
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   icon={<Icon name="download" />}
                   onClick={save}
                 >
@@ -934,7 +1044,6 @@ export default function Tour({
           <div className="agent">
             <AtlasFlight
               telemetry={telemetry}
-              server={server}
               clock={clock}
               phase={phase}
               paused={pause}
@@ -942,7 +1051,7 @@ export default function Tour({
               live={running}
               ha={ha}
               chatAction={
-                pending || chat.isPending ? "think" : draft ? "input" : "idle"
+                pending || asking ? "think" : draft ? "input" : "idle"
               }
             />
             <div>
@@ -950,108 +1059,60 @@ export default function Tour({
               <button
                 className={"status " + runState}
                 aria-live="polite"
-                aria-controls={detail ? undefined : "activity"}
-                onClick={openProgress}
-                title="Show investigation activity"
+                onClick={() => inspect("knowledge")}
+                title="Show what Atlas checked"
               >
                 <i aria-hidden="true">
-                  {idle ? "" : end ? "✓" : pause ? "Ⅱ" : ""}
+                  {idle || held ? "" : end ? "✓" : pause ? "Ⅱ" : ""}
                 </i>
                 {status}
               </button>
             </div>
             <span className="spacer" />
-            <Control
-              label="Recorded checks"
-              name="list"
-              action={() => inspect(detail === "checks" ? null : "checks")}
+            <Options
+              inspect={inspect}
+              hold={() => setFollow(false)}
+              again={
+                state === "completed" && !startRun.isPending
+                  ? () => startRun.mutate(incident.id)
+                  : undefined
+              }
             />
-            <Options inspect={inspect} hold={() => setFollow(false)} />
           </div>
-          <nav className="chat-tools" aria-label="Incident tools">
+          <nav ref={tools} className="chat-tools" aria-label="Incident tools">
             <Button
               variant="ghost"
               size="sm"
               aria-label="Incident report"
               aria-expanded={sheet === "report"}
               icon={<Icon name="report" />}
-              onClick={() => inspect("report")}
+              onClick={() =>
+                sheet === "report" ? closeSheet() : inspect("report")
+              }
             >
               Report
             </Button>
-            <span className="with-indicator">
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Investigations"
-                aria-expanded={sheet === "runs"}
-                icon={<Icon name="list" />}
-                onClick={() => inspect("runs")}
-              >
-                Runs
-              </Button>
-              <RunIndicator id={incident.id} open={sheet === "runs"} />
-            </span>
             <Button
               variant="ghost"
               size="sm"
               aria-label="Knowledge"
+              aria-expanded={sheet === "knowledge"}
               icon={<Icon name="link" />}
-              onClick={() => inspect("knowledge")}
+              onClick={() =>
+                sheet === "knowledge" ? closeSheet() : inspect("knowledge")
+              }
             >
               Knowledge
             </Button>
           </nav>
           <div className="thread" ref={scroll}>
-            {!inHistory && activity}
-            {detail ? (
-              <section className="detail">
-                <div className="detailtop">
-                  <b>{panels[detail]}</b>
-                  <Control
-                    name="cross"
-                    label="Back to conversation"
-                    action={() => inspect(null)}
-                  />
-                </div>
-                {detail === "sources" ? (
-                  <SourcePanel id={incident.id} />
-                ) : detail === "devices" ? (
-                  <Explorer
-                    devices={devices}
-                    selected={device}
-                    onPick={(d) => select(d.col + 1, d.i)}
-                  />
-                ) : detail === "snapshot" ? (
-                  <Samples ha={ha} snapshot={snapshot} change={changeSample} />
-                ) : detail === "notes" ? (
-                  <Notes handoff={handoff} update={setHandoff} save={save} />
-                ) : (
-                  <>
-                    {!steps.some((_, i) => reached(i)) && <p>No checks yet.</p>}
-                    {steps.map(
-                      (s, i) =>
-                        reached(i) && (
-                          <div className="check" key={i}>
-                            <ToolCallCard
-                              name={s[2]}
-                              result={s[3]}
-                              defaultOpen={i === stage}
-                              status="success"
-                            />
-                          </div>
-                        ),
-                    )}
-                    <button
-                      className="mention"
-                      onClick={() => inspect("knowledge")}
-                    >
-                      Browse related documents
-                    </button>{" "}
-                  </>
-                )}
-              </section>
-            ) : !known ? (
+            <CallIntro
+              incident={incident}
+              stage={callStage}
+              onGreeted={onGreeted}
+            />
+            {startRun.error && <p role="alert">{startRun.error.message}</p>}
+            {!known ? (
               !follow &&
               stage > 0 && (
                 <section className="guide" key={context}>
@@ -1072,7 +1133,7 @@ export default function Tour({
                   {device ? device.id + " · " + device.status : current[0]}
                 </h2>
                 <p>{explanation}</p>
-                {stage === 0 && (
+                {stage === 0 && first && (
                   <p>
                     Check{" "}
                     <button
@@ -1080,203 +1141,92 @@ export default function Tour({
                       onClick={() =>
                         server
                           ? inspect("sources")
-                          : ha
-                            ? select(1, 1)
-                            : select(2, 2)
+                          : select(
+                              first.startsWith("CP") ? 1 : 2,
+                              devices.find((d) => d.id === first).i,
+                            )
                       }
                     >
-                      {server ? "SRV-01" : ha ? "CP-02" : "SW-01"}
+                      {first}
                     </button>{" "}
                     first.
                   </p>
                 )}
-                <details
-                  onToggle={(e) => {
-                    if (e.currentTarget.open) setFollow(false);
-                  }}
-                >
-                  <summary>Evidence</summary>
-                  <div className="check">
-                    <ToolCallCard
-                      name={current[2]}
-                      result={current[3]}
-                      defaultOpen
-                      status="success"
-                    />
-                  </div>
-                </details>
-                {stage === 0 && (
+                <p className="chat-links">
                   <button
-                    className="samples-link"
-                    onClick={() => inspect("snapshot")}
+                    className="mention"
+                    onClick={() => inspect("knowledge")}
                   >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                    >
-                      <path d="M2 1v13h13M4 10l3-4 3 2 4-6" />
-                    </svg>
-                    Samples
+                    Evidence
                   </button>
-                )}
-                {stage === 4 && (
-                  <SmartRecommendation
-                    title="Next check"
-                    options={(server
-                      ? [
-                          [
-                            "Review SRV-01",
-                            "Compare CPU pressure and local wait.",
-                          ],
-                          ["Compare the probes", "Check the latest latencies."],
-                        ]
-                      : options(ha)
-                    ).map(([label, reason], i) => ({
-                      id: String(i),
-                      label,
-                      reason,
-                      signal: i ? 2 : 3,
-                    }))}
-                    onAccept={(o) => choose(o.label)}
-                    onUndo={() => choose(null)}
-                  />
-                )}
-              </section>
-            )}
-            <section
-              className="history"
-              aria-label="Conversation"
-              aria-live="polite"
-            >
-              {messages.map((m, i) =>
-                m.q ? (
-                  <div className="bubble" key={i}>
-                    <div dir="auto">{m.q}</div>
-                  </div>
-                ) : (
-                  <div key={i}>
-                    <article>
-                      <TypedAnswer
-                        text={m.ans}
-                        animate={Boolean(m.fresh)}
-                        onDone={() =>
-                          update((old) =>
-                            old.map((o, j) =>
-                              j === i ? { ...o, fresh: false } : o,
-                            ),
-                          )
-                        }
-                      />
-                      {!m.fresh && (
-                        <>
-                          {m.sources.length > 0 && (
-                            <details className="answer-sources">
-                              <summary>
-                                {m.sources.length === 1
-                                  ? "1 source"
-                                  : m.sources.length + " sources"}
-                              </summary>
-                              {m.sources.map((source, index) => (
-                                <div
-                                  className="check"
-                                  key={source.title + index}
-                                >
-                                  <ToolCallCard
-                                    name={source.title}
-                                    result={source.result}
-                                    status="success"
-                                    defaultOpen
-                                  />
-                                </div>
-                              ))}
-                            </details>
-                          )}
-                          <MessageActions
-                            text={m.ans}
-                            actions={["copy", "feedback"]}
-                          />
-                        </>
-                      )}
-                    </article>
-                    {inHistory && completedAfter === i + 1 && activity}
-                  </div>
-                ),
-              )}
-              {chat.isPending && <p role="status">Thinking…</p>}
-              {pending && (
-                <ReplyProgress answer={pending} onReady={finishReply} />
-              )}
-            </section>
-          </div>
-          <div className="composer">
-            {!pending && !detail && known && (
-              <div className="suggestions">
-                {[
-                  suggestion,
-                  stage === 4 ? "What happened before?" : steps[4][4],
-                ].map((q) => (
-                  <button className="question" key={q} onClick={() => ask(q)}>
-                    <Icon name="reply" size={14} />
-                    {q}
-                  </button>
-                ))}
-              </div>
-            )}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                ask(draft);
-              }}
-            >
-              <textarea
-                ref={composer}
-                dir="auto"
-                maxLength={2000}
-                rows="2"
-                value={draft}
-                onFocus={() => setFollow(false)}
-                onChange={(e) => edit(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault();
-                    ask(draft);
-                  }
-                }}
-                aria-label="Ask Atlas"
-                placeholder={device ? "Ask about " + context : "Ask Atlas"}
-              />
-              <div className="actions">
-                <span className="context">
-                  <Icon name="link" size={15} />
-                  {device ? device.id : stage === 0 ? incident.id : context}
-                  {!!stage && (
+                  {stage === 0 && (
                     <button
-                      type="button"
-                      aria-label="Clear context"
-                      onClick={() => select(0)}
+                      className="mention"
+                      onClick={() => inspect("snapshot")}
                     >
-                      <Icon name="cross" size={13} />
+                      Samples
                     </button>
                   )}
-                </span>
-                <span className="spacer" />
-                <button
-                  className="send"
-                  aria-label="Send"
-                  disabled={!draft.trim() || !!pending || chat.isPending}
-                >
-                  <Icon name="arrow" size={18} />
-                </button>
+                </p>
+              </section>
+            )}
+            {!inHistory && reportCard}
+            <Conversation
+              id={incident.id}
+              thread={thread}
+              onSources={() => inspect("knowledge")}
+              after={(i) => inHistory && completedAfter === i + 1 && reportCard}
+            />
+            {progress}
+          </div>
+          <div className="composer">
+            {!pending && known && (
+              <div className="suggestions">
+                {nextCheck && completed && end && !checked && !asking && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="next-check"
+                    icon={<Icon name="right" size={14} />}
+                    onClick={runNext}
+                  >
+                    {nextCheck.label}
+                  </Button>
+                )}
+                {[
+                  suggestion,
+                  stage === 4 ? "What happened before?" : steps.at(-1)[4],
+                ]
+                  .filter((q) => q && !messages.some((m) => m.q === q))
+                  .map((q) => (
+                    <button className="question" key={q} onClick={() => ask(q)}>
+                      <Icon name="reply" size={14} />
+                      {q}
+                    </button>
+                  ))}
               </div>
-            </form>
+            )}
+            <Composer
+              draft={draft}
+              onDraft={edit}
+              onSend={() => ask(draft)}
+              busy={!!pending || asking}
+              placeholder={device ? "Ask about " + context : "Ask Atlas"}
+              onFocus={() => setFollow(false)}
+              inputRef={composer}
+            >
+              <Icon name="link" size={15} />
+              {device ? device.id : stage === 0 ? incident.id : context}
+              {!!stage && (
+                <button
+                  type="button"
+                  aria-label="Clear context"
+                  onClick={() => select(0)}
+                >
+                  <Icon name="cross" size={13} />
+                </button>
+              )}
+            </Composer>
           </div>
         </aside>
       </main>

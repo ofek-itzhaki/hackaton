@@ -31,7 +31,7 @@ def incident(request: Request, incident_id: str) -> Incident:
 
 @router.get("/incidents/{incident_id}/report")
 async def report(request: Request, incident_id: str) -> Report:
-    return (await case_file(services(request), incident_id))[2]
+    return case_file(services(request), incident_id)[2]
 
 
 def start_run(request, case, bg, dedup=None):

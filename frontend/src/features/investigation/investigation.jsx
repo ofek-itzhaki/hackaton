@@ -18,25 +18,26 @@ import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
 import { TreeView } from "@/components/ui/tree-view";
 
+import { NOT_MEASURED, isSlow, ms, words } from "./measured";
+
 const vendors = ["Check Point", "Cisco Nexus", "NetApp"];
 export const panels = {
-  knowledge: "Knowledge",
+  knowledge: "Used by Atlas",
   sources: "Sources & servers",
-  runs: "Investigations",
-  checks: "Recorded checks",
-  report: "Incident report",
+  report: "Report",
   snapshot: "Compare samples",
   devices: "Device explorer",
   notes: "Shift handoff",
 };
 
-function facts(device, ha) {
+const count = (errors) => (errors == null ? NOT_MEASURED : String(errors));
+function facts(device) {
   const { i, col } = device;
   if (col === 0)
     return [
       ["Cluster", "CP-HA"],
       ["Peer", i === 0 ? "CP-02" : "CP-01"],
-      ["Sync", ha ? "Unavailable" : "In sync"],
+      ["Sync", words(device.sync)],
     ];
   const link = device.facts;
   return [
@@ -46,7 +47,7 @@ function facts(device, ha) {
       link.neighbor ? [link.neighbor, link.remote_port].join(" · ") : "Unknown",
     ],
     col === 1
-      ? ["CRC in 30 s", device.crc == null ? "Baseline" : String(device.crc)]
+      ? ["CRC in 30 s", count(device.crc)]
       : ["Interface", link.lif ?? "Unknown"],
   ];
 }
@@ -57,7 +58,7 @@ function state(device) {
       tone={
         device.bad
           ? "danger"
-          : device.status === "Standby"
+          : device.status === "Standby" || !device.known
             ? "neutral"
             : "success"
       }
@@ -66,7 +67,7 @@ function state(device) {
     </Badge>
   );
 }
-export function DevicePreview({ children, device, ha, disabled }) {
+export function DevicePreview({ children, device, disabled }) {
   return (
     <HoverCard
       disabled={disabled}
@@ -83,7 +84,7 @@ export function DevicePreview({ children, device, ha, disabled }) {
           </div>
           <div className="subtle">{vendors[device.col]}</div>
           <Separator />
-          {facts(device, ha).map(([name, value]) => (
+          {facts(device).map(([name, value]) => (
             <div className="brief-row" key={name}>
               <span>{name}</span>
               <strong>{value}</strong>
@@ -110,7 +111,7 @@ export function DeviceMenu({ children, devices, go, hold }) {
         if (!d) return [];
         return [
           { label: "Ask about " + id, onSelect: () => go(d, "chat") },
-          { label: "View device evidence", onSelect: () => go(d, "checks") },
+          { label: "View device evidence", onSelect: () => go(d, "knowledge") },
           { label: "Compare samples", onSelect: () => go(d, "snapshot") },
           {
             label: "Add to shift handoff",
@@ -124,7 +125,7 @@ export function DeviceMenu({ children, devices, go, hold }) {
     </ContextMenu>
   );
 }
-export function Options({ inspect, hold }) {
+export function Options({ inspect, hold, again }) {
   return (
     <DropdownMenu
       align="end"
@@ -147,19 +148,13 @@ export function Options({ inspect, hold }) {
         </button>
       )}
       items={[
-        "devices",
-        "snapshot",
-        "checks",
-        "knowledge",
-        "sources",
-        "runs",
-        "notes",
-        "report",
-      ].map((id) => ({
-        label: panels[id],
-        divider: id === "notes",
-        onSelect: () => inspect(id),
-      }))}
+        ...["devices", "snapshot", "sources", "notes"].map((id) => ({
+          label: panels[id],
+          divider: id === "notes",
+          onSelect: () => inspect(id),
+        })),
+        ...(again ? [{ label: "Check again", onSelect: again }] : []),
+      ]}
     />
   );
 }
@@ -168,27 +163,29 @@ export function MapOptions({ prefs, setPrefs }) {
     anchor = useRef();
   return (
     <div className="map-options">
-      <button
-        className="ctrl"
+      <Button
+        variant="secondary"
+        size="sm"
         aria-label="Map settings"
         title="Map settings"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         ref={anchor}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 20 20"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          fill="white"
-        >
-          <path d="M1 6h18M1 14h18" />
-          <circle cx="6" cy="6" r="2.5" />
-          <circle cx="14" cy="14" r="2.5" />
-        </svg>
-      </button>
+        icon={
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 20 20"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            fill="white"
+          >
+            <path d="M1 6h18M1 14h18" />
+            <circle cx="6" cy="6" r="2.5" />
+            <circle cx="14" cy="14" r="2.5" />
+          </svg>
+        }
+      />
       <Popover
         width={246}
         anchor={anchor}
@@ -232,7 +229,7 @@ export function Explorer({ devices, selected, onPick }) {
         .filter(
           (d) =>
             d.col === col &&
-            [name, d.id, d.status, ...facts(d, devices[1].bad).flat()]
+            [name, d.id, d.status, ...facts(d).flat()]
               .join(" ")
               .toLowerCase()
               .includes(term),
@@ -278,73 +275,54 @@ export function Explorer({ devices, selected, onPick }) {
     </div>
   );
 }
-const phases = [
-  { value: "0", label: "Before", sample: 0, cluster: 0 },
-  { value: "warn", label: "Warning", sample: 3 },
-  { value: "1", label: "Incident", sample: 4, cluster: 1 },
-  { value: "2", label: "Recovery", sample: 7, cluster: 3 },
-];
-export function sampleAt(ha, phase, telemetry, server) {
-  const rows = telemetry.samples;
-  const choosePhase = phases.filter(
-    (item) => !ha || item.cluster !== undefined,
-  );
-  const n = choosePhase.find((item) => item.value === phase)[
-    ha ? "cluster" : "sample"
-  ];
-  const s = rows[n],
-    baseline = rows[0];
-  const prev = rows[n - 1];
-  const errors = ha ? 0 : prev ? s.sw01_crc - prev.sw01_crc : null;
-  return {
-    s,
-    rows,
-    server,
-    prev,
-    baseline,
-    choosePhase,
-    errors,
-    down: s["CP-02"] === "down",
-    phase,
-    label: choosePhase.find((item) => item.value === phase).label,
-  };
-}
 export function Samples({ ha, snapshot, change }) {
-  const { s, prev, baseline, choosePhase, phase } = snapshot;
+  const { s, choosePhase, phase } = snapshot;
+  if (!snapshot.measured)
+    return (
+      <EmptyState
+        bare
+        title="Nothing was measured yet"
+        text="Samples appear when an investigation starts."
+      />
+    );
   const recovery = phase === "2";
   const before = phase === "0";
+  const crc = (errors) => (before ? "Baseline" : count(errors));
   const changes = snapshot.server
     ? [
-        { label: "CPU on SRV-01", change: s.cpu_pct + "%" },
-        { label: "Local wait", change: s.local_wait_ms + " ms" },
-        { label: "New CRCs", change: String(snapshot.errors ?? "Baseline") },
+        {
+          label: "CPU on SRV-01",
+          change: s.cpu_pct == null ? NOT_MEASURED : s.cpu_pct + "%",
+        },
+        { label: "Local wait", change: ms(s.local_wait_ms) },
+        { label: "New CRCs", change: crc(snapshot.errors) },
       ]
     : ha
       ? [
-          { label: "CP-01", change: s["CP-01"] },
+          { label: "CP-01", change: s["CP-01"] ?? NOT_MEASURED },
           {
             label: "CP-02",
-            change: s["CP-02"],
+            change: s["CP-02"] ?? NOT_MEASURED,
             tone: before ? "neutral" : recovery ? "good" : "bad",
           },
           {
             label: "State sync",
-            change: s.sync.replaceAll("_", " "),
+            change: s.sync?.replaceAll("_", " ") ?? NOT_MEASURED,
             tone: before ? "neutral" : recovery ? "good" : "bad",
           },
         ]
       : [
           {
             label: "SW-01 · New CRCs",
-            change: prev ? String(s.sw01_crc - prev.sw01_crc) : "Baseline",
-            tone: before ? "neutral" : recovery ? "good" : "bad",
+            change: crc(snapshot.errors),
+            tone: snapshot.errors ? "bad" : recovery ? "good" : "neutral",
             direction: recovery ? "down" : "up",
           },
           {
             label: "SW-02 · New CRCs",
-            change: prev ? String(s.sw02_crc - prev.sw02_crc) : "Baseline",
+            change: crc(snapshot.errorsB),
           },
-          { label: "NetApp processing", change: s.volume_ms + " ms" },
+          { label: "NetApp processing", change: ms(s.volume_ms) },
         ];
   return (
     <div className="sample-view">
@@ -366,8 +344,14 @@ export function Samples({ ha, snapshot, change }) {
           return (
             <div key={path}>
               <span>files-{path}</span>
-              <div className={s[key] > baseline[key] ? "high" : ""}>
-                <NumberTicker value={s[key]} duration={340} /> ms
+              <div className={isSlow(s[key]) ? "high" : ""}>
+                {s[key] == null ? (
+                  NOT_MEASURED
+                ) : (
+                  <>
+                    <NumberTicker value={s[key]} duration={340} /> ms
+                  </>
+                )}
               </div>
             </div>
           );

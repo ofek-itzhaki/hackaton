@@ -6,7 +6,9 @@
   --alert: #cf4638;
   --accent: #dc5036;
   --side: clamp(354px, 29vw, 436px);
-  --bar: 60px;
+  /* The bar holds the menu button. It only exists when the sidebar is a drawer. */
+  --bar: 0px;
+  --nav: clamp(268px, 21vw, 304px);
   color-scheme: light;
 
   /* Design tokens. Prefer these over new literals. */
@@ -23,6 +25,10 @@
   --wire-standby: #b8bdc6;
   --device-border: #a9adb6;
   --focus: #4476aa;
+  /* One colour for every control: the primary button, a checked box, a switch that is on. */
+  --action: var(--ink);
+  --action-hover: #373942;
+  --line-strong: #8a8e98;
   /* Atlas owns violet: anything the agent is doing right now. Faults stay red. */
   --atlas: #6d53f0;
   --atlas-text: #4f36c4;
@@ -50,6 +56,12 @@
   --aui-font-mono: var(--font-mono);
   --aui-muted: var(--muted);
   --aui-border: var(--line);
+  --aui-border-strong: var(--line-strong);
+  --aui-primary: var(--action);
+  --aui-on-primary: var(--surface);
+  --aui-blue: var(--action);
+  --aui-purple: var(--atlas-text);
+  --aui-radius: var(--radius-sm);
   --aui-focus: var(--focus);
   --aui-ink: var(--ink);
   --aui-surface: var(--surface);
@@ -60,6 +72,75 @@
   --aui-warning-soft: #fbf1dc;
   --aui-danger: #a5382b;
   --aui-danger-soft: #fdeeea;
+}
+/* Controls. Primary is filled, secondary is white, ghost is text. Violet is never a control. */
+:root .ui-button {
+  --ui-btn-dark-top: var(--action);
+  --ui-btn-dark-bottom: var(--action);
+  --ui-btn-dark-hover-top: var(--action-hover);
+  --ui-btn-dark-hover-bottom: var(--action-hover);
+  --ui-btn-edge-top: transparent;
+  --ui-btn-edge-mid: transparent;
+  --ui-btn-edge-bottom: transparent;
+  --ui-btn-ring: transparent;
+  --ui-btn-dark-shadow: transparent;
+  --ui-btn-on-ink: var(--surface);
+  --ui-btn-surface-hover: var(--subtle);
+  --ui-btn-fill: var(--subtle);
+  --ui-btn-hover: var(--ink);
+  --ui-btn-danger-bg: var(--aui-danger-soft);
+}
+:root .ui-button[data-variant="primary"] {
+  background: var(--action);
+}
+:root .ui-button[data-variant="primary"]:hover:not(:disabled) {
+  background: var(--action-hover);
+}
+:root .ui-button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--subtle);
+  color: var(--ink);
+}
+:root .ui-button[data-variant="secondary"][aria-pressed="true"] {
+  border-color: var(--action);
+}
+:root .ui-sw {
+  --ui-sw-on-hover: var(--action-hover);
+}
+:root .ui-progress__check {
+  border-radius: var(--radius-xs);
+}
+/* The kit replays the label when a button mounts, so every switch would move it. */
+:root .ui-button[data-ready]:not([data-loading]) .ui-button__label,
+:root .ui-button[data-ready]:not([data-loading]) .ui-button__icon {
+  animation: none;
+}
+:root .ui-progress {
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+main:has(.sheet[data-open] .ui-button[data-variant="primary"])
+  .thread
+  .ui-button[data-variant="primary"] {
+  box-shadow: none;
+}
+.select {
+  appearance: none;
+  height: 32px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none' stroke='%23696d76' stroke-width='1.6'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E")
+    right 10px center no-repeat;
+  box-shadow: 0 1px 2px #0000000f;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.select:hover {
+  background-color: var(--subtle);
 }
 /* A purple badge marks what Atlas is doing. */
 :root .ui-bdg {
@@ -110,10 +191,7 @@ select:focus-visible,
   outline-offset: 3px;
 }
 button,
-.appbar,
 .brand,
-.crumb,
-.scenario,
 .agent,
 .context,
 .actions,
@@ -132,13 +210,6 @@ button {
 .spacer {
   flex: 1;
 }
-.appbar {
-  height: var(--bar);
-  padding: 0 23px;
-  gap: 18px;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-}
 .brand {
   font-family: var(--font-display);
   font-weight: 660;
@@ -151,40 +222,14 @@ button {
 .brand svg {
   color: #ed6044;
 }
-.crumb,
-.demo,
+
 .mapnote,
 .status,
-.caption,
 .context,
 .eyebrow,
 .detail small {
   color: var(--muted);
   font-size: 12px;
-}
-.crumb {
-  gap: 17px;
-  font-size: 13px;
-}
-.scenario {
-  position: relative;
-  min-width: 0;
-  gap: 9px;
-}
-.scenario select {
-  appearance: none;
-  min-width: 0;
-  padding: 5px 21px 5px 0;
-  font-weight: 550;
-  field-sizing: content;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.scenario svg {
-  position: absolute;
-  right: 0;
-  pointer-events: none;
-  color: var(--muted);
 }
 .severity {
   width: 7px;
@@ -196,25 +241,13 @@ button {
 .warn {
   background: #bd791c;
 }
-.report,
-.download {
-  padding: 7px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid #dbdde0;
-  box-shadow: 0 1px 2px #00000008;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-.report:hover,
-.download:hover,
 .ctrl:not(:disabled):hover,
 .percent:hover,
 .follow:hover,
 .question:hover,
 .context button:hover {
-  background: #f1f2f4;
-  color: #18191b;
+  background: var(--subtle);
+  color: var(--ink);
 }
 main {
   display: grid;
@@ -417,6 +450,9 @@ aside {
 .bad .out {
   background: var(--alert);
 }
+.unmeasured .health {
+  background: var(--muted);
+}
 .bad small,
 .faultLabel,
 .pair.lost {
@@ -469,8 +505,8 @@ aside {
 }
 .ctrl,
 .percent {
-  height: 30px;
-  width: 30px;
+  height: 32px;
+  width: 32px;
   border-radius: 8px;
   color: #565b65;
 }
@@ -552,14 +588,14 @@ aside {
   font-weight: 550;
 }
 .follow {
-  border-radius: var(--radius-full);
-  padding: 0 6px;
+  border-radius: 8px;
+  padding: 0 8px;
   font-weight: 500;
   min-width: 82px;
 }
 .follow[aria-pressed="true"] {
-  color: var(--atlas-text);
-  background: var(--atlas-tint);
+  color: var(--ink);
+  background: var(--subtle);
 }
 aside {
   border-left: 1px solid var(--line);
@@ -655,11 +691,6 @@ details[open] > summary:before {
   display: block;
   margin-bottom: 16px;
 }
-.download {
-  width: 100%;
-  justify-content: center;
-  margin: 16px 0;
-}
 .history:empty {
   display: none;
 }
@@ -705,14 +736,6 @@ article p {
     border-color 0.16s,
     color 0.16s;
 }
-.question:hover {
-  background: var(--atlas-tint);
-  border-color: var(--atlas-ring);
-  color: var(--atlas-text);
-}
-.question:hover svg {
-  color: var(--atlas);
-}
 .question svg {
   color: #858990;
   flex: none;
@@ -724,8 +747,7 @@ form {
   box-shadow: 0 2px 6px #11131806;
 }
 form:focus-within {
-  border-color: var(--atlas);
-  box-shadow: 0 0 0 3px var(--atlas-tint);
+  border-color: var(--line-strong);
 }
 .composer textarea {
   display: block;
@@ -739,14 +761,10 @@ form:focus-within {
 .composer textarea::placeholder {
   color: #81858e;
 }
-.send {
-  background: var(--atlas);
-  color: white;
-  border-radius: 50%;
-  width: 30px;
-  height: 30px;
+:root .send.ui-button {
+  --radius: var(--radius-full);
 }
-.send:disabled {
+:root .send.ui-button[data-variant="primary"]:disabled {
   background: #e8e9ed;
   opacity: 1;
   color: #9296a0;
@@ -757,11 +775,6 @@ form:focus-within {
 }
 .context button {
   border-radius: 5px;
-}
-.caption {
-  font-size: 11px;
-  text-align: center;
-  margin-top: 10px;
 }
 @media (max-height: 680px) {
   .world {
@@ -790,9 +803,6 @@ form:focus-within {
   }
   .composer {
     padding-block: 4px;
-  }
-  .caption {
-    margin-block: 5px;
   }
 }
 @media (max-width: 1060px) {
@@ -850,15 +860,7 @@ form:focus-within {
   :root {
     --bar: 48px;
   }
-  .appbar {
-    gap: 12px;
-    padding: 0 12px;
-  }
-  .crumb,
-  .demo,
-  .report span {
-    display: none;
-  }
+
   .brand {
     font-size: 16px;
     gap: 5px;
@@ -866,13 +868,6 @@ form:focus-within {
   }
   .brand svg {
     width: 20px;
-  }
-  .report {
-    padding: 7px;
-  }
-  .scenario select {
-    max-width: 46vw;
-    font-size: 12px;
   }
   main,
   main[data-sheet] {
@@ -983,8 +978,7 @@ form:focus-within {
     line-height: 1.45;
     font-size: 13px;
   }
-  .eyebrow,
-  .caption {
+  .eyebrow {
     display: none;
   }
   h2 {
@@ -1074,8 +1068,7 @@ form:focus-within {
   .pair,
   .tools,
   .mapnote,
-  .suggestions,
-  .caption {
+  .suggestions {
     display: none;
   }
   .diagram {
@@ -1114,17 +1107,6 @@ form:focus-within {
   }
 }
 @media (max-width: 740px) {
-  .demo {
-    display: block;
-    font-size: 0;
-  }
-  .demo:after {
-    content: "Demo";
-    font-size: 11px;
-  }
-  .scenario select {
-    max-width: 40vw;
-  }
   .world {
     max-height: 425px;
   }
@@ -1140,29 +1122,11 @@ form:focus-within {
   z-index: 3;
   top: 19px;
 }
-.find-device,
-.map-options > .ctrl {
-  height: 34px;
-  border-radius: 8px;
-  background: white;
-  border: 1px solid #dfe1e6;
-  box-shadow: 0 1px 4px #11131808;
-  color: #49505c;
-}
 .find-device {
   left: 20px;
-  font-size: 12px;
-  padding: 0 11px;
-  font-weight: 500;
-}
-.find-device:hover {
-  background: #f5f6f8;
 }
 .map-options {
   right: 20px;
-}
-.map-options > .ctrl {
-  width: 34px;
 }
 .settings-list,
 .shift,
@@ -1218,16 +1182,9 @@ form:focus-within {
 .ui-ctx__panel {
   pointer-events: auto;
 }
-.samples-link {
-  font-size: 13px;
-  color: #525965;
-  font-weight: 500;
-  gap: 8px;
-  line-height: 1.5;
-}
-.samples-link:hover {
-  color: var(--ink);
-  text-decoration: underline;
+/* A ghost button whose label lines up with the text around it. */
+.flush.ui-button {
+  margin-left: calc(var(--px) * -1);
 }
 .readings {
   display: grid;
@@ -1291,11 +1248,11 @@ form:focus-within {
   margin-left: -5px;
 }
 @media (max-width: 960px) {
-  .find-device span {
+  .find-device .ui-button__label {
     display: none;
   }
-  .find-device {
-    width: 34px;
+  :root .find-device .ui-button {
+    width: var(--h);
     padding: 0;
   }
   .find-device {
@@ -1310,10 +1267,9 @@ form:focus-within {
   .map-options {
     top: 6px;
   }
-  .find-device,
-  .map-options > .ctrl {
-    height: 28px;
-    width: 28px;
+  :root .find-device .ui-button,
+  :root .map-options .ui-button {
+    --h: 28px;
   }
   .find-device {
     left: 8px;
@@ -1452,21 +1408,12 @@ form:focus-within {
 }
 .run-state {
   --progress: var(--atlas);
-  background: #fbfbfc;
-  border: 1px solid #e4e5e9;
-  border-radius: var(--radius-md);
-  padding: 9px 13px 12px;
-  margin: -5px 0 21px;
-  font-size: 12px;
+  margin: 16px 0;
+  font-size: 13px;
   line-height: 1.45;
 }
 .run-state.paused {
   --progress: #b87a19;
-}
-.run-state.done {
-  --progress: #137055;
-  background: #f6fbf9;
-  border-color: #cfe5db;
 }
 .run-title {
   width: 100%;
@@ -1474,22 +1421,6 @@ form:focus-within {
   justify-content: flex-start;
   gap: 7px;
   font-size: 13px;
-}
-.run-title time {
-  margin-left: auto;
-  color: #686d78;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.run-title > svg {
-  color: #737782;
-  flex: none;
-}
-.run-title[aria-expanded="true"] > svg {
-  transform: rotate(180deg);
-}
-.run-title:hover > svg {
-  color: var(--ink);
 }
 .run-title .ui-tl,
 .reply-state .ui-tl {
@@ -1500,90 +1431,10 @@ form:focus-within {
   min-width: 0;
   font-weight: 600;
 }
-.done .run-title .ui-tl {
-  --aui-muted: #11664e;
-  --aui-ink: #11664e;
-}
-.run-meter {
-  display: flex;
-  gap: 4px;
-  margin: 6px 0 8px;
-}
-.run-meter i {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: #e4e5e9;
-}
-.run-meter .checked {
-  background: #6f9b8b;
-}
-.run-meter .checking {
-  background: var(--progress);
-}
-.run-note {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 7px;
-  color: #565b65;
-}
-.run-note button {
-  flex: none;
-  color: #845108;
-  font-weight: 580;
-}
-.run-links {
-  display: flex;
-  gap: 16px;
-  font-weight: 600;
-}
-.run-links button:first-child {
-  color: var(--progress);
-}
-.run-note button:hover,
-.run-links button:hover {
-  text-decoration: underline;
-}
 .thread .run-state p {
   font-size: 13px;
   margin: 5px 0 10px;
   line-height: 1.5;
-}
-#replay-log ol {
-  list-style: none;
-  padding: 7px 0 0;
-  margin: 10px 0 0;
-  border-top: 1px solid var(--line);
-}
-#replay-log button {
-  text-align: left;
-  justify-content: flex-start;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-  padding: 5px 0;
-  border-radius: 5px;
-}
-#replay-log button:hover {
-  background: #00000008;
-}
-#replay-log .mark {
-  font-weight: 700;
-  color: #137055;
-  flex: none;
-  width: 14px;
-  text-align: center;
-}
-#replay-log b {
-  font-weight: 590;
-}
-#replay-log b + span {
-  display: block;
-  color: #555b66;
-}
-.run-state:not(.done) li:last-child .mark {
-  color: var(--progress);
 }
 .reply-state {
   margin: 16px 0 6px;
@@ -1593,26 +1444,9 @@ form:focus-within {
   color: var(--muted);
   margin-left: 20px;
 }
-.history .run-state {
-  margin: 17px 0 3px;
-}
 @media (max-width: 740px) {
   .agent button.status {
     font-size: 11px;
-  }
-  .run-state {
-    margin: 0 0 12px;
-    padding: 6px 10px 8px;
-  }
-  .run-meter {
-    margin: 3px 0 6px;
-  }
-  .run-note,
-  .run-links {
-    font-size: 11px;
-  }
-  .thread .run-state p {
-    font-size: 12px;
   }
 }
 @media (max-width: 370px) {
@@ -1637,10 +1471,6 @@ form:focus-within {
   .tools:has(+ .timestamp) {
     left: 8px;
     transform: none;
-  }
-  .run-links {
-    gap: 12px;
-    flex-wrap: wrap;
   }
 }
 
@@ -1866,7 +1696,7 @@ form:focus-within {
   }
 }
 
-/* Side panel: Knowledge and Report slide in between the map and the chat. */
+/* The report slides in between the map and the chat. */
 main[data-sheet] {
   grid-template-columns: minmax(0, 1fr) var(--sheet) var(--side);
 }
@@ -1909,35 +1739,10 @@ main[data-sheet] {
   padding: 14px 16px 14px 20px;
   border-bottom: 1px solid #eeeef1;
 }
-.sheet-tabs {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--subtle);
-  border-radius: var(--radius-full);
-}
-.sheet-tabs [role="tab"] {
-  height: 32px;
-  padding: 0 14px;
-  gap: 6px;
-  border-radius: var(--radius-full);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  transition:
-    background-color 160ms,
-    color 160ms,
-    box-shadow 160ms;
-}
-.sheet-tabs [aria-selected="true"] {
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 600;
-  box-shadow: 0 1px 3px #1f21271a;
-}
-.sheet-close {
-  width: 32px;
-  height: 32px;
+.sheet-head b {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 610;
 }
 .sheet-body {
   flex: 1;
@@ -1947,31 +1752,12 @@ main[data-sheet] {
   padding: 20px 20px 28px;
   scrollbar-width: thin;
   scrollbar-color: #d9d9de transparent;
-  animation: sheet-swap 240ms var(--ease-out);
 }
 @keyframes sheet-swap {
   from {
     opacity: 0;
     transform: translateY(8px);
   }
-}
-.sheet-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-8);
-  margin-bottom: 10px;
-}
-.sheet-title h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.2px;
-}
-.sheet-title span {
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 /* Notes pinned on the map */
 .pins {
@@ -2068,6 +1854,9 @@ main[data-sheet] {
 .pin-card[data-tone="issue"] .pin-head i {
   background: var(--alert);
 }
+.pin-card[data-tone="open"] .pin-head i {
+  background: var(--muted);
+}
 .pin-text {
   font-size: 12.5px;
   line-height: 1.35;
@@ -2138,7 +1927,7 @@ main[data-sheet] {
 .library-page {
   position: fixed;
   z-index: 40;
-  inset: var(--bar) 0 0;
+  inset: var(--bar) 0 0 var(--nav);
   overflow: auto;
   background: var(--canvas);
   outline: none;
@@ -2155,15 +1944,17 @@ main[data-sheet] {
   margin: 0 auto;
   padding: 20px 32px 56px;
 }
+/* A link that matches the small ghost button. */
 .lib-back {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: 32px;
-  margin-left: -8px;
-  padding: 0 10px 0 6px;
-  border-radius: var(--radius-full);
+  margin-left: -12px;
+  padding: 0 12px;
+  border-radius: 8px;
   font-size: 13px;
+  font-weight: 500;
   color: var(--muted);
 }
 .lib-back:hover {
@@ -2207,8 +1998,7 @@ main[data-sheet] {
   color: var(--muted);
 }
 .lib-search:focus-within {
-  border-color: var(--atlas);
-  box-shadow: 0 0 0 3px var(--atlas-tint);
+  border-color: var(--line-strong);
 }
 .lib-search input {
   flex: 1;
@@ -2220,7 +2010,7 @@ main[data-sheet] {
   font: inherit;
   color: var(--ink);
 }
-.lib-search .ui-button {
+:root .lib-search .ui-button {
   --radius: var(--radius-full);
 }
 .lib-bar {
@@ -2233,61 +2023,12 @@ main[data-sheet] {
   margin-bottom: 20px;
   border-bottom: 1px solid var(--line);
 }
-.lib-filters {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.lib-filters button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  font-size: 13px;
-  font-weight: 500;
-  color: #52555e;
-  transition:
-    background-color 160ms,
-    border-color 160ms,
-    color 160ms;
-}
-.lib-filters button:hover {
-  border-color: #c9ccd4;
-}
-.lib-filters span {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.lib-filters [aria-pressed="true"] {
-  background: #24262b;
-  border-color: #24262b;
-  color: #fff;
-}
-.lib-filters [aria-pressed="true"] span {
-  color: #c7c9cf;
-}
 .lib-scope {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
   color: var(--muted);
-}
-.lib-scope select {
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
 }
 .lib-matches {
   margin-bottom: 24px;
@@ -2420,12 +2161,12 @@ main[data-sheet] {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   color: var(--muted);
 }
 .lib-card > button:hover {
-  background: #fdf0ee;
-  color: #bc3e31;
+  background: var(--aui-danger-soft);
+  color: var(--aui-danger);
 }
 .lib-upload {
   border-style: dashed;
@@ -2435,8 +2176,8 @@ main[data-sheet] {
 }
 .lib-upload:hover,
 .lib-upload:focus-within {
-  border-color: var(--atlas);
-  background: var(--atlas-tint);
+  border-color: var(--line-strong);
+  background: var(--subtle);
 }
 .lib-upload:focus-within {
   outline: 2px solid var(--focus);
@@ -2475,7 +2216,7 @@ main[data-sheet] {
   background:
     linear-gradient(#fff, #fff) center / 14px 2px no-repeat,
     linear-gradient(#fff, #fff) center / 2px 14px no-repeat,
-    #24262b;
+    var(--action);
 }
 .lib-empty {
   margin: 20px 0 0;
@@ -2499,11 +2240,6 @@ main[data-sheet] {
   .lib-upload .file {
     min-height: 150px;
   }
-}
-
-/* Runs inside the side panel */
-.sheet .extension {
-  padding: 0;
 }
 
 /* Report */
@@ -2534,20 +2270,15 @@ main[data-sheet] {
   color: #52555e;
 }
 .report-view .report-recovery {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: #f6fbf9;
-  border: 1px solid #cfe5db;
-  color: #11664e;
+  color: var(--success);
 }
 .report-view .report-chosen {
   font-size: 13px;
   color: var(--muted);
 }
 
-/* Narrow screens: the panel covers the chat instead of pushing the map. */
-@media (max-width: 1180px) {
-  /* The panel leaves the grid here, so the grid has two columns again. */
+/* Below this width the report covers the map. The chat always stays visible. */
+@media (max-width: 1500px) {
   main,
   main[data-sheet] {
     grid-template-columns: minmax(0, 1fr) var(--side);
@@ -2556,19 +2287,24 @@ main[data-sheet] {
     position: absolute;
     z-index: 20;
     top: 0;
-    right: 0;
+    right: var(--side);
     bottom: 0;
-    width: min(100%, 420px);
+    width: min(100% - var(--side), 420px);
     border-left: 1px solid var(--line);
     box-shadow: -12px 0 32px #1f212714;
-    transform: translateX(100%);
+    opacity: 0;
+    transform: translateX(24px);
     transition:
-      transform 220ms ease-in,
-      visibility 0s 220ms;
+      opacity 180ms ease-in,
+      transform 180ms ease-in,
+      visibility 0s 180ms;
   }
   .sheet[data-open] {
+    opacity: 1;
     transform: none;
-    transition: transform 320ms var(--ease-out);
+    transition:
+      opacity 220ms var(--ease-out),
+      transform 320ms var(--ease-out);
   }
   .sheet-inner {
     width: 100%;
@@ -2580,7 +2316,107 @@ main[data-sheet] {
     grid-template-columns: 100%;
   }
   .sheet {
+    right: 0;
     width: 100%;
     border-left: 0;
   }
+}
+
+/* Anything beyond the text of the chat is one of these. */
+.chat-links {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+}
+.chat-links .mention {
+  font-weight: 500;
+  color: #52555e;
+}
+.chat-links .mention:hover {
+  color: var(--ink);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What Atlas used: documents, then measurements, each with the reason. */
+.used {
+  display: grid;
+  gap: 24px;
+}
+.used h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.used h3 span {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.used ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.used-item {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.used-item b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.used-item p {
+  margin: 2px 0 8px;
+  font-size: 13px;
+  color: #42454c;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.used ul:empty {
+  display: none;
+}
+.used .used-for {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.used p.used-for + ul {
+  margin-top: 10px;
+}
+.used .ui-tcl + .used-for {
+  margin: 4px 2px 0;
+}
+
+/* Part of the case did not load. The rest of the screen keeps working. */
+.partial {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
 }

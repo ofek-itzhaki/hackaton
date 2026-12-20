@@ -41,10 +41,13 @@ Grafana ─אירועים─▶ שיוך ─תקרית─▶ חקירה ─▶ �
 | רישום כלים למודל: `@tool`, ‏`ToolContext`, ‏`registry.build(...)`. אף כלי עדיין לא נכתב | `modules/agent/tools/` |
 | הנחיות לסוכן הקוד ליצירת כלי חדש | `.claude/skills/add-agent-tool/` |
 | ארכיטקטורת המודל וקטלוג הכלים | [architecture.md](../architecture.md) |
+| מדידות חיות של שרתים ומתגים, כולל רגע התקלה. מפעילים עם `MEASUREMENTS=live` | `modules/integrations/live.py` |
+| תקרית נפתחת גם בלי נתונים, ומה שלא נמדד מוצג כ״Not measured״ | `core/dependencies.py`, ‏`measured.ts` |
+| המספרים במסך ובהסבר מגיעים מהמדידות | `measured.ts`, ‏`modules/agent/readings.py` |
 | מדידות מוקלטות ומודל מתוסרט לבדיקות | `tests/fakes.py` |
 | בדיקת סביבה, שליחת התראות בלי Grafana והפעלת מדידות חיות | `make doctor`, ‏`make alert`, ‏`make telemetry` |
 
-המודול של כל אחד כבר עובד על נתונים מוקלטים. משפרים אותו במקום ולא מתחילים מחדש.
+המודול של כל אחד כבר עובד. המדידות המוקלטות נשארות לבדיקות ולגיבוי בהדגמה. משפרים אותו במקום ולא מתחילים מחדש.
 
 ## חלוקה
 
@@ -53,9 +56,9 @@ Grafana ─אירועים─▶ שיוך ─תקרית─▶ חקירה ─▶ �
 | מפתח | מה הכונן מקבל | בשרת | במסך | תוצר ב־15:00 |
 |---|---|---|---|---|
 | 1 | [אירועים הופכים לתקרית אחת](01-alerts.md) | `modules/incidents`: ‏`alerts.py`, ‏`matching.py` | מסך הבית, רשימת התקריות ו־**Runs** | אירוע בלי מזהה פותח תקרית אחת, ואירוע קשור מצטרף אליה |
-| 2 | [רואים מה נמדד](02-measurements.md) | `modules/integrations` | **Compare samples** ו־**Sources & servers** | מדידות חיות מרגע התקלה על המסך |
-| 3 | [רואים את החקירה קורית](03-investigation.md) | `modules/agent/investigator.py` | כרטיס החקירה והשחזור | הסוכן בוחר בדיקות והן מופיעות אחת אחרי השנייה, ואירוע חדש מכוון אותו |
-| 4 | [מבינים מה לעשות](04-report.md) | `modules/agent/reporting.py`, ‏`modules/topology` | פתיחת תקרית, מפה ו־**Report** | תקרית חדשה נפתחת, וכל טענה מובילה למדידה |
+| 2 | [רואים מה נמדד](02-measurements.md) | `modules/integrations` | **Compare samples** ו־**Sources & servers** | ארבע המערכות נמדדות חי ומופיעות על המסך |
+| 3 | [רואים את החקירה קורית](03-investigation.md) | `modules/agent/investigator.py` | כרטיס החקירה והשחזור | הסוכן בוחר בדיקות והן מופיעות אחת אחרי השנייה |
+| 4 | [מבינים מה לעשות](04-report.md) | `modules/agent/reporting.py`, ‏`modules/topology` | המפה ו־**Report** | כל טענה בדוח מובילה למדידה |
 | 5 | [שואלים ומקבלים תשובה](05-chat.md) | `modules/knowledge`, ‏`modules/agent/conversation.py` | **Knowledge** והצ׳אט | תשובה שמצטטת סעיף ומדידה |
 
 ### נקודות חיבור
@@ -66,8 +69,7 @@ Grafana ─אירועים─▶ שיוך ─תקרית─▶ חקירה ─▶ �
 |---|---|---|
 | `reporting.build_report(incident, snapshot, draft, results, missing) -> Report` | 4 | 3, בסוף החקירה |
 | `conversation.answer(question, report, snapshot, topology, knowledge, llm) -> Answer` | 5 | 3, מתוך `LLMAgent.chat` |
-| `Device.status = "unknown"` לרכיב שלא נמדד | 4 | 2, במסך המקורות |
-| `snapshot.marks` לפי רגע התקלה האמיתי | 2 | 1 לסגירה, 3 לזמן הקריאה, 4 לדוח |
+| `snapshot.marks` לפי זמן ההתראה. היום לפי המדידות האחרונות | 2 | 1 לסגירה, 3 לזמן הקריאה, 4 לדוח |
 | `AlertLog.take(incident_id, run_id)`, האירועים שעוד לא נקראו | 1 | 3, דרך `news` בתחילת החקירה ובין בדיקות |
 | `AlertLog.recent(since)`, אירועים בכל חומרה | 1 | 3, ככלי קריאה למודל |
 | `AlertLog.of_incident(id)` ו־`GET /api/incidents/{id}/alerts` | 1 | 3 לכלי תקריות העבר, 4 לדוח |
@@ -160,7 +162,7 @@ List real problems only, most serious first, with a concrete example of how each
 
 כל משימה נכתבת בענף משלה ומגיעה ל־`main` דרך בקשת מיזוג, לפי [Branches and merging](../../AGENTS.md#branches-and-merging). ממזגים בכל פעם ש־`make check` עובר. השעות הן נקודות בדיקה, לא תורים למיזוג.
 
-**מי מחכה למי** — תקרית חדשה נפתחת על המסך רק אחרי 4.1, ולכן היא הראשונה להתמזג. הכוונה באמצע חקירה (3.6) דורשת את רשימת האירועים (1.2) ואת לולאת המודל (3.1); עד אז 3 בודק עם `news` מזויף. מדידות חיות (2.1) דרושות לחקירה חיה, ורגע התקלה (2.2) דרוש לסגירה לפי מדידות (1.4). עד אז 1 בודק מול הרשימה, 3 מול `recorded_telemetry` ו־4 ו־5 מול התקריות המוקלטות.
+**מי מחכה למי** — כמעט אף אחד. חקירה חיה עובדת מהבוקר עם שרתים ומתגים. תקלת היתירות נראית חי רק אחרי 2.3, וסגירה לפי מדידות (1.4) צריכה את 2.2. עד אז עובדים מול `recorded_telemetry`.
 
 **אם הזמן לא מספיק**, מוותרים לפי הסדר על השחזור (3.5), השאלה למודל באזור האפור של השיוך (1.2), תרחיש הפורט ושיפורי חיפוש (5.2). לא מוותרים על קריאה לפי זמן התקלה, שמירת הדוח ושיוך נכון של אירוע.
 

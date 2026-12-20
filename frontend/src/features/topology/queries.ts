@@ -1,9 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getTopology, getDevice } from "./api";
+export const topologyKeys = {
+  incident: (incident: string) => ["topology", incident] as const,
+};
 export const topologyQueries = {
   map: (incident: string) =>
     queryOptions({
-      queryKey: ["topology", incident] as const,
+      queryKey: topologyKeys.incident(incident),
       queryFn: ({ signal }) => getTopology(incident, signal),
       enabled: !!incident,
     }),
