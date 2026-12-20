@@ -50,11 +50,11 @@ make dev
 
 | פיצ׳ר ודף משימות | איפה מתחילים בקוד | מה בודקים קודם |
 |---|---|---|
-| 1 · [החקירה](docs/tasks/01-investigation.md) | [הסוכן](backend/app/modules/agent/) ו־[לקוח המודל](backend/app/core/llm.py) | האם שגיאות ב־SW-01 מובילות להשוואה עם SW-02? |
-| 2 · [ידע, שיחה ובדיקת קבלה](docs/tasks/02-knowledge.md) | [שירות הידע](backend/app/modules/knowledge/service.py) | האם מסמך ששויך לתקרית אחת מופיע רק בתשובות שלה? |
-| 3 · [מסך החקירה](docs/tasks/03-screen.md) | [המסך](frontend/src/features/investigation/Workspace.tsx) | האם המסך נפתח גם בלי דוח ובלי מדידות? |
-| 4 · [מדידות ומפה](docs/tasks/04-measurements.md) | [מחברי המדידות](backend/app/modules/integrations/) | האם קריאה לזמן התקלה מחזירה 240 מילישניות גם אחרי שהיא חלפה? |
-| 5 · [התראות ותקריות](docs/tasks/05-alerts.md) | [קליטת התראות](backend/app/modules/incidents/router.py) | האם שתי התראות על אותה תקלה פותחות חקירה אחת? |
+| 1 · [מהתראה לתקרית](docs/tasks/01-alerts.md) | [קליטת התראות](backend/app/modules/incidents/router.py) ו־[רשימת התקריות](frontend/src/features/datacenters/DatacenterPage.tsx) | האם שתי התראות על אותה תקלה מופיעות כתקרית אחת? |
+| 2 · [המדידות](docs/tasks/02-measurements.md) | [מחברי המדידות](backend/app/modules/integrations/) ו־[מסך ההשוואה](frontend/src/features/investigation/investigation.jsx) | האם רואים 240 מילישניות גם אחרי שהתקלה חלפה? |
+| 3 · [החקירה החיה](docs/tasks/03-investigation.md) | [הסוכן](backend/app/modules/agent/) ו־[כרטיס החקירה](frontend/src/features/incidents/LiveRun.tsx) | האם כל בדיקה מופיעה כשהיא קורית? |
+| 4 · [המסקנה, הדוח והמפה](docs/tasks/04-report.md) | [המפה](backend/app/modules/topology/service.py) ו־[המסך](frontend/src/features/investigation/Workspace.tsx) | האם תקרית נפתחת גם בלי דוח ובלי מדידות? |
+| 5 · [ידע ושיחה](docs/tasks/05-chat.md) | [שירות הידע](backend/app/modules/knowledge/service.py) ו־[מסך הידע](frontend/src/features/knowledge/KnowledgePanel.tsx) | האם מסמך ששויך לתקרית אחת מופיע רק בתשובות שלה? |
 
 לצפייה בממשקי השרת פתחו את [Swagger](http://127.0.0.1:8010/docs). לפני שמוסיפים פיצ׳ר קראו את [מדריך הפיתוח](docs/development.md). הממשק הפעיל נמצא ב־`frontend/`. אם יש אצלכם גם תיקיית `demo/`, היא מכילה אבטיפוס נפרד.
 
@@ -82,7 +82,7 @@ make dev
 make alert CASE=network
 ```
 
-תקבלו מזהה לכל הרצה. פתחו **Runs** כדי לראות את החקירה שנפתחה לבד. הרענון עשוי לקחת כעשר שניות. כרגע ההתראות האלה משויכות תמיד ל־INC-0043 ופותחות שתי חקירות. [משימות 5.1 ו־5.2](docs/tasks/05-alerts.md) מתקנות את זה.
+תקבלו מזהה לכל הרצה. פתחו **Runs** כדי לראות את החקירה שנפתחה לבד. הרענון עשוי לקחת כעשר שניות. כרגע ההתראות האלה משויכות תמיד ל־INC-0043 ופותחות שתי חקירות. [משימות 1.1 ו־1.2](docs/tasks/01-alerts.md) מתקנות את זה.
 
 ### שלושה תרחישים להשוואה
 
