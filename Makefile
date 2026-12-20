@@ -1,0 +1,35 @@
+.PHONY: setup dev mock seed db-upgrade types lint test build e2e
+setup:
+	cd backend && uv sync --frozen
+	pnpm --dir frontend install --frozen-lockfile
+
+dev:
+	backend/.venv/bin/python scripts/dev.py
+
+mock:
+	backend/.venv/bin/python scripts/dev.py --mock
+
+db-upgrade:
+	cd backend && .venv/bin/alembic upgrade head
+
+seed: db-upgrade
+	cd backend && .venv/bin/python -m app.seed
+
+types:
+	cd backend && .venv/bin/python -m app.export
+	pnpm --dir frontend types
+
+lint:
+	cd backend && .venv/bin/ruff check app migrations tests ../scripts && .venv/bin/ruff format --check app migrations tests ../scripts
+	pnpm --dir frontend lint
+	pnpm --dir frontend typecheck
+
+test:
+	cd backend && .venv/bin/python -m pytest -q
+	pnpm --dir frontend test
+
+build:
+	pnpm --dir frontend build
+
+e2e:
+	pnpm --dir frontend exec playwright test

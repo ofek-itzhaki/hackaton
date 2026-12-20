@@ -1,0 +1,5 @@
+service,criticality,probe,cluster,gateway,gateway_port,switch,switch_port,svm,lif,volume,owner
+files-a,critical,probe-a,CP-HA,CP-01,eth1,SW-01,Eth1/1,svm-files,lif-a,vol-files,DC-oncall
+files-a,critical,probe-a,CP-HA,CP-02,eth1,SW-01,Eth1/2,svm-files,lif-a,vol-files,DC-oncall
+files-b,standard,probe-b,CP-HA,CP-01,eth2,SW-02,Eth1/1,svm-files,lif-b,vol-files,DC-oncall
+files-b,standard,probe-b,CP-HA,CP-02,eth2,SW-02,Eth1/2,svm-files,lif-b,vol-files,DC-oncall

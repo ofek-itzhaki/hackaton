@@ -1,0 +1,368 @@
+[
+  {
+    "tool": "get_nd_fabric_network_analytics",
+    "arguments": {
+      "switch_id": "SW-01",
+      "at_s": 120
+    },
+    "expected": {
+      "run_id": "8f242ad4",
+      "as_of_s": 120,
+      "items": [
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "8f242ad4",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:01:00Z",
+          "source": "cisco",
+          "component": "SW-01",
+          "kind": "port",
+          "path": "a",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "port": "Eth1/7",
+            "oper": "up",
+            "crc_total": 836,
+            "crc_delta": 180,
+            "counter_reset": false,
+            "rising_3": true,
+            "rx_dbm": null,
+            "tx_dbm": null
+          }
+        }
+      ],
+      "missing": []
+    }
+  },
+  {
+    "tool": "ontap_get",
+    "arguments": {
+      "resource": "volume",
+      "at_s": 120
+    },
+    "expected": {
+      "run_id": "8f242ad4",
+      "as_of_s": 120,
+      "items": [
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "8f242ad4",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:01:00Z",
+          "source": "netapp",
+          "component": "NETAPP-01",
+          "kind": "volume",
+          "path": "shared",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "svm": "svm-files",
+            "volume": "vol-files",
+            "state": "online",
+            "write_latency_ms": 3,
+            "queue_depth": 1
+          }
+        }
+      ],
+      "missing": []
+    }
+  },
+  {
+    "tool": "health_summary",
+    "arguments": {
+      "at_s": 120
+    },
+    "expected": {
+      "run_id": "8f242ad4",
+      "as_of_s": 120,
+      "items": [
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "8f242ad4",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:01:00Z",
+          "source": "checkpoint",
+          "component": "CP-HA",
+          "kind": "cluster",
+          "path": "shared",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "members": [
+              {
+                "id": "CP-01",
+                "state": "active",
+                "available": true,
+                "role": "active"
+              },
+              {
+                "id": "CP-02",
+                "state": "standby",
+                "available": true,
+                "role": "standby"
+              }
+            ],
+            "sync": "in_sync",
+            "role_changes": 0
+          }
+        }
+      ],
+      "missing": []
+    }
+  },
+  {
+    "tool": "servers_compare_writes",
+    "arguments": {
+      "at_s": 120
+    },
+    "expected": {
+      "run_id": "8f242ad4",
+      "as_of_s": 120,
+      "items": [
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "8f242ad4",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:01:00Z",
+          "source": "servers",
+          "component": "SRV-01",
+          "kind": "host",
+          "path": "a",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "available": true,
+            "cpu_pct": 32,
+            "memory_pct": 52,
+            "nic": "up",
+            "runnable": 1,
+            "local_wait_ms": 0,
+            "write_ms": 240,
+            "probe": "probe-a",
+            "service": "files-a",
+            "volume": "vol-files"
+          }
+        },
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "8f242ad4",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:01:00Z",
+          "source": "servers",
+          "component": "SRV-02",
+          "kind": "host",
+          "path": "b",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "available": true,
+            "cpu_pct": 28,
+            "memory_pct": 48,
+            "nic": "up",
+            "runnable": 1,
+            "local_wait_ms": 0,
+            "write_ms": 5,
+            "probe": "probe-b",
+            "service": "files-b",
+            "volume": "vol-files"
+          }
+        }
+      ],
+      "missing": []
+    }
+  },
+  {
+    "tool": "get_nd_fabric_network_analytics",
+    "arguments": {
+      "switch_id": "SW-01",
+      "at_s": 120
+    },
+    "expected": {
+      "run_id": "f38ba6d1",
+      "as_of_s": 120,
+      "items": [
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "f38ba6d1",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:06:00Z",
+          "source": "cisco",
+          "component": "SW-01",
+          "kind": "port",
+          "path": "a",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "port": "Eth1/7",
+            "oper": "up",
+            "crc_total": 600,
+            "crc_delta": 0,
+            "counter_reset": false,
+            "rising_3": false,
+            "rx_dbm": null,
+            "tx_dbm": null
+          }
+        }
+      ],
+      "missing": []
+    }
+  },
+  {
+    "tool": "ontap_get",
+    "arguments": {
+      "resource": "volume",
+      "at_s": 120
+    },
+    "expected": {
+      "run_id": "f38ba6d1",
+      "as_of_s": 120,
+      "items": [
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "f38ba6d1",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:06:00Z",
+          "source": "netapp",
+          "component": "NETAPP-01",
+          "kind": "volume",
+          "path": "shared",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "svm": "svm-files",
+            "volume": "vol-files",
+            "state": "online",
+            "write_latency_ms": 3,
+            "queue_depth": 1
+          }
+        }
+      ],
+      "missing": []
+    }
+  },
+  {
+    "tool": "health_summary",
+    "arguments": {
+      "at_s": 120
+    },
+    "expected": {
+      "run_id": "f38ba6d1",
+      "as_of_s": 120,
+      "items": [
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "f38ba6d1",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:06:00Z",
+          "source": "checkpoint",
+          "component": "CP-HA",
+          "kind": "cluster",
+          "path": "shared",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "members": [
+              {
+                "id": "CP-01",
+                "state": "active",
+                "available": true,
+                "role": "active"
+              },
+              {
+                "id": "CP-02",
+                "state": "standby",
+                "available": true,
+                "role": "standby"
+              }
+            ],
+            "sync": "in_sync",
+            "role_changes": 0
+          }
+        }
+      ],
+      "missing": []
+    }
+  },
+  {
+    "tool": "servers_compare_writes",
+    "arguments": {
+      "at_s": 120
+    },
+    "expected": {
+      "run_id": "f38ba6d1",
+      "as_of_s": 120,
+      "items": [
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "f38ba6d1",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:06:00Z",
+          "source": "servers",
+          "component": "SRV-01",
+          "kind": "host",
+          "path": "a",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "available": true,
+            "cpu_pct": 99,
+            "memory_pct": 52,
+            "nic": "up",
+            "runnable": 24,
+            "local_wait_ms": 235,
+            "write_ms": 240,
+            "probe": "probe-a",
+            "service": "files-a",
+            "volume": "vol-files"
+          }
+        },
+        {
+          "schema": "relay.v1",
+          "simulated": true,
+          "site": "DC-01",
+          "run_id": "f38ba6d1",
+          "t_s": 120,
+          "observed_at": "2026-12-21T08:06:00Z",
+          "source": "servers",
+          "component": "SRV-02",
+          "kind": "host",
+          "path": "b",
+          "quality": "ok",
+          "last_seen_s": 120,
+          "data": {
+            "available": true,
+            "cpu_pct": 28,
+            "memory_pct": 48,
+            "nic": "up",
+            "runnable": 1,
+            "local_wait_ms": 0,
+            "write_ms": 5,
+            "probe": "probe-b",
+            "service": "files-b",
+            "volume": "vol-files"
+          }
+        }
+      ],
+      "missing": []
+    }
+  }
+]

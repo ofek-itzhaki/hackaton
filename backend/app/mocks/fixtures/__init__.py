@@ -1,0 +1,6 @@
+import json
+from pathlib import Path
+
+folder = Path(__file__).parent
+frames = json.loads((folder / "frames.json").read_text())
+calls = json.loads((folder / "calls.json").read_text())

@@ -1,0 +1,13 @@
+[
+  {
+    "id": "INC-0042",
+    "simulated": true,
+    "status": "closed",
+    "service": "files-a",
+    "endpoint": "SW-01:Eth1/7",
+    "symptoms": ["CRC errors rising", "slow writes on probe-a only"],
+    "confirmed_by": "DC team",
+    "resolution": "הצוות זיהה מחבר סיב מלוכלך בבדיקה באתר. לאחר ניקוי המחבר לא נמדדו שגיאות נוספות.",
+    "source": "תחקיר מדומה INC-0042, סעיף 3"
+  }
+]

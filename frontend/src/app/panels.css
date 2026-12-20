@@ -1,0 +1,119 @@
+.loading {
+  margin: 10vh auto;
+  max-width: 420px;
+  padding: 1rem;
+  text-align: center;
+}
+.loading button {
+  margin: 10px auto;
+  text-decoration: underline;
+}
+.extension {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.extension .row,
+.extension form,
+.extension .field {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.extension .field {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.extension .file,
+.extension .primary,
+.extension button,
+.extension select,
+.extension input[type="search"] {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+  background: white;
+  max-width: 100%;
+  min-width: 0;
+}
+.extension .file,
+.extension .primary,
+.extension button[aria-pressed="true"] {
+  text-align: center;
+  cursor: pointer;
+  background: #24262b;
+  color: white;
+  position: relative;
+}
+.extension input[type="file"] {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  position: absolute;
+  cursor: pointer;
+}
+.extension .file:focus-within {
+  outline: 2px solid #4476aa;
+}
+.extension input[type="search"] {
+  flex: 1;
+}
+.extension .doc {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+.extension .doc .row {
+  justify-content: start;
+  margin-top: 6px;
+}
+.extension small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.extension ol {
+  padding-left: 22px;
+  font-size: 13px;
+  line-height: 2;
+}
+.extension pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+  background: var(--canvas);
+  padding: 12px;
+  border-radius: 8px;
+}
+.thread [role="alert"] {
+  color: var(--alert);
+}
+.appbar .library {
+  font-size: 13px;
+}
+@media (max-width: 740px) {
+  .appbar .library {
+    font-size: 0;
+    gap: 0;
+  }
+  .appbar .scenario select {
+    max-width: 37vw;
+  }
+}
+.library {
+  position: relative;
+}
+.run-indicator {
+  position: absolute;
+  right: -6px;
+  top: 0;
+  background: var(--accent);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px white;
+}

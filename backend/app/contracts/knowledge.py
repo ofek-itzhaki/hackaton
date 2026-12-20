@@ -1,0 +1,28 @@
+from __future__ import annotations
+
+from typing import Protocol
+
+from pydantic import BaseModel, Field
+
+
+class Document(BaseModel):
+    id: str
+    name: str
+    scope: str
+    size: int
+
+
+class Match(Document):
+    excerpt: str
+
+
+class Search(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    scope: str = Field(default="global", max_length=60)
+
+
+class KnowledgeProvider(Protocol):
+    def list(self) -> list[Document]: ...
+    def search(self, query: Search) -> list[Match]: ...
+    def upload(self, name: str, scope: str, content: str) -> Document: ...
+    def delete(self, document_id: str) -> None: ...
