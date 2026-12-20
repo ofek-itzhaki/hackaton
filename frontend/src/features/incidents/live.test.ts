@@ -1,0 +1,49 @@
+import { expect, it } from "vitest";
+import type { Schema } from "@/lib/api";
+import { parseRoute } from "@/lib/route";
+import { readChecks, readState } from "./live";
+
+const events: Schema["Event"][] = [
+  { seq: 1, type: "investigation.started", label: "Start" },
+  { seq: 2, type: "agent.thinking", label: "Compare", step: 0 },
+  { seq: 3, type: "tool.started", label: "probe", step: 0 },
+  { seq: 4, type: "tool.completed", label: "Slow", detail: "240", step: 0 },
+  { seq: 5, type: "agent.thinking", label: "Gateways next", step: 1 },
+];
+const run: Schema["Run"] = {
+  id: "a",
+  incident_id: "INC-0043",
+  status: "running",
+  created_at: "",
+};
+
+it("folds events into checks while a run is in progress", () => {
+  expect(readChecks(events)).toEqual([
+    {
+      step: 0,
+      thought: "Compare",
+      tool: "probe",
+      title: "Slow",
+      detail: "240",
+      done: true,
+    },
+    { step: 1, thought: "Gateways next", done: false },
+  ]);
+  expect(readState(run, events)).toBe("running");
+  expect(readState(undefined)).toBe("idle");
+});
+
+it("ends with the terminal event even if the run row is stale", () => {
+  const end = { seq: 6, type: "investigation.failed", label: "x" } as const;
+  expect(readState(run, [...events, end])).toBe("failed");
+});
+
+it("reads the incident and its library from the address", () => {
+  expect(parseRoute("")).toEqual({ page: "home" });
+  expect(parseRoute("#dc/DC-01")).toEqual({ page: "datacenter", id: "DC-01" });
+  expect(parseRoute("#incident/INC-0043/library")).toEqual({
+    page: "incident",
+    id: "INC-0043",
+    library: true,
+  });
+});

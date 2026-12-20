@@ -17,6 +17,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datacenters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datacenters */
+        get: operations["datacenters_api_datacenters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{device_id}": {
         parameters: {
             query?: never;
@@ -345,6 +362,21 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** Datacenter */
+        Datacenter: {
+            alert?: components["schemas"]["Incident"] | null;
+            /** Id */
+            id: string;
+            /** Location */
+            location: string;
+            /** Name */
+            name: string;
+            /**
+             * Open Incidents
+             * @default 0
+             */
+            open_incidents: number;
+        };
         /** Device */
         Device: {
             /** Facts */
@@ -373,6 +405,8 @@ export interface components {
         };
         /** Event */
         Event: {
+            /** Detail */
+            detail?: string | null;
             /** Label */
             label: string;
             /** Seq */
@@ -383,7 +417,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "investigation.started" | "tool.started" | "tool.completed" | "investigation.completed" | "investigation.failed";
+            type: "investigation.started" | "agent.thinking" | "tool.started" | "tool.completed" | "investigation.completed" | "investigation.failed";
         };
         /** Evidence */
         Evidence: {
@@ -418,8 +452,13 @@ export interface components {
         };
         /** Incident */
         Incident: {
+            /** Datacenter Id */
+            datacenter_id: string;
             /** Id */
             id: string;
+            latest_run?: components["schemas"]["Run"] | null;
+            /** Opened At */
+            opened_at: string;
             /** Run Id */
             run_id: string;
             /**
@@ -427,6 +466,16 @@ export interface components {
              * @enum {string}
              */
             scenario: "network" | "ha" | "server";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "critical" | "warning";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "resolved";
             /** Title */
             title: string;
         };
@@ -622,6 +671,26 @@ export interface operations {
             };
         };
     };
+    datacenters_api_datacenters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Datacenter"][];
+                };
+            };
+        };
+    };
     device_api_devices__device_id__get: {
         parameters: {
             query?: {
@@ -679,7 +748,9 @@ export interface operations {
     };
     incidents_api_incidents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                datacenter_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -693,6 +764,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Incident"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

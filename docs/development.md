@@ -38,7 +38,7 @@ docs/tasks/                personal checklists and integration times
 | TOPOLOGY_MODE | TopologyProvider | settings | המרת snapshot למכשירים וקשרים |
 | INCIDENTS_MODE | IncidentProvider | settings, db | תקריות, הרצות ויומן |
 
-כדי לשמור הגדרות בין הרצות אפשר להעתיק את `.env.example` ל־`.env` בשורש. משתני סביבה מקבלים עדיפות. לא מעלים את הקובץ ל־Git. `API_PORT` ו־`WEB_PORT` הם משתני shell של סקריפט ההרצה. ערך `MOCK_STEP_SECONDS` שולט בהמתנה המדומה בין בדיקות.
+כדי לשמור הגדרות בין הרצות אפשר להעתיק את `.env.example` ל־`.env` בשורש. משתני סביבה מקבלים עדיפות. לא מעלים את הקובץ ל־Git. `API_PORT` ו־`WEB_PORT` הם משתני shell של סקריפט ההרצה. ערך `MOCK_STEP_SECONDS` שולט במשך המדומה של כל בדיקה, 3 שניות כברירת מחדל.
 
 ## הממשק בין האתר לשרת
 
@@ -46,14 +46,15 @@ docs/tasks/                personal checklists and integration times
 
 | שימוש | נתיבים עיקריים |
 |---|---|
-| פתיחת תקרית | `GET /api/incidents` ואז במקביל `/api/incidents/{id}/report`, `/api/incidents/{id}/snapshot` ו־`/api/topology?incident_id=…` |
+| בחירת DC | `GET /api/datacenters` ואז `GET /api/incidents?datacenter_id=…` |
+| פתיחת תקרית | `GET /api/incidents/{id}` ובמקביל `/api/incidents/{id}/report`, `/api/incidents/{id}/snapshot` ו־`/api/topology?incident_id=…` |
 | תצפיות | `GET /api/integrations` ו־`GET /api/devices/{device_id}?incident_id=…` |
 | צ׳אט | `POST /api/chat` עם `incident_id`, `question`, `context` ו־`at_s` אופציונלי |
 | מסמכים | `GET/POST /api/knowledge/documents`, מחיקה ב־`DELETE /api/knowledge/documents/{id}`, חיפוש ב־`POST /api/knowledge/search` |
 | הפעלה | `POST /api/webhooks/grafana` או `POST /api/investigations` |
 | מעקב | `GET /api/incidents/{id}/runs`, `GET /api/investigations/{run_id}/events` ואז `GET /api/investigations/{run_id}/stream?after=…` |
 
-`Incident.run_id` מתייחס להקלטת המדידות. `Run.id` הוא המזהה הייחודי של חקירה ביישום. האירועים מקבלים `seq` עולה. בחיבור מחדש נלקח הגבוה מבין `after` ו־`Last-Event-ID`. בדמו יש התחלה, חמש בדיקות עם התחלה וסיום, ולבסוף סיום או כשל. הרצות ברקע תלויות בתהליך המקומי. עצירתו באמצע חקירה אינה מחדשת את העבודה אוטומטית.
+`Incident.run_id` מתייחס להקלטת המדידות. `Run.id` הוא המזהה הייחודי של חקירה ביישום. האירועים מקבלים `seq` עולה. בחיבור מחדש נלקח הגבוה מבין `after` ו־`Last-Event-ID`. בדמו יש התחלה, חמש בדיקות עם מחשבה (`agent.thinking`), התחלה וסיום, ולבסוף סיום או כשל. הסוכן מפיק את העדכונים ב־`AgentProvider.investigate`, ומודול התקריות ממספר ושומר אותם. ‏`Incident.status` הוא `open` או `resolved`; ‏״בחקירה״ נגזר מ־`latest_run.status`. התראת firing חדשה פותחת את התקרית, ו־resolved סוגרת אותה. הרצות ברקע תלויות בתהליך המקומי. עצירתו באמצע חקירה אינה מחדשת את העבודה. בהפעלה הבאה ספק ה־mock מסמן את ההרצה ככשל.
 
 בממשק שהועבר מהדמו יש שש עמדות ציוד במיקומים קבועים. לכל תרחיש נדרשים חמישה ממצאים לפי הסדר השפעה, שערים, מתגים, אחסון והחלטה. השחזור קורא דגימות 0, 3, 4, 7 ברשת ובשרת, ו־0, 1, 3 בתרחיש HA. שילוב נתונים חיים דורש התאמה לחוזה הזה או מעבר משותף לבחירת דגימות לפי זמן. מקור האמת לדוגמאות הוא `backend/app/mocks/fixtures`.
 
@@ -71,7 +72,7 @@ const preload = (id: string) => cache.prefetchQuery(incidentQueries.report(id))
 
 4. העלאה, מחיקה, הפעלת חקירה ושליחת שאלה מוגדרות ב־`mutations.ts`. חיפוש הוא query גם כשהתעבורה ב־POST. רעננו בהצלחה רק מפתחות מושפעים. דוגמה ב־`features/knowledge/mutations.ts`.
 5. `Providers` יוצר לקוח יציב. ברירת המחדל היא 30 שניות עד התיישנות, 5 דקות לשמירת מידע לא פעיל וניסיון חוזר אחד בשגיאת רשת או שרת. אין ניסיון כתיבה חוזר אוטומטי. בחירה, טיוטה והגדלת מפה נשארות במצב התצוגה.
-6. `features/incidents/stream.ts` משלב שורות SSE במטמון, מסיר כפילויות וסוגר חיבור בעת יציאה. יומן חלקי נטען מחדש כשפותחים את הפאנל. הרשימה ב־Runs והחיווי העליון קוראים אותו מפתח.
+6. `features/incidents/stream.ts` משלב שורות SSE במטמון, מסיר כפילויות וסוגר חיבור בעת יציאה. יומן חלקי נטען מחדש כשפותחים את הפאנל. הרשימה ב־Runs והחיווי שלידה קוראים אותו מפתח.
 
 ## מסד נתונים
 

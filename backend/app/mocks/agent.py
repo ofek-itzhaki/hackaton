@@ -1,14 +1,33 @@
+import asyncio
 import re
 
-from app.contracts.agent import Answer, Evidence, Finding, Report
+from app.contracts.agent import Answer, Evidence, Finding, Report, Step
 from app.contracts.knowledge import Search
+
+THOUGHTS = [
+    "Is it one server or both?",
+    "Did a gateway fail over?",
+    "Is the delay in the network or the server?",
+    "Is the storage slow?",
+    "What should we check first?",
+]
 
 
 class MockAgent:
     """Deterministic explanations of recorded measurements. Never calls a model."""
 
+    delay = 0.0
+
     def __init__(self, knowledge):
         self.knowledge = knowledge
+
+    async def investigate(self, incident, snapshot):
+        for i, finding in enumerate(self.report(incident, snapshot).findings):
+            yield Step(type="agent.thinking", step=i, label=THOUGHTS[i])
+            await asyncio.sleep(self.delay / 3)
+            yield Step(type="tool.started", step=i, label=finding.tool)
+            await asyncio.sleep(self.delay * 2 / 3)
+            yield Step(type="tool.completed", step=i, label=finding.title, detail=finding.text)
 
     def report(self, incident, snapshot):
         ha = snapshot.gateway["CP-02"] == "down"
@@ -30,26 +49,26 @@ class MockAgent:
             )
 
         add(
-            "Redundancy lost, writes stable" if ha else "Writes slowed on one path",
-            "Both probes report 5 ms. CP-01 is the only available gateway."
+            "Redundancy lost" if ha else "Writes slowed on one path",
+            "Both servers write in 5 ms. CP-01 is the only gateway left."
             if ha
-            else f"SRV-01 took {point.probe_a_ms} ms to write to files-a. SRV-02 took {point.probe_b_ms} ms to reach the same volume. The first warning came 30 seconds earlier.",
+            else f"SRV-01 writes in {point.probe_a_ms} ms, SRV-02 in {point.probe_b_ms} ms. Same volume.",
             "servers_compare_writes",
             snapshot.hosts,
             "Is the other path a backup?",
-            "The second probe is a comparison point. A successful write does not prove automatic failover.",
+            "No. It is a comparison point and does not prove failover.",
         )
         add(
             "The standby is unavailable" if ha else "Both gateways are healthy",
-            "CP-01 is active. CP-02 is down and synchronization is unavailable."
+            "CP-02 is down. CP-01 carries the traffic."
             if ha
-            else "CP-01 is active and CP-02 is synchronized in standby. Neither member changed roles.",
+            else "CP-01 is active. CP-02 is in sync.",
             "health_summary",
             snapshot.gateway,
             "Is standby a fault?",
             "Standby is normal. CP-02 is down, so it cannot take over."
             if ha
-            else "No. One active and one synchronized standby member is expected.",
+            else "No. One active and one standby member is normal.",
         )
         add(
             "The delay starts on SRV-01"
@@ -57,11 +76,11 @@ class MockAgent:
             else "Both switch paths are clean"
             if ha
             else "Errors concentrate on Eth1/7",
-            "SRV-01 spent 235 ms waiting locally before sending the write. No new CRC errors were measured."
+            "SRV-01 waited 235 ms before sending the write. No new CRC errors."
             if local
-            else "No new CRC errors appeared on either switch."
+            else "No new CRC errors on either switch."
             if ha
-            else "SW-01 recorded 180 CRC errors in 30 seconds. LLDP connects Eth1/7 to NA-01 port e0c. SW-02 recorded none.",
+            else "SW-01 logged 180 CRC errors in 30 seconds on the link to NA-01. SW-02 logged none.",
             "get_nd_fabric_network_analytics",
             {"crc_delta": 0},
             "Is the cable faulty?",
@@ -73,11 +92,11 @@ class MockAgent:
             findings[-1].result = {"switch": findings[-1].result, "host": snapshot.hosts["SRV-01"]}
         add(
             "Storage latency is steady",
-            f"NetApp processing took {point.volume_ms} ms. Both interfaces stayed up.",
+            f"NetApp takes {point.volume_ms} ms. Both interfaces are up.",
             "ontap_get",
             {"volume_ms": point.volume_ms},
             "Why check NetApp?",
-            "The two servers share vol-files. Stable internal latency weakens the storage hypothesis.",
+            "Both servers share its volume. Steady latency makes it an unlikely cause.",
         )
         section = 5 if ha else 3
         refs = self.knowledge.search(
@@ -89,18 +108,18 @@ class MockAgent:
             else "Check the server first"
             if local
             else "Inspect the link remotely first",
-            "Notify the NOC. Check CP-02 and state synchronization before declaring redundancy restored."
+            "Check CP-02 and its sync with the NOC."
             if ha
-            else "Ask the server team to check CPU pressure and runnable tasks on SRV-01 before dispatching anyone."
+            else "Ask the server team to check CPU pressure on SRV-01."
             if local
-            else "Page the network team. Compare optical readings at both ends. No physical cause has been confirmed.",
+            else "Compare optical readings at both ends. The physical cause is unconfirmed.",
             "read_runbook",
             {
                 "section": section if not local else None,
                 "references": [r.model_dump() for r in refs if r.id != "history"],
             },
             "Do I need to travel?",
-            "Start with remote checks. Arrange an on-site inspection only if hardware evidence warrants it.",
+            "Not yet. Start with remote checks.",
         )
         return Report(
             incident_id=incident.id,

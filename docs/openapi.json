@@ -121,6 +121,44 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "Datacenter": {
+        "properties": {
+          "alert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Incident"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_incidents": {
+            "default": 0,
+            "title": "Open Incidents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "location"
+        ],
+        "title": "Datacenter",
+        "type": "object"
+      },
       "Device": {
         "properties": {
           "facts": {
@@ -185,6 +223,17 @@
       },
       "Event": {
         "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -207,6 +256,7 @@
           "type": {
             "enum": [
               "investigation.started",
+              "agent.thinking",
               "tool.started",
               "tool.completed",
               "investigation.completed",
@@ -297,8 +347,26 @@
       },
       "Incident": {
         "properties": {
+          "datacenter_id": {
+            "title": "Datacenter Id",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
+            "type": "string"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Run"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "title": "Opened At",
             "type": "string"
           },
           "run_id": {
@@ -314,6 +382,22 @@
             "title": "Scenario",
             "type": "string"
           },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -321,8 +405,12 @@
         },
         "required": [
           "id",
+          "datacenter_id",
           "scenario",
           "title",
+          "severity",
+          "status",
+          "opened_at",
           "run_id"
         ],
         "title": "Incident",
@@ -766,6 +854,31 @@
         ]
       }
     },
+    "/api/datacenters": {
+      "get": {
+        "operationId": "datacenters_api_datacenters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Datacenter"
+                  },
+                  "title": "Response Datacenters Api Datacenters Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Datacenters",
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
     "/api/devices/{device_id}": {
       "get": {
         "operationId": "device_api_devices__device_id__get",
@@ -843,6 +956,24 @@
     "/api/incidents": {
       "get": {
         "operationId": "incidents_api_incidents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "datacenter_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Datacenter Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -857,6 +988,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Incidents",

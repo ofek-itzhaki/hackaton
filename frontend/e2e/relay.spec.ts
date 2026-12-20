@@ -1,6 +1,29 @@
-import { test, expect } from "@playwright/test";
+import {
+  test,
+  expect,
+  type Page,
+  type APIRequestContext,
+} from "@playwright/test";
 
-test("investigate, attach context, chat and switch cases", async ({ page }) => {
+// Leaves the open incident with a finished run, whatever the database held.
+async function finishRun(page: Page, request: APIRequestContext) {
+  const incident_id = page.url().split("#incident/")[1];
+  await expect(page.getByLabel("Incident tools")).toBeVisible({
+    timeout: 20000,
+  });
+  await request.post("/api/investigations", { data: { incident_id } });
+  await expect(page.getByText("Live", { exact: true })).toBeVisible({
+    timeout: 9000,
+  });
+  // The card, not its label: a finished label still rolls out as a run starts.
+  await expect(page.locator(".live-run.done")).toBeVisible({ timeout: 30000 });
+}
+
+test("investigate, attach context, chat and switch cases", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(150000);
   const errors: string[] = [];
   page.on("pageerror", (e) => {
     errors.push(e.message);
@@ -10,10 +33,16 @@ test("investigate, attach context, chat and switch cases", async ({ page }) => {
     if (r.status() >= 400) console.log(r.status(), r.url());
   });
   await page.goto("/");
-  const scenario = page.getByLabel("Scenario");
-  await expect(scenario).toHaveValue("INC-0043", { timeout: 20000 });
+  await page.getByRole("link", { name: /^DC-01/ }).click();
+  await page
+    .getByLabel("Recent incidents")
+    .getByRole("link", { name: /INC-0043/ })
+    .click();
+  await finishRun(page, request);
   await expect(page.getByLabel("Investigation map")).toBeVisible();
-  await expect(page.getByText(/Its port recorded/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Writes slowed on one path" }),
+  ).toBeVisible();
   if (process.env.RELAY_SCREEN)
     await expect(page.locator(".atlas-speech")).toBeVisible();
   if (process.env.RELAY_SCREEN)
@@ -31,6 +60,7 @@ test("investigate, attach context, chat and switch cases", async ({ page }) => {
   await page.getByLabel("Search documents").fill("zebraprobe");
   await button("Search").click();
   await expect(page.getByText("zebraprobe calls team 17")).toBeVisible();
+  await button("Back to investigation").click();
   await page.getByLabel("Ask Atlas").fill("zebraprobe");
   await button("Send").click();
   await expect(page.locator(".history article")).toContainText("team 17");
@@ -38,6 +68,7 @@ test("investigate, attach context, chat and switch cases", async ({ page }) => {
   page.once("dialog", (d) => d.accept());
   await button("Delete " + name).click();
   await expect(button("Delete " + name)).toHaveCount(0);
+  await button("Back to investigation").click();
   await button("Investigations").click();
   const stream = page.waitForResponse((r) =>
     r.url().includes("/stream?after="),
@@ -45,21 +76,27 @@ test("investigate, attach context, chat and switch cases", async ({ page }) => {
   await button("Run checks").click();
   expect((await stream).status()).toBe(200);
   await expect(page.getByText("Review complete", { exact: true })).toBeVisible({
-    timeout: 10000,
+    timeout: 30000,
   });
-  await scenario.selectOption("INC-0044");
-  await expect(page.getByText(/Redundancy lost, writes stable/)).toBeVisible();
+  // A new run must not drop the conversation.
+  await expect(page.locator(".history article")).toContainText("team 17");
+  await page.goto("/#incident/INC-0044");
+  await finishRun(page, request);
+  await expect(
+    page.getByRole("heading", { name: /Redundancy lost/ }),
+  ).toBeVisible();
   await expect(page.locator(".history article")).toHaveCount(0);
   await button("Incident report").click();
   await expect(page.getByText(/At \+90 s, CP-02/)).toBeVisible();
-  await scenario.selectOption("INC-0045");
-  await page.getByText("Inspect SRV-01 and compare the servers").click();
+  await page.goto("/#incident/INC-0045");
+  await finishRun(page, request);
+  await page.locator(".guide .mention").click();
   await expect(page.getByText("SRV-01 · slow")).toBeVisible();
   await button("SRV-02").click();
   await expect(page.getByText("SRV-02 · healthy")).toBeVisible();
   await button("Investigation menu").click();
-  await page.getByText("Compare samples", { exact: true }).first().click();
-  await expect(page.getByText(/SRV-01 waited 235/)).toBeVisible();
+  await page.getByText("Compare samples", { exact: true }).click();
+  await expect(page.getByText("Server health")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -81,22 +118,30 @@ test("a Grafana alert opens one investigation without a chat prompt", async ({
     return (await r.json())[0].id;
   };
   await page.goto("/");
-  const loaded = page.waitForResponse(
-    (r) => r.ok() && r.url().endsWith("/INC-0045/runs"),
-  );
-  await page.getByLabel("Scenario").selectOption("INC-0045");
-  await loaded;
+  await expect(page.getByRole("link", { name: /^DC-01/ })).toBeVisible();
   const run = await send();
   expect(await send()).toBe(run);
-  await expect(page.locator(".run-indicator")).toBeVisible({ timeout: 9500 });
+  // The notification appears on the datacenter without a reload.
+  const notice = page.getByRole("link", { name: /Slow writes on SRV-01/ });
+  await expect(notice).toContainText("Investigating", {
+    timeout: 9500,
+  });
+  await notice.click();
+  // The chat joins the run in progress and shows each thought as it arrives.
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await expect(page.locator(".run-indicator")).toBeVisible();
+  await expect(page.locator(".live-thought").first()).toBeVisible();
+  await expect(page.getByText("5 checks complete")).toBeVisible({
+    timeout: 30000,
+  });
   await page.getByLabel("Investigations", { exact: true }).click();
   await expect(page.locator("option[value='" + run + "']")).toHaveCount(1);
   await expect(
-    page.getByText("The delay starts on SRV-01", { exact: true }),
-  ).toBeVisible({ timeout: 10000 });
-  await expect(
     page.getByText("Review complete", { exact: true }),
   ).toBeVisible();
+  await request.post("/api/webhooks/grafana", {
+    data: { alerts: [{ ...alert, status: "resolved" }] },
+  });
 });
 
 test("mobile keeps composer, map and document actions accessible", async ({
@@ -104,6 +149,8 @@ test("mobile keeps composer, map and document actions accessible", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page.getByRole("link", { name: /^DC-01/ })).toBeVisible();
+  await page.goto("/#incident/INC-0043");
   await expect(page.getByLabel("Ask Atlas")).toBeVisible();
   await expect(page.getByLabel("Investigation map")).toBeVisible();
   await page.getByLabel("Knowledge", { exact: true }).click();
@@ -111,4 +158,81 @@ test("mobile keeps composer, map and document actions accessible", async ({
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+});
+
+test("Atlas never skips across the map without a transition", async ({
+  page,
+  request,
+}) => {
+  const watch = () =>
+    page.evaluate(() => {
+      const face = document.querySelector(".atlas-flyer")!;
+      const sparks = document.querySelector<HTMLCanvasElement>(".atlas-warp")!;
+      const wave = document.querySelector<HTMLCanvasElement>(".atlas-finale")!;
+      const seen = { warped: false, finale: false, skipped: 0 };
+      Object.assign(window, { seen });
+      let last = face.getBoundingClientRect();
+      let warping = false;
+      const tick = () => {
+        const now = face.getBoundingClientRect();
+        const active = sparks.width > 0;
+        seen.warped ||= active;
+        seen.finale ||= wave.width > 0;
+        if (!active && !warping)
+          seen.skipped = Math.max(
+            seen.skipped,
+            Math.hypot(now.x - last.x, now.y - last.y),
+          );
+        last = now;
+        warping = active;
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  const seen = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            seen: { warped: boolean; finale: boolean; skipped: number };
+          }
+        ).seen,
+    );
+  await page.goto("/#incident/INC-0045");
+  await page.getByLabel("Incident tools").waitFor();
+  await watch();
+  await finishRun(page, request);
+  await page.waitForTimeout(1200);
+  expect((await seen()).warped).toBe(true);
+  expect((await seen()).finale).toBe(true);
+  expect((await seen()).skipped).toBeLessThan(10);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.getByLabel("Incident tools").waitFor();
+  await watch();
+  await finishRun(page, request);
+  expect(await seen()).toEqual({ warped: false, finale: false, skipped: 0 });
+});
+
+test("the chat glides to new messages and respects a reader", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 640 });
+  await page.goto("/#incident/INC-0043");
+  const thread = page.locator(".thread");
+  const left = () =>
+    thread.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+  for (let i = 1; i <= 3; i++) {
+    await page.getByLabel("Ask Atlas").fill("Is standby a fault?");
+    await page.locator(".composer .send").click();
+    await expect(page.locator(".history article")).toHaveCount(i, {
+      timeout: 9000,
+    });
+  }
+  await expect.poll(left, { timeout: 6000 }).toBeLessThan(2);
+  await thread.hover();
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(500);
+  expect(await left()).toBeGreaterThan(100);
 });

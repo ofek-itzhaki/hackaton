@@ -36,6 +36,8 @@ def build_services(cfg, db):
     integrations = provider("integrations", MockIntegrations)
     topology = provider("topology", MockTopology)
     agent = provider("agent", MockAgent, knowledge=knowledge)
+    if isinstance(agent, MockAgent):
+        agent.delay = cfg.mock_step_seconds
     return Services(knowledge, incidents, integrations, topology, agent)
 
 

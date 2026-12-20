@@ -1,107 +1,249 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { knowledgeQueries } from "./queries";
 import { useDocumentActions } from "./mutations";
 
-export function KnowledgePanel({ id }: { id: string }) {
-  const [local, setLocal] = useState(true);
+type Filter = "all" | "case" | "global";
+
+const kinds: Record<string, string> = {
+  md: "Markdown",
+  json: "JSON",
+  csv: "CSV",
+  txt: "Text",
+};
+
+/** The Library: every document Atlas can read, as a page of its own. */
+export function KnowledgePanel({
+  id,
+  onBack,
+  back = "Back to investigation",
+}: {
+  /** Without an incident the Library shows every document. */
+  id?: string;
+  back?: string;
+  onBack?: () => void;
+}) {
+  const [local, setLocal] = useState(Boolean(id));
   const [text, edit] = useState(""),
     [term, search] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const list = useQuery(knowledgeQueries.list());
-  const matches = useQuery(knowledgeQueries.search(id, term));
+  const matches = useQuery(knowledgeQueries.search(id ?? "global", term));
   const { upload, remove } = useDocumentActions();
   const visible = list.data?.filter(
-    (doc) => doc.scope === id || doc.scope === "global",
+    (doc) => !id || doc.scope === id || doc.scope === "global",
   );
+  const shown = visible?.filter(
+    (doc) =>
+      filter === "all" || (filter === "global") === (doc.scope === "global"),
+  );
+  const count = (f: Filter) =>
+    visible?.filter(
+      (doc) => f === "all" || (f === "global") === (doc.scope === "global"),
+    ).length ?? 0;
   const error = list.error || matches.error || upload.error || remove.error;
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    page.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div className="extension">
-      <p>
-        Atlas checks the current incident and shared documents for matching
-        words. Mock search uses UTF-8 text.
-      </p>
-      <label className="field">
-        New documents apply to
-        <select
-          value={local ? "case" : "global"}
-          onChange={(e) => setLocal(e.target.value === "case")}
-        >
-          <option value="case">{id} only</option>
-          <option value="global">All incidents</option>
-        </select>
-      </label>
-      <label className="file">
-        {upload.isPending ? "Uploading…" : "Upload context file"}
-        <input
-          aria-label="Upload context file"
-          type="file"
-          disabled={upload.isPending}
-          accept=".txt,.md,.json,.csv"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) upload.mutate({ file, scope: local ? id : "global" });
-            e.target.value = "";
-          }}
-        />
-      </label>
-      <small>TXT, Markdown, JSON or CSV · Up to 1 MiB</small>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          search(text.trim());
-        }}
-      >
-        <input
-          type="search"
-          required
-          minLength={2}
-          maxLength={500}
-          placeholder="Search documents"
-          aria-label="Search documents"
-          value={text}
-          onChange={(e) => {
-            edit(e.target.value);
-            if (!e.target.value) search("");
-          }}
-        />
-        <button>Search</button>
-      </form>
-      {error && <p role="alert">{error.message}</p>}
-      {term && (
-        <>
-          <b>Matches for “{term}”</b>
-          {matches.isFetching && <p>Searching…</p>}
-          {matches.data?.length === 0 && <p>No matches.</p>}
-          {matches.data?.map((d) => (
-            <div className="doc" key={d.id}>
-              <b>{d.name}</b>
-              <p dir="auto">{d.excerpt}</p>
-            </div>
-          ))}
-        </>
-      )}
-      <b>Available documents</b>
-      {list.isPending && <p>Loading…</p>}
-      {visible?.map((d) => (
-        <div className="doc row" key={d.id}>
+    <section
+      ref={page}
+      className="library-page"
+      aria-labelledby="lib-title"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && onBack) onBack();
+      }}
+    >
+      <div className="lib-wrap">
+        {onBack && (
+          <button type="button" className="lib-back" onClick={onBack}>
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+            {back}
+          </button>
+        )}
+        <header className="lib-head">
           <div>
-            {d.name}
-            <small>
-              {d.scope} · {d.size} characters
-            </small>
+            <h1 id="lib-title">Library</h1>
+            <p>Documents Atlas can use.</p>
           </div>
-          <button
-            disabled={remove.isPending}
-            aria-label={"Delete " + d.name}
-            onClick={() => {
-              if (confirm("Remove " + d.name + " from context?"))
-                remove.mutate(d);
+          <form
+            className="lib-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              search(text.trim());
             }}
           >
-            Delete
-          </button>
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            >
+              <circle cx="10" cy="10" r="6.5" />
+              <path d="m15 15 6 6" />
+            </svg>
+            <input
+              type="search"
+              required
+              minLength={2}
+              maxLength={500}
+              placeholder="Search documents"
+              aria-label="Search documents"
+              value={text}
+              onChange={(e) => {
+                edit(e.target.value);
+                if (!e.target.value) search("");
+              }}
+            />
+            <Button type="submit" size="sm">
+              Search
+            </Button>
+          </form>
+        </header>
+        <div className="lib-bar">
+          <div className="lib-filters" role="group" aria-label="Show">
+            {(
+              [
+                ["all", "All"],
+                ["case", id ?? "Incidents"],
+                ["global", "Shared"],
+              ] as [Filter, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+                <span>{count(key)}</span>
+              </button>
+            ))}
+          </div>
+          {id && (
+            <label className="lib-scope">
+              New uploads apply to
+              <select
+                value={local ? "case" : "global"}
+                onChange={(e) => setLocal(e.target.value === "case")}
+              >
+                <option value="case">{id} only</option>
+                <option value="global">All incidents</option>
+              </select>
+            </label>
+          )}
         </div>
-      ))}
-    </div>
+        {error && <p role="alert">{error.message}</p>}
+        {term && (
+          <section className="lib-matches" aria-live="polite">
+            <h2>Matches for “{term}”</h2>
+            {matches.isFetching && <p>Searching…</p>}
+            {matches.data?.length === 0 && <p>No matches.</p>}
+            <div className="lib-match-list">
+              {matches.data?.map((d) => (
+                <article key={d.id}>
+                  <bdi>{d.name}</bdi>
+                  <p dir="auto">{d.excerpt}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+        {list.isPending && <p>Loading…</p>}
+        <ul className="lib-grid">
+          <li className="lib-card lib-upload">
+            <label className="file">
+              <span className="lib-plus" aria-hidden="true" />
+              <b>{upload.isPending ? "Uploading…" : "Upload"}</b>
+              <small>TXT, MD, JSON, CSV · 1 MiB</small>
+              <input
+                aria-label="Upload context file"
+                type="file"
+                disabled={upload.isPending}
+                accept=".txt,.md,.json,.csv"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file)
+                    upload.mutate({ file, scope: local && id ? id : "global" });
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </li>
+          {shown?.map((d, i) => {
+            const ext = d.name.split(".").pop()?.toLowerCase() ?? "";
+            return (
+              <li
+                className="lib-card"
+                key={d.id}
+                data-kind={ext in kinds ? ext : "txt"}
+                style={{ animationDelay: Math.min(i, 8) * 35 + "ms" }}
+              >
+                <div className="lib-paper" aria-hidden="true">
+                  <span>{(ext || "txt").toUpperCase()}</span>
+                  <i />
+                  <i />
+                  <i />
+                </div>
+                <div className="lib-meta">
+                  <bdi title={d.name}>{d.name}</bdi>
+                  <small>{kinds[ext] ?? "Text"}</small>
+                  <Badge size="md">
+                    {d.scope === "global" ? "Shared" : d.scope}
+                  </Badge>
+                </div>
+                <button
+                  disabled={remove.isPending}
+                  aria-label={"Delete " + d.name}
+                  title={"Delete " + d.name}
+                  onClick={() => {
+                    if (confirm("Remove " + d.name + " from context?"))
+                      remove.mutate(d);
+                  }}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                  </svg>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {shown?.length === 0 && (
+          <p className="lib-empty">
+            {filter === "all" ? "No documents yet." : "Nothing here yet."}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }

@@ -1,6 +1,24 @@
 from sqlalchemy import JSON, Column, ForeignKey, Integer, MetaData, String, Table
 
 metadata = MetaData()
+datacenters = Table(
+    "datacenters",
+    metadata,
+    Column("id", String(40), primary_key=True),
+    Column("name", String(120), nullable=False),
+    Column("location", String(120), nullable=False),
+)
+incidents = Table(
+    "incidents",
+    metadata,
+    Column("id", String(40), primary_key=True),
+    Column("datacenter_id", ForeignKey("datacenters.id"), nullable=False, index=True),
+    Column("title", String(255), nullable=False),
+    Column("scenario", String(20), nullable=False),
+    Column("severity", String(20), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("opened_at", String(40), nullable=False),
+)
 runs = Table(
     "runs",
     metadata,

@@ -1,4 +1,5 @@
-from typing import Protocol
+from collections.abc import AsyncIterator
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
@@ -40,7 +41,17 @@ class Report(BaseModel):
     confirmed_cause: str | None = None
 
 
+class Step(BaseModel):
+    """One live update. The incidents module numbers it and stores it as an Event."""
+
+    type: Literal["agent.thinking", "tool.started", "tool.completed"]
+    step: int = Field(ge=0, le=4)
+    label: str
+    detail: str | None = None
+
+
 class AgentProvider(Protocol):
+    def investigate(self, incident: Incident, snapshot: Snapshot) -> AsyncIterator[Step]: ...
     def report(self, incident: Incident, snapshot: Snapshot) -> Report: ...
     async def chat(
         self, question: ChatRequest, report: Report, snapshot: Snapshot, topology: Topology

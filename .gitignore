@@ -17,3 +17,4 @@ playwright-report/
 *.db*
 *.zip
 next-env.d.ts
+relay-simulation-plans/

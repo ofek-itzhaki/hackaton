@@ -7,15 +7,20 @@ from fastapi import APIRouter, BackgroundTasks, Header, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.contracts.agent import Report
-from app.contracts.incidents import Event, Incident, Run, Start, Webhook
+from app.contracts.incidents import Datacenter, Event, Incident, Run, Start, Webhook
 from app.core.dependencies import Services, services
 
 router = APIRouter(tags=["incidents"])
 
 
+@router.get("/datacenters")
+def datacenters(request: Request) -> list[Datacenter]:
+    return services(request).incidents.datacenters()
+
+
 @router.get("/incidents")
-def incidents(request: Request) -> list[Incident]:
-    return services(request).incidents.list()
+def incidents(request: Request, datacenter_id: str | None = None) -> list[Incident]:
+    return services(request).incidents.list(datacenter_id)
 
 
 @router.get("/incidents/{incident_id}")
@@ -30,40 +35,38 @@ def report(request: Request, incident_id: str) -> Report:
     return deps.agent.report(case, deps.integrations.snapshot(case))
 
 
-async def investigate(deps: Services, run: Run, delay: float):
+async def investigate(deps: Services, run: Run):
     seq = 0
 
-    def emit(kind, label, step=None):
+    def emit(kind, label, step=None, detail=None):
         nonlocal seq
         seq += 1
-        deps.incidents.record(run.id, Event(seq=seq, type=kind, label=label, step=step))
+        event = Event(seq=seq, type=kind, label=label, step=step, detail=detail)
+        deps.incidents.record(run.id, event)
 
     try:
         emit("investigation.started", "Review started")
         case = deps.incidents.get(run.incident_id)
         snapshot = deps.integrations.snapshot(case)
-        findings = deps.agent.report(case, snapshot).findings
-        for i, finding in enumerate(findings):
-            emit("tool.started", finding.tool, i)
-            await asyncio.sleep(delay)
-            emit("tool.completed", finding.title, i)
+        async for update in deps.agent.investigate(case, snapshot):
+            emit(update.type, update.label, update.step, update.detail)
         emit("investigation.completed", "Review complete")
     except Exception:
         logging.exception("Investigation failed")
         emit("investigation.failed", "A provider failed")
 
 
-def queue(request, case, bg, dedup=None):
+def start_run(request, case, bg, dedup=None):
     deps = services(request)
     run, created = deps.incidents.start(case, dedup)
     if created:
-        bg.add_task(investigate, deps, run, request.app.state.settings.mock_step_seconds)
-    return run
+        bg.add_task(investigate, deps, run)
+    return run, created
 
 
 @router.post("/investigations", status_code=202)
 def start(request: Request, body: Start, bg: BackgroundTasks) -> Run:
-    return queue(request, services(request).incidents.get(body.incident_id), bg)
+    return start_run(request, services(request).incidents.get(body.incident_id), bg)[0]
 
 
 @router.get("/incidents/{incident_id}/runs")
@@ -74,13 +77,24 @@ def runs(request: Request, incident_id: str) -> list[Run]:
 @router.post("/webhooks/grafana", status_code=202)
 def grafana(request: Request, body: Webhook, bg: BackgroundTasks) -> list[Run]:
     alerts = [a for a in body.alerts if a.status == "firing"]
+    resolved = [
+        incident(request, a.labels["incident_id"]).id
+        for a in body.alerts
+        if a.status == "resolved" and "incident_id" in a.labels
+    ]
     # Resolve the entire batch before persisting anything.
     pairs = [(a, incident(request, a.labels.get("incident_id", "INC-0043"))) for a in alerts]
     unique = {}
     for alert, case in pairs:
         key = hashlib.sha256(str((case.id, alert.fingerprint, alert.startsAt)).encode()).hexdigest()
         if key not in unique:
-            unique[key] = queue(request, case, bg, key)
+            run, created = start_run(request, case, bg, key)
+            unique[key] = run
+            # A repeated delivery of the same alert must not reopen a resolved incident.
+            if created:
+                services(request).incidents.reopen(case.id, alert.startsAt)
+    for incident_id in resolved:
+        services(request).incidents.resolve(incident_id)
     return list(unique.values())
 
 

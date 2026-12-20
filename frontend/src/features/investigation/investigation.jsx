@@ -81,7 +81,7 @@ export function DevicePreview({ children, device, ha, disabled }) {
             <b>{device.id}</b>
             {state(device)}
           </div>
-          <div className="subtle">{vendors[device.col]} · DC-01</div>
+          <div className="subtle">{vendors[device.col]}</div>
           <Separator />
           {facts(device, ha).map(([name, value]) => (
             <div className="brief-row" key={name}>
@@ -254,7 +254,7 @@ export function Explorer({ devices, selected, onPick }) {
       {items.length ? (
         <TreeView
           key={term}
-          aria-label="DC-01 inventory"
+          aria-label="Device inventory"
           items={items}
           selected={selected?.id}
           defaultExpanded={vendors}
@@ -313,10 +313,6 @@ export function Samples({ ha, snapshot, change }) {
   const { s, prev, baseline, choosePhase, phase } = snapshot;
   const recovery = phase === "2";
   const before = phase === "0";
-  const warning = phase === "warn";
-  const increments = snapshot.rows
-    .slice(1, 4)
-    .map((row, i) => row.sw01_crc - snapshot.rows[i].sw01_crc);
   const changes = snapshot.server
     ? [
         { label: "CPU on SRV-01", change: s.cpu_pct + "%" },
@@ -385,27 +381,6 @@ export function Samples({ ha, snapshot, change }) {
         period={before ? "Baseline" : "30 s window"}
         changes={changes}
       />
-      <p className="sample-caption">
-        {snapshot.server
-          ? "SRV-01 waited " +
-            s.local_wait_ms +
-            " ms locally. No new switch errors."
-          : ha
-            ? recovery
-              ? "CP-02 is in standby again. Both members are synchronized."
-              : before
-                ? "One gateway is active and the other is ready to take over."
-                : "Both probes still succeed. The standby member is down."
-            : recovery
-              ? "Three consecutive samples show normal latency and no new errors."
-              : before
-                ? "Both paths started at 5 ms. CRC counters are cumulative."
-                : warning
-                  ? "SW-01 added " +
-                    increments.join(", ") +
-                    " CRC errors in successive 30 s windows. Writes were still normal 30 seconds before impact."
-                  : "180 new errors on SW-01 coincide with a 235 ms rise on path A."}
-      </p>
       <details>
         <summary>Raw sample</summary>
         <CodeBlock
@@ -423,10 +398,7 @@ export function Notes({ handoff, update, save }) {
   const patch = (next) => update((old) => ({ ...old, ...next }));
   return (
     <div className="shift">
-      <p>
-        Notes stay in this replay. Download the report to keep them before
-        switching incidents.
-      </p>
+      <p>Download the report to keep these notes.</p>
       <TextField
         label="Next owner"
         maxLength={60}

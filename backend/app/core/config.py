@@ -16,4 +16,4 @@ class Settings(BaseSettings):
     integrations_mode: Mode = "mock"
     topology_mode: Mode = "mock"
     knowledge_mode: Mode = "mock"
-    mock_step_seconds: float = Field(default=0.55, ge=0, le=30)
+    mock_step_seconds: float = Field(default=3, ge=0, le=30)

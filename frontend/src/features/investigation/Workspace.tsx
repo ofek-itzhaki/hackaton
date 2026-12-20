@@ -1,74 +1,76 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { links, useRoute } from "@/lib/route";
+import type { Schema } from "@/lib/api";
+import { AppBar } from "../datacenters/AppBar";
+import { DatacenterPage } from "../datacenters/DatacenterPage";
+import { HomePage } from "../datacenters/HomePage";
+import { useInvestigation } from "../incidents/live";
 import { incidentQueries } from "../incidents/queries";
 import { integrationQueries } from "../integrations/queries";
+import { KnowledgePanel } from "../knowledge/KnowledgePanel";
 import { topologyQueries } from "../topology/queries";
 import Tour from "./tour";
-import type { Schema } from "@/lib/api";
 
 export default function Workspace() {
-  const [selected, select] = useState("");
-  const list = useQuery(incidentQueries.list());
-  const incident = list.data?.find((d) => d.id === selected) ?? list.data?.[0];
-  if (!incident)
-    return (
-      <p className="loading">
-        {list.isPending
-          ? "Opening Relay…"
-          : list.isError
-            ? "Cannot reach Relay API. Start the backend with make dev."
-            : "No incidents."}{" "}
-        <button onClick={() => list.refetch()}>Retry</button>
-      </p>
-    );
-  return (
-    <Review
-      key={incident.id}
-      incident={incident}
-      list={list.data ?? []}
-      select={select}
-    />
-  );
+  const route = useRoute();
+  switch (route.page) {
+    case "library":
+      return (
+        <>
+          <AppBar />
+          <KnowledgePanel
+            back="Datacenters"
+            onBack={() => (location.hash = links.home)}
+          />
+        </>
+      );
+    case "datacenter":
+      return <DatacenterPage key={route.id} id={route.id} />;
+    case "incident":
+      // The key drops every answer that belongs to another incident.
+      return <Review key={route.id} id={route.id} library={route.library} />;
+    default:
+      return <HomePage />;
+  }
 }
-function Review({
-  incident,
-  list,
-  select,
-}: {
-  incident: Schema["Incident"];
-  list: Schema["Incident"][];
-  select: (id: string) => void;
-}) {
-  const report = useQuery(incidentQueries.report(incident.id));
-  const snapshot = useQuery(integrationQueries.snapshot(incident.id));
-  const topology = useQuery(topologyQueries.map(incident.id));
-  const error = report.error || snapshot.error || topology.error;
-  if (!report.data || !snapshot.data || !topology.data)
+function Review({ id, library }: { id: string; library: boolean }) {
+  const incident = useQuery(incidentQueries.detail(id));
+  const report = useQuery(incidentQueries.report(id));
+  const snapshot = useQuery(integrationQueries.snapshot(id));
+  const topology = useQuery(topologyQueries.map(id));
+  const investigation = useInvestigation(id);
+  const queries = [incident, report, snapshot, topology];
+  const error = queries.find((q) => q.error)?.error ?? investigation.error;
+  if (
+    !incident.data ||
+    !report.data ||
+    !snapshot.data ||
+    !topology.data ||
+    !investigation.ready
+  )
     return (
-      <div className="loading">
-        {error ? (
-          <>
-            <p role="alert">{error.message}</p>
-            <button
-              onClick={() => {
-                void report.refetch();
-                void snapshot.refetch();
-                void topology.refetch();
-              }}
-            >
-              Retry
-            </button>
-          </>
-        ) : (
-          "Loading evidence…"
-        )}
-      </div>
+      <>
+        <AppBar />
+        <div className="loading">
+          {error ? (
+            <>
+              <p role="alert">{error.message}</p>
+              <button onClick={() => queries.forEach((q) => void q.refetch())}>
+                Retry
+              </button>
+              <a href={links.home}>Datacenters</a>
+            </>
+          ) : (
+            "Loading evidence…"
+          )}
+        </div>
+      </>
     );
   return (
     <Tour
-      incident={incident}
-      list={list}
-      change={select}
+      incident={incident.data satisfies Schema["Incident"]}
+      investigation={investigation}
+      library={library}
       report={report.data}
       telemetry={snapshot.data}
       topology={topology.data}

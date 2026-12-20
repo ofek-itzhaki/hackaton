@@ -35,6 +35,15 @@ for (const stops of phases) starts.push(starts.at(-1) + stops.length * STOP_MS);
 // Leave an extra second for the report handoff.
 starts[phases.length] += 1000;
 export const REPLAY_MS = starts.at(-1) + RETURN_MS;
+export const LAST_PHASE = phases.length;
+// Live runs have five checks. The recording adds a recheck (phase 4) before the
+// report, which a live run never performs.
+export const livePhase = (step) => (step > 3 ? 5 : step);
+// The stretch of the clock that belongs to one phase.
+export function phaseRange(phase) {
+  if (phase >= LAST_PHASE) return [REPLAY_MS, REPLAY_MS];
+  return [starts[phase], starts[phase + 1] - 1];
+}
 export function phaseAt(ms) {
   if (ms >= REPLAY_MS) return phases.length;
   return starts.slice(1, -1).filter((at) => at <= ms).length;

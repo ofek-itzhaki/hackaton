@@ -2,7 +2,7 @@ import { useLayoutEffect, useEffect, useRef, useState, useMemo } from "react";
 import { ThinkingLoader } from "@/components/ui/thinking-loader";
 import { ThinkingState } from "./thinking-open";
 
-import { phaseAt, REPLAY_MS } from "./replay";
+import { LAST_PHASE, phaseAt, phaseRange, REPLAY_MS } from "./replay";
 export function investigationPlan(ha, server) {
   return [
     {
@@ -63,18 +63,28 @@ export function investigationPlan(ha, server) {
   ];
 }
 
-// The replay timer measures active playback, independently of telemetry time.
-export function useReplay() {
-  const limit = REPLAY_MS;
+/**
+ * One clock for the map, the routes and Atlas. Without a phase it plays the
+ * recording. With a phase it follows a live run: it moves inside that phase,
+ * waits at its end, and continues when the next event changes the phase.
+ */
+export function useReplay(phase = null, frozen = false) {
+  const live = phase !== null;
   const [ms, setMs] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [held, setHeld] = useState(false);
   const elapsed = useRef(0);
-  const done = ms >= limit;
-  const clock = useRef({ read: () => 0 });
+  const paused = live ? frozen : held;
+  const done = live ? phase >= LAST_PHASE : ms >= REPLAY_MS;
+  const clock = useRef({ read: () => 0, cap: Infinity });
   useLayoutEffect(() => {
+    const [floor, cap] = live ? phaseRange(phase) : [0, REPLAY_MS];
+    if (elapsed.current < floor || elapsed.current > cap)
+      elapsed.current = floor;
+    clock.current.cap = live ? cap : Infinity;
+    clock.current.read = () => elapsed.current;
     if (paused || done) return;
     const start = performance.now() - elapsed.current;
-    const read = () => Math.min(limit, performance.now() - start);
+    const read = () => Math.min(cap, performance.now() - start);
     clock.current.read = read;
     const refresh = () => {
       elapsed.current = read();
@@ -86,22 +96,22 @@ export function useReplay() {
       elapsed.current = read();
       clock.current.read = () => elapsed.current;
     };
-  }, [paused, done, limit]);
-  function play() {
-    if (done) {
-      elapsed.current = 0;
-      setMs(0);
-    }
-    setPaused(false);
+  }, [paused, done, live, phase]);
+  function restart() {
+    elapsed.current = 0;
+    setMs(0);
+    setHeld(false);
   }
+  const play = () => (done ? restart() : setHeld(false));
   return {
     clock,
-    tick: phaseAt(ms),
+    tick: live ? phase : phaseAt(ms),
     seconds: Math.floor(ms / 1000),
     done,
     paused,
     play,
-    toggle: () => (paused || done ? play() : setPaused(true)),
+    restart,
+    toggle: () => (paused || done ? play() : setHeld(true)),
   };
 }
 
@@ -110,7 +120,6 @@ export function Activity({
   tick,
   seconds,
   paused,
-  ha,
   select,
   report,
   recovery,
@@ -185,9 +194,9 @@ export function Activity({
           {paused
             ? step.label
             : tick === 0
-              ? "File probes · files-a and files-b"
-              : "Last result · " + plan[tick - 1].finding}
-          {paused && <button onClick={toggle}>Resume replay</button>}
+              ? "File probes"
+              : plan[tick - 1].finding}
+          {paused && <button onClick={toggle}>Resume</button>}
         </div>
       )}
       <div id="replay-log" hidden={!expanded}>
@@ -213,15 +222,9 @@ export function Activity({
       </div>
       {done && (
         <>
-          <p>
-            {ha
-              ? "CP-02 returned to standby and synchronized at +90 s."
-              : "Path A recovered to 5 ms. No new CRC errors in the last three samples."}{" "}
-            The cause is still unconfirmed.
-          </p>
           <div className="run-links">
-            <button onClick={report}>Open report ↗</button>
-            <button onClick={recovery}>View recovery</button>
+            <button onClick={report}>Report</button>
+            <button onClick={recovery}>Recovery</button>
             <button onClick={() => select(4)}>Next steps</button>
           </div>
         </>

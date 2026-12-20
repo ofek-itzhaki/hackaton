@@ -27,8 +27,7 @@
   font-size: 13px;
 }
 .extension .file,
-.extension .primary,
-.extension button,
+.extension button:not([class]),
 .extension select,
 .extension input[type="search"] {
   padding: 7px 10px;
@@ -41,7 +40,6 @@
   min-width: 0;
 }
 .extension .file,
-.extension .primary,
 .extension button[aria-pressed="true"] {
   text-align: center;
   cursor: pointer;
@@ -111,9 +109,425 @@
   position: absolute;
   right: -6px;
   top: 0;
-  background: var(--accent);
+  background: var(--atlas);
   width: 7px;
   height: 7px;
   border-radius: 50%;
   box-shadow: 0 0 0 2px white;
+}
+
+/* Navigation */
+a {
+  color: inherit;
+  text-decoration: none;
+}
+a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.trail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 13px;
+}
+.trail > * {
+  flex: none;
+}
+.trail svg {
+  color: var(--muted);
+}
+.trail a {
+  color: var(--muted);
+}
+.trail a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.trail [aria-current] {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+
+/* Datacenters. Cards and page frame come from the Library. */
+.dc-page {
+  display: block;
+  height: auto;
+}
+.dc-page .dc-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+}
+.dc-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  animation: note-in 360ms var(--ease-out) backwards;
+}
+/* Every card keeps room for a notification, so the row never jumps. */
+.dc-slot {
+  min-height: 66px;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 12px;
+}
+.dc-alert {
+  --tone: var(--alert);
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  margin-bottom: -10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, white);
+  border-radius: 14px;
+  box-shadow: 0 6px 18px #1f21271c;
+  animation: note-in 380ms var(--ease-out) 120ms backwards;
+}
+.dc-item[data-tone="warning"] .dc-alert,
+.inc-mark[data-tone="warning"] {
+  --tone: var(--warning-text);
+}
+.dc-alert:hover {
+  border-color: var(--tone);
+}
+.dc-alert > i,
+.inc-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tone);
+  color: #fff;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+}
+.dc-alert span,
+.inc-text {
+  min-width: 0;
+  display: grid;
+}
+.dc-alert b,
+.inc-text b {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc-alert small,
+.inc-text small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dc-card {
+  flex: 1;
+  animation: none;
+}
+.dc-page .dc-racks {
+  height: 148px;
+  padding: 30px 24px 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 10px;
+  background: #eaf4f0;
+}
+.dc-item[data-tone="critical"] .dc-racks {
+  background: #fdf0ed;
+}
+.dc-item[data-tone="warning"] .dc-racks {
+  background: #fbf4e6;
+}
+.dc-racks > div {
+  width: 46px;
+  height: 100%;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: var(--surface);
+  border: 1px solid #d5d9e0;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+}
+.dc-page .dc-racks i {
+  width: 100%;
+  height: 8px;
+  margin: 0;
+  flex: none;
+  border-radius: 3px;
+  background: radial-gradient(
+    circle at 5px 50%,
+    var(--success-badge) 2px,
+    #e6e9ee 2.5px
+  );
+}
+.dc-page .dc-racks i[data-fault] {
+  background: radial-gradient(
+    circle at 5px 50%,
+    var(--alert) 2px,
+    #f3c9c1 2.5px
+  );
+}
+.inc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.inc-list li + li {
+  border-top: 1px solid var(--line);
+}
+.inc-list a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 12px 18px;
+}
+.inc-list a:hover {
+  background: var(--canvas);
+}
+.inc-list a:focus-visible {
+  outline-offset: -3px;
+}
+.inc-mark {
+  --tone: var(--alert);
+}
+[data-state="resolved"] .inc-mark {
+  --tone: var(--success-badge);
+}
+.inc-text {
+  flex: 1;
+}
+.inc-text b {
+  font-size: 14px;
+}
+.inc-go {
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* Report, runs and documents sit with the chat they belong to. */
+.chat-tools {
+  display: flex;
+  gap: 4px;
+  padding: 8px 18px;
+  border-bottom: 1px solid #eeeef1;
+}
+.chat-tools .ui-button {
+  --px: 10px;
+}
+.chat-tools .ui-button[aria-expanded="true"] {
+  background: var(--subtle);
+  color: var(--ink);
+}
+.with-indicator {
+  position: relative;
+}
+.chat-tools .run-indicator {
+  right: 3px;
+  top: 3px;
+}
+
+/* Live investigation */
+.live-log {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.live-log li {
+  animation: note-in 320ms var(--ease-out) backwards;
+}
+.thread .live-thought p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #52555e;
+}
+@media (max-width: 740px) {
+  .chat-tools {
+    padding: 2px 8px;
+  }
+  .trail .severity {
+    display: none;
+  }
+}
+.agent button.status.idle {
+  color: var(--muted);
+}
+.agent button.status.idle i {
+  display: none;
+}
+
+/* Particles of a move. Above the map and chat, below the Library page. */
+.atlas-warp {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+}
+
+.live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.live-head b {
+  font-weight: 600;
+}
+.live-head .run-title {
+  display: flex;
+  align-items: center;
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+/* The chat is narrow: the finding gets its own line under the tool name. */
+.live-log .ui-tcl__main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+.live-log .ui-tcl__summary {
+  flex: none;
+  max-width: 100%;
+  order: -1;
+  color: var(--ink);
+  font-weight: 500;
+}
+.live-log .ui-tcl__name {
+  max-width: 100%;
+  font-size: 11px;
+  color: var(--muted);
+}
+/* Kit badges keep their own width inside the card grids. */
+.lib-meta .ui-bdg,
+.inc-item .ui-bdg {
+  justify-self: start;
+}
+/* The divider after the logo belongs to the breadcrumb. */
+.brand:not(:has(+ .trail)) {
+  border-right: 0;
+}
+
+/* A live run just ended: light runs once around the card, then across it. */
+@property --lap {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.live-run[data-finale] {
+  position: relative;
+  animation: finale-card 900ms var(--ease-out) 600ms backwards;
+}
+.live-run[data-finale]::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  padding: 2px;
+  border-radius: calc(var(--radius-md) + 1px);
+  background: conic-gradient(
+    from var(--lap),
+    transparent 55%,
+    var(--atlas) 75%,
+    #c05cf0 85%,
+    #2fa37c 97%,
+    transparent
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  animation: finale-lap 1300ms cubic-bezier(0.45, 0, 0.25, 1) 600ms;
+}
+.live-run[data-finale]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+      105deg,
+      transparent 35%,
+      #8f7bff3d 46%,
+      #6fd0ae4d 54%,
+      transparent 65%
+    )
+    0 0 / 300% 100% no-repeat;
+  background-position: 130% 0;
+  pointer-events: none;
+  animation: finale-sweep 1000ms var(--ease-out) 850ms backwards;
+}
+@keyframes finale-card {
+  from {
+    box-shadow: 0 0 0 0 #2fa37c00;
+  }
+  35% {
+    box-shadow: 0 8px 34px -4px #2fa37c59;
+  }
+  to {
+    box-shadow: 0 0 0 0 #2fa37c00;
+  }
+}
+@keyframes finale-lap {
+  from {
+    --lap: 0deg;
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+  to {
+    --lap: 400deg;
+    opacity: 0;
+  }
+}
+@keyframes finale-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+
+/* A new message rises into place while the chat glides to it. */
+.history > div,
+.live-log > li {
+  animation: message-in 360ms var(--ease-out) backwards;
+}
+@keyframes message-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+/* The tool matters while it runs. Afterwards the finding is enough. */
+.live-log [data-status="success"] .ui-tcl__name {
+  display: none;
 }

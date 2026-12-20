@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import "boopface";
 import { caption, speechLayout, speechRenderer } from "./speech";
+import { playFinale } from "./finale";
 import { itinerary } from "./replay";
+import { WARP_LANDED, WARP_MS, clearWarp, drawWarp, warpFace } from "./warp";
 
 // Read actual rendered geometry only when the map moves or its layout changes.
 function measure(dock, canvas, ha, telemetry, server) {
@@ -91,39 +93,61 @@ function measure(dock, canvas, ha, telemetry, server) {
   };
 }
 
-function pose({ home, beats }, now) {
+// One trip between two stops, always as particles.
+function travel({ home }, from, to, elapsed) {
+  const still = Math.hypot(to.x - from.x, to.y - from.y) < 1;
+  const duration = still ? 0 : WARP_MS;
+  const t = still ? 1 : Math.min(1, Math.max(0, elapsed / WARP_MS));
+  const face = warpFace(t);
+  const { x, y, scale } = face.arrived ? to : from;
+  return {
+    duration,
+    moving: t < 1,
+    warp: t < 1 ? { from, to, t, face } : null,
+    spot: { x, y, scale },
+    transform: "translate3d(" + (x - home.x) + "px," + (y - home.y) + "px,0)",
+    ring: "scale(" + scale * face.ring + ")",
+  };
+}
+
+// A live run can skip stops, so each trip starts where Atlas really is and not
+// at the previous stop of the recorded itinerary.
+function depart(trail, key, home) {
+  if (trail.key === key) return;
+  trail.key = key;
+  trail.from = trail.last ?? home;
+  trail.since = performance.now();
+}
+
+function pose(geometry, now, trail) {
+  const { home, beats } = geometry;
   let index = 0;
   while (index + 1 < beats.length && beats[index + 1].at <= now) index++;
-  const { point: to, at } = beats[index];
-  const from = beats[index - 1]?.point ?? home;
-  const dx = to.x - from.x,
-    dy = to.y - from.y;
-  const distance = Math.hypot(dx, dy);
-  const duration = distance < 1 ? 0 : Math.min(980, 680 + distance * 0.38);
-  const t = duration ? Math.min(1, Math.max(0, (now - at) / duration)) : 1;
-  // An arcing hop, a short rebound and a soft squash on contact.
-  const flight = Math.min(1, t / 0.72);
-  const u = flight * flight * (3 - 2 * flight);
-  const arc = Math.sin(Math.PI * flight);
-  const landing = Math.max(0, (t - 0.72) / 0.28);
-  const bounce = Math.sin(Math.PI * landing) * (1 - landing * 0.66);
-  const squash =
-    Math.sin(Math.PI * t) * Math.exp(-(((t - 0.72) / 0.065) ** 2)) * 0.15;
-  const size = from.scale + (to.scale - from.scale) * u;
-  const lift = Math.min(76, distance * 0.16) * arc + 12 * bounce;
-  const x = from.x + dx * u - home.x + Math.sign(dx) * 4 * bounce;
-  const y = Math.max(23 * size, from.y + dy * u - lift) - home.y;
-  const scale = size * (1 + 0.1 * arc);
+  const beat = beats[index];
+  depart(trail, beat.at, home);
+  const trip = travel(geometry, trail.from, beat.point, now - beat.at);
   return {
-    target: to,
-    beat: beats[index],
-    arrive: at + duration * 0.55,
-    moving: t < 1,
+    ...trip,
+    target: beat.point,
+    beat,
+    arrive: beat.at + trip.duration * WARP_LANDED,
     next: beats[index + 1]?.at,
-    away: to !== home || t < 1,
-    transform: "translate3d(" + x + "px," + y + "px,0)",
-    ring: "scale(" + scale * (1 + squash) + "," + scale * (1 - squash) + ")",
+    away: beat.point !== home || trip.moving,
   };
+}
+
+// The run is over and its clock has stopped. Time the way back on its own.
+function homecoming(geometry, now, trail) {
+  const { home } = geometry;
+  const current = pose(geometry, now, { ...trail, key: null });
+  depart(trail, "home", home);
+  const trip = travel(
+    geometry,
+    trail.from ?? home,
+    home,
+    performance.now() - trail.since,
+  );
+  return { ...current, ...trip, target: home, away: trip.moving };
 }
 
 // The same reveal time drives both the words and the expression. Avoid
@@ -154,8 +178,10 @@ function expression(beat, found, chatAction, done) {
 export function AtlasFlight({
   chatAction,
   clock,
+  phase,
   paused,
   done,
+  live,
   ha,
   telemetry,
   server,
@@ -163,13 +189,28 @@ export function AtlasFlight({
   const dock = useRef();
   const avatar = useRef();
   const previous = useRef();
+  const trail = useRef({ key: "home", from: null, last: null, since: 0 });
   useEffect(() => {
     avatar.current.setAttribute("skin", "2309");
     avatar.current.setAttribute("view", "3d");
   }, []);
+  // Only a run that ends while it is on screen gets the finale.
+  const watched = useRef(false);
+  useEffect(() => {
+    if (live) watched.current = true;
+    else if (!done) watched.current = false;
+    else if (watched.current) {
+      watched.current = false;
+      return playFinale(
+        dock.current.querySelector(".atlas-finale"),
+        dock.current,
+      );
+    }
+  }, [live, done]);
   useEffect(() => {
     const slot = dock.current;
     const face = slot.querySelector(".atlas-flyer");
+    const sparks = slot.querySelector(".atlas-warp");
     const speak = speechRenderer(slot.querySelector(".atlas-speech"));
     const canvas = document.querySelector(".canvas");
     const world = canvas.querySelector(".world");
@@ -188,17 +229,31 @@ export function AtlasFlight({
     function draw() {
       stop();
       const now = clock.current.read();
-      const current = pose(geometry, now);
-      const away = !done && !reduced.matches && current.away;
-      const target = done ? geometry.home : current.target;
+      const current = (done ? homecoming : pose)(geometry, now, trail.current);
+      const away = !reduced.matches && current.away;
+      const { target, warp } = current;
+      trail.current.last = reduced.matches ? geometry.home : current.spot;
       if (slot.dataset.target !== target.key) slot.dataset.target = target.key;
       if (slot.hasAttribute("data-away") !== away)
         slot.toggleAttribute("data-away", away);
-      mark(target.el);
+      // Light up the target when Atlas gets there, not while it is in pieces.
+      mark(warp && !warp.face.arrived && away ? null : target.el);
       // BoopFace sizes its 3D renderer from its screen bounds. Only scale the ring.
       face.style.transform = away ? current.transform : "";
       face.style.setProperty("--ring", current.ring);
-      const wake = speak(current, geometry, now, reduced.matches);
+      const jump = away ? warp : null;
+      face.style.opacity = jump ? jump.face.opacity : "";
+      face.style.filter = jump?.face.glow
+        ? "brightness(" + (1 + jump.face.glow) + ")"
+        : "";
+      if (jump) drawWarp(sparks, jump.from, jump.to, jump.t);
+      else clearWarp(sparks);
+      const wake = speak(
+        done ? { ...current, beat: { point: geometry.home } } : current,
+        geometry,
+        now,
+        reduced.matches,
+      );
       const { beat } = current;
       const found = beat.speech && now >= beat.reveal;
       const action = reduced.matches
@@ -213,7 +268,12 @@ export function AtlasFlight({
       }
       const tone = found ? beat.speech.tone : "checking";
       if (face.dataset.tone !== tone) face.dataset.tone = tone;
-      if (done || paused) return;
+      // A live run waits at the end of a phase. The next phase draws again.
+      if (done) {
+        if (away) frame = requestAnimationFrame(draw);
+        return;
+      }
+      if (paused || now >= clock.current.cap) return;
       if ((current.moving && !reduced.matches) || wake === "frame")
         frame = requestAnimationFrame(draw);
       else if (wake != null) timer = setTimeout(draw, Math.max(1, wake - now));
@@ -240,11 +300,12 @@ export function AtlasFlight({
     return () => {
       stop();
       mark(null);
+      clearWarp(sparks);
       observer.disconnect();
       resize.disconnect();
       reduced.removeEventListener("change", refresh);
     };
-  }, [ha, telemetry, server, clock, paused, done, chatAction]);
+  }, [ha, telemetry, server, clock, phase, paused, done, chatAction]);
   return (
     <div className="atlas-dock" ref={dock} aria-hidden="true">
       <svg
@@ -272,6 +333,8 @@ export function AtlasFlight({
           aria-hidden="true"
         />
       </div>
+      <canvas className="atlas-warp" width="0" height="0" />
+      <canvas className="atlas-warp atlas-finale" width="0" height="0" />
       <div className="atlas-speech" hidden>
         <div>
           <i />

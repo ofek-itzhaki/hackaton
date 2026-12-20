@@ -105,12 +105,12 @@ def test_webhook_resume(client):
     assert len(client.get("/api/incidents/INC-0045/runs").json()) == 1
     base = "/api/investigations/" + run_id
     events = client.get(base + "/events").json()
-    assert len(events) == 12 and events[-1]["type"] == "investigation.completed"
+    assert len(events) == 17 and events[-1]["type"] == "investigation.completed"
     s = client.get(base + "/stream?after=3", headers={"Last-Event-ID": "9"})
     assert [
         json.loads(line[6:]) for line in s.text.splitlines() if line.startswith("data: ")
     ] == events[9:]
-    assert client.get(base + "/stream?after=12").text == ""
+    assert client.get(base + "/stream?after=17").text == ""
     assert client.post(url, json={"alerts": [{**a, "status": "resolved"}]}).json() == []
 
 

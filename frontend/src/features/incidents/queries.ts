@@ -3,17 +3,33 @@ import * as requests from "./api";
 
 export const incidentKeys = {
   all: ["incidents"] as const,
-  list: () => [...incidentKeys.all, "list"] as const,
+  datacenters: () => [...incidentKeys.all, "datacenters"] as const,
+  list: (dc: string) => [...incidentKeys.all, "list", dc] as const,
   case: (id: string) => [...incidentKeys.all, "detail", id] as const,
   report: (id: string) => [...incidentKeys.case(id), "report"] as const,
   runs: (id: string) => [...incidentKeys.case(id), "runs"] as const,
   events: (run: string) => ["investigations", run, "events"] as const,
 };
 export const incidentQueries = {
-  list: () =>
+  // Both lists are polled so a new alert shows up without a reload.
+  datacenters: () =>
     queryOptions({
-      queryKey: incidentKeys.list(),
-      queryFn: ({ signal }) => requests.getIncidents(signal),
+      queryKey: incidentKeys.datacenters(),
+      queryFn: ({ signal }) => requests.getDatacenters(signal),
+      refetchInterval: 4000,
+      staleTime: 0,
+    }),
+  inDatacenter: (dc: string) =>
+    queryOptions({
+      queryKey: incidentKeys.list(dc),
+      queryFn: ({ signal }) => requests.getIncidents(dc, signal),
+      refetchInterval: 4000,
+      staleTime: 0,
+    }),
+  detail: (id: string) =>
+    queryOptions({
+      queryKey: [...incidentKeys.case(id), "incident"] as const,
+      queryFn: ({ signal }) => requests.getIncident(id, signal),
     }),
   report: (id: string) =>
     queryOptions({
