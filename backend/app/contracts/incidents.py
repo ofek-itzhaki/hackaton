@@ -34,6 +34,10 @@ class Incident(BaseModel):
     telemetry_run_id: str | None = None
     # "Under investigation" is derived from latest_run.status == "running".
     latest_run: Run | None = None
+    # When the last alert joined. An alert can join until MATCH_FAR_S after it.
+    last_alert_at: str | None = None
+    resolved_at: str | None = None
+    resolved_by: Literal["person", "measurements"] | None = None
 
 
 class Datacenter(BaseModel):
@@ -69,6 +73,64 @@ class Alert(BaseModel):
 
 class Webhook(BaseModel):
     alerts: list[Alert] = Field(min_length=1, max_length=30)
+
+
+class StoredAlert(BaseModel):
+    """An alert as it was received. Every alert is stored, also one that joins no incident."""
+
+    id: str
+    fingerprint: str
+    status: Literal["firing", "resolved"]
+    starts_at: str
+    received_at: str
+    labels: dict[str, str]
+    # Copied from the labels. Empty when the alert did not say.
+    severity: str | None = None
+    component: str | None = None
+    # Empty when it matched no incident and was not severe enough to open one.
+    incident_id: str | None = None
+    # How sure the match was, 0 to 1, and why. Empty when the alert opened the incident.
+    confidence: float | None = None
+    reason: str | None = None
+    # The investigation that was told about it. Empty until one reads it.
+    seen_by: str | None = None
+
+
+class AlertMatch(BaseModel):
+    incident_id: str
+    confidence: float = Field(ge=0, le=1)
+    # Why, in words for the person on call: "same component", "neighbor of SW-01".
+    reason: str
+
+
+class AlertMatcher(Protocol):
+    """Decides whether an alert belongs to an incident. In modules/incidents/matching.py."""
+
+    async def match(self, alert: Alert, candidates: list[Incident]) -> AlertMatch | None:
+        """The most likely candidate, or None when none fits.
+
+        `candidates` are the incidents whose last alert, or resolution, is at most
+        MATCH_FAR_S old. The caller compares `confidence` with the limit for that age.
+        """
+        ...
+
+
+class AlertLog(Protocol):
+    """Every alert and the incident it joined. In modules/incidents/alerts.py."""
+
+    def save(self, alert: Alert, match: AlertMatch | None) -> tuple[StoredAlert, bool]:
+        """Stores the alert. False when the same delivery was already stored."""
+        ...
+
+    def of_incident(self, incident_id: str) -> list[StoredAlert]: ...
+
+    def recent(self, since: str) -> list[StoredAlert]:
+        """Alerts of every severity received after `since`, attached or not."""
+        ...
+
+    def take(self, incident_id: str, run_id: str) -> list[StoredAlert]:
+        """The alerts of the incident that no investigation has read. Marks them as read."""
+        ...
 
 
 class IncidentProvider(Protocol):

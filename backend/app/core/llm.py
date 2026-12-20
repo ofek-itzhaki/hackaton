@@ -1,23 +1,23 @@
 """The language model, as the product uses it. Prompts and decisions belong to modules/agent.
 
 tools = telemetry_tools(reader, {"servers_compare_writes"}, until_s=120)
-async for message in llm.run(SYSTEM, question, tools, Conclusion):
+async for message in llm.run(SYSTEM, question, tools, Conclusion, steer=new_alerts):
     ...                                  # see LLM.run
 conclusion = message.parsed_output       # a Conclusion
 """
 
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import contextmanager
 from functools import cached_property
 from typing import TypeVar
 
 from anthropic import APIError, AsyncAnthropic, AuthenticationError
 from anthropic.lib.tools import BetaAsyncFunctionTool, ToolError, beta_async_tool
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.contracts.telemetry import ToolResult
 from app.core.config import Settings
-from app.core.errors import Unavailable
+from app.core.errors import InvalidInput, NotFound, Unavailable
 from app.core.telemetry import TelemetryError, TelemetrySession
 
 NO_CREDENTIALS = "No working credentials for the language model. Set LLM_API_KEY in .env"
@@ -79,11 +79,15 @@ class LLM:
         prompt: str,
         tools: Iterable[BetaAsyncFunctionTool],
         output: type[BaseModel],
+        steer: Callable[[], str | None] | None = None,
     ) -> AsyncIterator:
         """Lets the model choose tools until it returns an `output`.
 
         Yields a message when the model answers and, if it asked for tools, the same message
         again as soon as they ran. Report progress from `on_result` after each yield.
+
+        `steer()` is asked after each round of tools. Text it returns reaches the model with
+        the results, before its next decision. Use it for alerts that arrive meanwhile.
         """
         runner = self.client.beta.messages.tool_runner(
             **self._request(system, prompt),
@@ -95,7 +99,10 @@ class LLM:
         with _safe_errors():
             async for message in runner:
                 yield message
-                if await runner.generate_tool_call_response():
+                if results := await runner.generate_tool_call_response():
+                    if steer and (note := steer()):
+                        # The runner sends this same message, so the note follows the results.
+                        results["content"].append({"type": "text", "text": note})
                     yield message
         _finished(message)
 
@@ -164,3 +171,37 @@ def telemetry_tools(
     if unknown := [name for name in allowed if name not in telemetry.tools]:
         raise ValueError(f"Not read tools: {', '.join(unknown)}")
     return [wrap(name) for name in allowed]
+
+
+def read_tool(
+    name: str,
+    description: str,
+    input: type[BaseModel],
+    call: Callable[[BaseModel], Awaitable[BaseModel]],
+    on_result: Callable[[str, dict, BaseModel | Exception], None] | None = None,
+) -> BetaAsyncFunctionTool:
+    """Turns a typed read of our own data into a model tool. modules/agent/tools registers them.
+
+    An expected failure reaches the model as an error it can react to. Any other exception
+    is a bug and stops the investigation.
+    """
+
+    async def run(**arguments):
+        try:
+            result = await call(input.model_validate(arguments))
+        except ValidationError as exc:
+            # The model sent a wrong input. Tell it which field, so it can correct the call.
+            fields = ", ".join(".".join(map(str, e["loc"])) or "input" for e in exc.errors())
+            raise ToolError(f"Invalid input: {fields}") from exc
+        except (Unavailable, InvalidInput, NotFound) as exc:
+            if on_result:
+                on_result(name, arguments, exc)
+            text = "Unknown identifier" if isinstance(exc, NotFound) else str(exc)
+            raise ToolError(text) from exc
+        if on_result:
+            on_result(name, arguments, result)
+        return result.model_dump_json()
+
+    return beta_async_tool(
+        run, name=name, description=description, input_schema=input.model_json_schema()
+    )

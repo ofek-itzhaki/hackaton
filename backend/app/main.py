@@ -5,15 +5,13 @@ from fastapi.responses import JSONResponse
 
 from app.core.checks import Check, run_checks
 from app.core.config import Settings
-from app.core.database import database
+from app.core.database import database, metadata
 from app.core.dependencies import build_services
 from app.core.errors import InvalidInput, NotFound, Unavailable
 from app.modules.agent import router as agent
 from app.modules.incidents import router as incidents
-from app.modules.incidents.models import metadata as incident_tables
 from app.modules.integrations import router as integrations
 from app.modules.knowledge import router as knowledge
-from app.modules.knowledge.models import metadata as knowledge_tables
 from app.modules.topology import router as topology
 
 
@@ -25,8 +23,7 @@ def create_app(settings: Settings | None = None):
         engine = database(cfg)
         try:
             if engine.dialect.name == "sqlite":
-                for tables in [knowledge_tables, incident_tables]:
-                    tables.create_all(engine)
+                metadata.create_all(engine)
             app.state.settings = cfg
             app.state.db = engine
             app.state.services = build_services(cfg, engine)

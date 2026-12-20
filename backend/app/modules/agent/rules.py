@@ -21,7 +21,8 @@ class RulesAgent:
         self.knowledge = knowledge
         self.step_seconds = step_seconds
 
-    async def investigate(self, incident, snapshot):
+    async def investigate(self, incident, snapshot, news=None):
+        # The fixed rules read the snapshot only. Alerts that arrive meanwhile do not change them.
         report = self.report(incident, snapshot)
         for i, finding in enumerate(report.findings):
             yield Step(type="agent.thinking", step=i, label=THOUGHTS[i])

@@ -1,6 +1,7 @@
-from sqlalchemy import JSON, Column, ForeignKey, Integer, MetaData, String, Table, insert, select
+from sqlalchemy import JSON, Column, Float, ForeignKey, Integer, String, Table, insert, select
 
-metadata = MetaData()
+from app.core.database import metadata
+
 datacenters = Table(
     "datacenters",
     metadata,
@@ -22,6 +23,11 @@ incidents = Table(
     Column("service", String(40)),
     Column("path", String(10)),
     Column("telemetry_run_id", String(64)),
+    # When the last alert joined. The age of a match is measured from here.
+    Column("last_alert_at", String(40)),
+    Column("resolved_at", String(40)),
+    # "person" or "measurements".
+    Column("resolved_by", String(20)),
 )
 runs = Table(
     "runs",
@@ -50,16 +56,14 @@ alerts = Table(
     Column("starts_at", String(64), nullable=False),
     Column("received_at", String(40), nullable=False),
     Column("labels", JSON, nullable=False),
-)
-# What one investigation measured and concluded. It outlives the telemetry.
-case_files = Table(
-    "case_files",
-    metadata,
-    Column("run_id", ForeignKey("runs.id"), primary_key=True),
-    Column("incident_id", String(40), nullable=False, index=True),
-    Column("saved_at", String(40), nullable=False),
-    Column("snapshot", JSON, nullable=False),
-    Column("report", JSON(none_as_null=True)),
+    # Copied from the labels, to find alerts by severity and by component.
+    Column("severity", String(20)),
+    Column("component", String(40), index=True),
+    # How sure the match with incident_id was, 0 to 1, and why.
+    Column("confidence", Float),
+    Column("reason", String(255)),
+    # The investigation that was told about this alert.
+    Column("seen_by", ForeignKey("runs.id")),
 )
 
 DATACENTERS = [

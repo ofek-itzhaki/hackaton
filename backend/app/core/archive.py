@@ -3,12 +3,50 @@
 from datetime import UTC, datetime
 
 from pydantic import BaseModel
-from sqlalchemy import Engine, insert, select, update
+from sqlalchemy import (
+    JSON,
+    Column,
+    Engine,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    insert,
+    select,
+    update,
+)
 
 from app.contracts.agent import Report
 from app.contracts.integrations import Snapshot
+from app.core.database import metadata
 from app.core.errors import NotFound
-from app.modules.incidents.models import case_files
+
+# What one investigation measured and concluded. It outlives the telemetry.
+case_files = Table(
+    "case_files",
+    metadata,
+    Column("run_id", ForeignKey("runs.id"), primary_key=True),
+    Column("incident_id", String(40), nullable=False, index=True),
+    Column("saved_at", String(40), nullable=False),
+    Column("snapshot", JSON, nullable=False),
+    Column("report", JSON(none_as_null=True)),
+)
+# Every tool the model called in one investigation, in order. A partial report is built from
+# these, and a past incident is read from them.
+tool_calls = Table(
+    "tool_calls",
+    metadata,
+    Column("run_id", ForeignKey("runs.id"), primary_key=True),
+    Column("seq", Integer, primary_key=True),
+    Column("tool", String(80), nullable=False),
+    # The station of the map it reported to, 0 to 4.
+    Column("station", Integer),
+    Column("called_at", String(40), nullable=False),
+    Column("arguments", JSON, nullable=False),
+    # Empty when the call failed. Then `error` says why.
+    Column("result", JSON(none_as_null=True)),
+    Column("error", String(300)),
+)
 
 
 class CaseFile(BaseModel):

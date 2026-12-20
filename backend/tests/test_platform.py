@@ -10,11 +10,11 @@ from sqlalchemy import create_engine, inspect
 
 from app.core.checks import run_checks
 from app.core.config import ROOT
+from app.core.database import metadata
 from app.core.errors import Unavailable
 from app.core.llm import LLMError, telemetry_tools
 from app.core.telemetry import Telemetry, TelemetryError
 from app.main import create_app
-from app.modules.incidents.models import metadata
 
 pytestmark = pytest.mark.anyio
 
@@ -78,6 +78,26 @@ async def test_the_model_cannot_look_past_the_incident(cfg):
     assert isinstance(seen[2][1], TelemetryError)
     # The failed read reaches the model as an error, so it can try something else.
     assert requests[3]["messages"][-1]["content"][0]["is_error"] is True
+    await llm.close()
+
+
+async def test_a_note_reaches_the_model_between_checks(cfg):
+    turns = [
+        use_tool("servers_compare_writes"),
+        use_tool("health_summary"),
+        answer({"summary": "x"}),
+    ]
+    llm, requests = scripted_llm(cfg, turns)
+    notes = iter(["New alert: Cisco port down on SW-01", None])
+    async with recorded_telemetry("network").session() as reader:
+        tools = telemetry_tools(reader, {"servers_compare_writes", "health_summary"}, until_s=120)
+        async for _message in llm.run("system", "question", tools, Conclusion, lambda: next(notes)):
+            pass
+    first, second = requests[1]["messages"][-1]["content"], requests[2]["messages"][-1]["content"]
+    assert [block["type"] for block in first] == ["tool_result", "text"]
+    assert first[1]["text"] == "New alert: Cisco port down on SW-01"
+    # Nothing new, nothing added.
+    assert [block["type"] for block in second] == ["tool_result"]
     await llm.close()
 
 

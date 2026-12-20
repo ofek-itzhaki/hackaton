@@ -8,6 +8,8 @@ backend/app/
   contracts/               Pydantic models and Protocols
   core/                    settings, wiring, telemetry, model, storage, errors
   modules/<domain>/        router.py, service.py, optional models.py
+  modules/incidents/investigation.py   one investigation, from alert to stored report
+  modules/agent/tools/     registry of the read tools the model may call
   data/                    recorded runs and starter documents
 backend/migrations/        Alembic
 frontend/src/
@@ -19,9 +21,32 @@ frontend/src/
   features/investigation/  workspace, map, playback and side chat
 frontend/e2e/              browser tests
 docs/tasks/                personal checklists and integration times
+docs/architecture.md       how the model investigates, and the catalog of its tools
+.claude/skills/            instructions that a coding agent loads for one kind of task
 ```
 
-שרת אחד מחבר חמישה תחומים. הקריאות בין המודולים הן קריאות Python דרך ממשקים. פרטי HTTP מרוכזים בנתבים. שירות חיצוני יכול להיכנס דרך מחבר בתחום שלו.
+שרת אחד מחבר חמישה תחומים. כיוון התלויות אחד: `contracts` ← `core` ← `modules` ← `main`, ו־`tests/test_architecture.py` נכשל כשמפרים אותו. הקריאות בין המודולים הן קריאות Python דרך ממשקים. פרטי HTTP מרוכזים בנתבים. שירות חיצוני יכול להיכנס דרך מחבר בתחום שלו.
+
+## איך המערכת עובדת
+
+```text
+Grafana ─אירועים─▶ שיוך ─תקרית─▶ חקירה ─▶ דוח אחד
+                     │              ▲   ▲
+                     └─ אירוע חדש ──┘   └─ מדידות · ידע · תקריות עבר · אירועים אחרים
+```
+
+1. **כל אירוע נשמר**, בכל חומרה, גם אם לא שויך לשום דבר.
+2. **שיוך.** אירוע בחומרה `critical` מחפש תקרית שהוא שייך אליה. רכיב השיוך מחזיר תקרית ומידת ביטחון בין 0 ל־1.
+   - עד 10 דקות מהאירוע האחרון של התקרית מספיק ביטחון של 70%. עד שעה נדרש 90%. אחרי שעה האירוע לא מצטרף. בתקרית סגורה סופרים מרגע הסגירה.
+   - אם אין תקרית מתאימה, האירוע פותח תקרית חדשה והחקירה שלה מתחילה לבד.
+   - אירוע בחומרה נמוכה לא פותח תקרית. הוא מצטרף אם הוא מתאים, ואחרת מחכה שהסוכן יקרא אותו.
+3. **חקירה.** הסוכן בוחר בלולאה כלי קריאה: מדידות, מסמכי הידע, תקריות עבר עם האירועים שלהן, ואירועים שלא פתחו תקרית.
+4. **הכוונה באמצע.** אירוע שמצטרף בזמן חקירה מגיע לסוכן בין שתי בדיקות, כהודעה אחת על כל מה שהגיע. אחרי שהחקירה הסתיימה, חקירה נוספת מתחילה רק אם האירוע מזכיר רכיב שעוד לא נבדק.
+5. **דוח.** לתקרית יש דוח עדכני אחד, לא משנה כמה אירועים וחקירות היו בה.
+
+בקוד, ״אירוע״ של Grafana נקרא `Alert`. ‏`Event` בקוד הוא צעד אחד בחקירה.
+
+מה מכל זה כבר כתוב ומה עוד לא מפורט בטבלה ב־[AGENTS.md](../AGENTS.md#how-an-alert-becomes-a-report).
 
 ## הוספת פיצ׳ר מתחילתו ועד סופו
 
@@ -36,6 +61,10 @@ docs/tasks/                personal checklists and integration times
 | לקרוא מדידה | `async with telemetry.session() as reader` ואז `reader.call(name, at_s=...)` |
 | לתת למודל לבחור בדיקות | `telemetry_tools(...)` יחד עם `llm.run(...)` |
 | לשאול את המודל שאלה אחת | `llm.ask(system, prompt, Output)` |
+| לתת למודל יכולת חדשה | כלי ב־`modules/agent/tools/` עם `@tool`, לפי ה־skill ‏`add-agent-tool` |
+| להעביר למודל אירוע שהגיע באמצע חקירה | `llm.run(..., steer=fn)`. הטקסט ש־`fn` מחזיר מצטרף לתוצאות הכלים |
+| לדעת אילו אירועים הצטרפו לתקרית | `news()` שמגיע ל־`AgentProvider.investigate`, מעל `AlertLog.take` |
+| להחליט אם אירוע שייך לתקרית | `AlertMatcher.match(alert, candidates)` והספים `MATCH_*` מ־`core/config.py` |
 | לשמור או לקרוא תוצאה | `core/archive.py` |
 | להחזיר שגיאה צפויה | `NotFound`, ‏`InvalidInput` או `Unavailable` מ־`core/errors.py` |
 | לבדוק בלי רשת | `recorded_telemetry` ו־`scripted_llm` מ־`tests/fakes.py` |
@@ -62,7 +91,7 @@ docs/tasks/                personal checklists and integration times
 | הפעלה | `POST /api/webhooks/grafana` או `POST /api/investigations` |
 | מעקב | `GET /api/incidents/{id}/runs`, `GET /api/investigations/{run_id}/events` ואז `GET /api/investigations/{run_id}/stream?after=…` |
 
-`telemetry_run_id` מזהה את ריצת המדידות. `Run.id` הוא המזהה הייחודי של חקירה ביישום. האירועים מקבלים `seq` עולה. בחיבור מחדש נלקח הגבוה מבין `after` ו־`Last-Event-ID`. בדמו יש התחלה, חמש בדיקות עם מחשבה (`agent.thinking`), התחלה וסיום, ולבסוף סיום או כשל. הסוכן מפיק את העדכונים ב־`AgentProvider.investigate`, ומודול התקריות ממספר ושומר אותם. ‏`Incident.status` הוא `open` או `resolved`; ‏״בחקירה״ נגזר מ־`latest_run.status`. התראת firing חדשה פותחת את התקרית, ו־resolved סוגרת אותה. הרצות ברקע תלויות בתהליך המקומי. עצירתו באמצע חקירה אינה מחדשת את העבודה. בהפעלה הבאה ההרצה מסומנת ככשל.
+`telemetry_run_id` מזהה את ריצת המדידות. `Run.id` הוא המזהה הייחודי של חקירה ביישום. האירועים מקבלים `seq` עולה. בחיבור מחדש נלקח הגבוה מבין `after` ו־`Last-Event-ID`. בדמו יש התחלה, חמש בדיקות עם מחשבה (`agent.thinking`), התחלה וסיום, ולבסוף סיום או כשל. הסוכן מפיק את העדכונים ב־`AgentProvider.investigate`, ומודול התקריות ממספר ושומר אותם. ‏`Incident.status` הוא `open` או `resolved`; ‏״בחקירה״ נגזר מ־`latest_run.status`. היום התראת firing עם `incident_id` פותחת את התקרית ו־resolved סוגרת אותה. אחרי משימות 1.1 ו־1.2 השיוך נעשה לפי ביטחון וזמן, כמתואר למעלה. הרצות ברקע תלויות בתהליך המקומי. עצירתו באמצע חקירה אינה מחדשת את העבודה. בהפעלה הבאה ההרצה מסומנת ככשל.
 
 בממשק שהועבר מהדמו יש שש עמדות ציוד במיקומים קבועים. לכל תרחיש נדרשים חמישה ממצאים לפי הסדר השפעה, שערים, מתגים, אחסון והחלטה. השחזור קורא כרגע דגימות לפי מיקומן. [משימה 2.2](tasks/02-measurements.md) מעבירה אותו לנקודות הזמן ב־`snapshot.marks`. ההקלטות נמצאות ב־`backend/app/data`.
 
@@ -84,7 +113,7 @@ const preload = (id: string) => cache.prefetchQuery(incidentQueries.report(id))
 
 ## מסד נתונים
 
-ברירת המחדל היא `backend/relay.db`. להפעלת PostgreSQL מקומי עם pgvector, ודאו ש־Docker פעיל והריצו מהשורש.
+ברירת המחדל היא `backend/relay.db`. `make setup` יוצר בו את כל הטבלאות, ו־`make dev` מעדכן אותן לפני כל הפעלה. טבלה או עמודה חדשה מוסיפים במיגרציה, ואחריה `make db-upgrade`. להפעלת PostgreSQL מקומי עם pgvector, ודאו ש־Docker פעיל והריצו מהשורש.
 
 ```sh
 docker compose up -d --wait db

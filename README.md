@@ -4,7 +4,59 @@ Relay עוזרת לצוותי NOC ותשתיות להבין מה גרם לתקל
 
 **כל חמשת חברי הצוות מתחילים באותה הרצה מקומית.** האתר והשרת עובדים עם שלוש תקלות מוקלטות. אין צורך ב־Docker, במפתח API, בקובץ `.env` או בחיבור לציוד ול־Grafana.
 
+## איך זה עובד
+
+```mermaid
+flowchart LR
+    G[Grafana] -- אירועים --> M{שיוך לתקרית}
+    M -- תקרית חדשה --> A[חקירה<br/>המודל בוחר כלים בלולאה]
+    M -. אירוע שהצטרף באמצע .-> A
+    A <--> T[(כלי קריאה<br/>מדידות · ידע · תקריות עבר · אירועים)]
+    A --> R[דוח אחד עם המלצות]
+```
+
+1. **אירועים.** Grafana שולחת אירוע על כל חריגה. כל אירוע נשמר.
+2. **שיוך.** אירוע חמור מחפש תקרית מהשעה האחרונה שהוא שייך אליה. אם יש כזו, הוא מצטרף. אם אין, הוא פותח תקרית חדשה. כך מתג שנופל ומייצר מאה אירועים הוא תקרית אחת.
+3. **חקירה.** תקרית חדשה מתחילה חקירה לבד. המודל לא מקבל את המידע מראש. הוא בוחר כלי קריאה, קורא תוצאה ומחליט מה לבדוק אחר כך.
+4. **הכוונה באמצע.** אירוע שמצטרף בזמן החקירה מגיע למודל בין שתי בדיקות, ויכול לשנות את כיוון החקירה.
+5. **דוח.** בסוף יש דוח אחד: מה נמדד, מה החשד, מה לא נבדק ומה לעשות עכשיו.
+
+**מה עובד היום:** קליטת התראות, חקירה לפי כללים קבועים על מדידות מוקלטות, הדוח והמסך. השיוך, לולאת המודל והכלים עדיין לפיתוח, והתשתית שלהם מוכנה. הפירוט ב[ארכיטקטורת המודל](docs/architecture.md) וב[לוח הצוות](docs/tasks/README.md#איך-המערכת-עובדת).
+
 ## 1. מפעילים את המערכת
+
+<details>
+<summary><b>הדרך הקצרה: סוכן קוד מתקין הכול מתיקייה ריקה</b></summary>
+
+פותחים תיקייה ריקה בסוכן קוד, למשל Claude Code, ומדביקים את הפרומפט. הסוכן בודק מה מותקן, מוריד את הפרויקט, מתקין, יוצר את טבלאות המסד ומפעיל. הוא שואל לפני כל התקנה במחשב.
+
+```text
+Set up Relay on this computer, from this empty folder to the product running in my browser.
+Explain each step to me in plain Hebrew, in one or two lines.
+
+1. Check what is installed: git, make, uv, Node.js 22 or 24, and pnpm 10. Show me the result as a short list.
+   For each missing tool, tell me the install command for my system and wait for my OK before you run it.
+   Never use sudo without asking. On Windows, work inside WSL and tell me if WSL is missing.
+2. Clone https://gitlab.com/nasa-team/hackaton.git into this folder and work inside it.
+   If git asks me to sign in, stop and tell me exactly what to do.
+3. Read README.md and AGENTS.md before you run anything.
+4. Run `make setup`. It installs the dependencies and creates the database tables in backend/relay.db.
+   If it fails, show me the error, fix the cause and run it again. Do not skip a step.
+5. Run `make dev` in the background. Wait until http://127.0.0.1:8010/api/health answers with "status": "ok"
+   and http://127.0.0.1:3010 loads. If a port is taken, use `API_PORT=8011 WEB_PORT=3011 make dev`.
+6. Run `make doctor` and tell me what it reports.
+7. Open the incident "Slow writes on path A" in the browser, or tell me to open it, and confirm that the map shows six devices.
+
+Rules:
+- The product runs offline. Do not create .env, do not ask me for keys, and do not connect to anything outside this computer except to download the tools and the project.
+- Do not change the code and do not commit anything.
+- If a step fails twice, stop and tell me what you tried.
+
+When you finish, tell me the address to open, how to stop the product and how to start it again, and anything that does not work.
+```
+
+</details>
+
 
 פתחו טרמינל בתיקייה שמכילה את `Makefile`, את `backend` ואת `frontend`. אם קיבלתם את `relay-starter.zip`, חלצו אותו ופתחו את התיקייה `relay` שבתוכו.
 
@@ -24,14 +76,14 @@ pnpm --version
 
 </details>
 
-**בפעם הראשונה** הריצו את שתי הפקודות הבאות לפי הסדר. ההתקנה דורשת חיבור לאינטרנט.
+**בפעם הראשונה** הריצו את שתי הפקודות הבאות לפי הסדר. ההתקנה דורשת חיבור לאינטרנט. `make setup` מתקין את התלויות ויוצר את טבלאות המסד ב־`backend/relay.db`.
 
 ```sh
 make setup
 make dev
 ```
 
-השאירו את הטרמינל פתוח. כשהשרתים מוכנים, פתחו את **[Relay בדפדפן](http://127.0.0.1:3010)**. בהרצה הראשונה המערכת יוצרת את מסד הנתונים המקומי ומכניסה אליו מסמכי דוגמה.
+השאירו את הטרמינל פתוח. כשהשרתים מוכנים, פתחו את **[Relay בדפדפן](http://127.0.0.1:3010)**. בהפעלה הראשונה המערכת מכניסה למסד שלוש תקריות ומסמכי דוגמה.
 
 **בפעמים הבאות** מספיק להריץ `make dev`. לעצירה לחצו `Ctrl+C` בטרמינל שבו הפעלתם את המערכת.
 
@@ -50,13 +102,13 @@ make dev
 
 | פיצ׳ר ודף משימות | איפה מתחילים בקוד | מה בודקים קודם |
 |---|---|---|
-| 1 · [מהתראה לתקרית](docs/tasks/01-alerts.md) | [קליטת התראות](backend/app/modules/incidents/router.py) ו־[רשימת התקריות](frontend/src/features/datacenters/DatacenterPage.tsx) | האם שתי התראות על אותה תקלה מופיעות כתקרית אחת? |
+| 1 · [מאירועים לתקרית אחת](docs/tasks/01-alerts.md) | [קליטת התראות](backend/app/modules/incidents/router.py) ו־[רשימת התקריות](frontend/src/features/datacenters/DatacenterPage.tsx) | האם שתי התראות על אותה תקלה מופיעות כתקרית אחת? |
 | 2 · [המדידות](docs/tasks/02-measurements.md) | [מחברי המדידות](backend/app/modules/integrations/) ו־[מסך ההשוואה](frontend/src/features/investigation/investigation.jsx) | האם רואים 240 מילישניות גם אחרי שהתקלה חלפה? |
 | 3 · [החקירה החיה](docs/tasks/03-investigation.md) | [הסוכן](backend/app/modules/agent/) ו־[כרטיס החקירה](frontend/src/features/incidents/LiveRun.tsx) | האם כל בדיקה מופיעה כשהיא קורית? |
 | 4 · [המסקנה, הדוח והמפה](docs/tasks/04-report.md) | [המפה](backend/app/modules/topology/service.py) ו־[המסך](frontend/src/features/investigation/Workspace.tsx) | האם תקרית נפתחת גם בלי דוח ובלי מדידות? |
 | 5 · [ידע ושיחה](docs/tasks/05-chat.md) | [שירות הידע](backend/app/modules/knowledge/service.py) ו־[מסך הידע](frontend/src/features/knowledge/KnowledgePanel.tsx) | האם מסמך ששויך לתקרית אחת מופיע רק בתשובות שלה? |
 
-לצפייה בממשקי השרת פתחו את [Swagger](http://127.0.0.1:8010/docs). לפני שמוסיפים פיצ׳ר קראו את [מדריך הפיתוח](docs/development.md). הממשק הפעיל נמצא ב־`frontend/`. אם יש אצלכם גם תיקיית `demo/`, היא מכילה אבטיפוס נפרד.
+לצפייה בממשקי השרת פתחו את [Swagger](http://127.0.0.1:8010/docs). לפני שמוסיפים פיצ׳ר קראו את [מדריך הפיתוח](docs/development.md). איך המודל חוקר ואילו כלים יש לו מתואר ב[ארכיטקטורת המודל](docs/architecture.md). הממשק הפעיל נמצא ב־`frontend/`. אם יש אצלכם גם תיקיית `demo/`, היא מכילה אבטיפוס נפרד.
 
 ![מפת החקירה והצ׳אט של Atlas](docs/preview.png)
 
@@ -72,7 +124,7 @@ make dev
 | הפורט תפוס | הריצו `API_PORT=8011 WEB_PORT=3011 make dev` ופתחו את [האתר החלופי](http://127.0.0.1:3011). |
 | מופיע `Cannot reach Relay API` | בדקו את כתובת הבריאות, חפשו שגיאה בטרמינל ולחצו **Retry** כשהשרת מוכן. |
 | שינוי בקוד לא מופיע | `make demo` לא עוקב אחרי שינויים בשרת. עבדו עם `make dev`. |
-| `table … has no column` | המסד המקומי נוצר מגרסה ישנה. מחקו את `backend/relay.db` והפעילו שוב. |
+| `table … has no column` או `no such table` | המסד המקומי נוצר מגרסה ישנה. הריצו `make setup`. אם זה לא עוזר, מחקו את `backend/relay.db` והריצו `make setup` שוב. |
 
 ## מדגימים חקירה אוטומטית
 
@@ -82,7 +134,7 @@ make dev
 make alert CASE=network
 ```
 
-תקבלו מזהה לכל הרצה. פתחו **Runs** כדי לראות את החקירה שנפתחה לבד. הרענון עשוי לקחת כעשר שניות. כרגע ההתראות האלה משויכות תמיד ל־INC-0043 ופותחות שתי חקירות. [משימות 1.1 ו־1.2](docs/tasks/01-alerts.md) מתקנות את זה.
+תקבלו מזהה לכל הרצה. פתחו **Runs** כדי לראות את החקירה שנפתחה לבד. הרענון עשוי לקחת כעשר שניות. כרגע ההתראות האלה משויכות תמיד ל־INC-0043 ופותחות שתי חקירות. [משימות 1.1 ו־1.2](docs/tasks/01-alerts.md) מחליפות את זה בשיוך לפי ביטחון וזמן, כפי שמתואר ב[לוח הצוות](docs/tasks/README.md#איך-המערכת-עובדת).
 
 ### שלושה תרחישים להשוואה
 
@@ -104,6 +156,8 @@ make alert CASE=network
 |---|---|---|
 | `MEASUREMENTS` | `recorded` — מדידות מוקלטות, בלי רשת | `live` — קריאה מהמעבדה |
 | `AGENT_ENGINE` | `rules` — הסבר לפי כללים קבועים | `llm` — חקירה עם מודל של Anthropic |
+
+שיוך האירועים לתקרית עדיין לפיתוח. הספים שלו כבר מוגדרים: `INCIDENT_SEVERITY` קובע איזו חומרה פותחת תקרית, ו־`MATCH_NEAR_S`, ‏`MATCH_NEAR_CONFIDENCE`, ‏`MATCH_FAR_S` ו־`MATCH_FAR_CONFIDENCE` קובעים כמה ביטחון נדרש כדי שאירוע יצטרף לתקרית קיימת.
 
 כדי להתחיל לעבוד עם המעבדה, שכפלו את [הריפו שלה](https://gitlab.com/nasa-team/hackaton-simulations) ליד התיקייה של Relay. אפשר גם להגדיר את `TELEMETRY_DIR` למיקום אחר.
 
@@ -129,7 +183,7 @@ make doctor
 
 | פקודה | מתי משתמשים בה |
 |---|---|
-| `make setup` | בהתקנה הראשונה ואחרי שינוי בקובצי הנעילה |
+| `make setup` | בהתקנה הראשונה, אחרי שינוי בקובצי הנעילה ואחרי מיגרציה חדשה. מתקין תלויות ויוצר את טבלאות המסד |
 | `make demo` | להדגמה בלי רשת, עם מדידות מוקלטות ו־SQLite, גם אם הוגדר אחרת ב־`.env` |
 | `make doctor` | לבדיקה אם המסד, המדידות והמודל זמינים |
 | `make telemetry` | להפעלת מדידות חיות במחשב המקומי |

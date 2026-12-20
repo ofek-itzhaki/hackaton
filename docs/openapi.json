@@ -401,6 +401,17 @@
             "title": "Id",
             "type": "string"
           },
+          "last_alert_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Alert At"
+          },
           "latest_run": {
             "anyOf": [
               {
@@ -430,6 +441,32 @@
               }
             ],
             "title": "Path"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "person",
+                  "measurements"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By"
           },
           "scenario": {
             "enum": [

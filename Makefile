@@ -2,6 +2,7 @@
 setup:
 	cd backend && uv sync --frozen
 	pnpm --dir frontend install --frozen-lockfile
+	$(MAKE) db-upgrade
 
 dev:
 	backend/.venv/bin/python scripts/dev.py
