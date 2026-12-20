@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Request
 
 from app.contracts.agent import Answer, ChatRequest, InfrastructureQuestion
-from app.core.dependencies import case_file, services
+from app.core.dependencies import case_file, infrastructure_logs, services
 from app.core.errors import InvalidInput
-from app.modules.integrations.router import infrastructure_logs
 
 router = APIRouter(tags=["agent"])
 
