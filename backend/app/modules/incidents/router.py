@@ -1,15 +1,15 @@
 import asyncio
 import hashlib
 import hmac
-import logging
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.contracts.agent import Report, Step
+from app.contracts.agent import Report
 from app.contracts.incidents import Datacenter, Event, Incident, Run, Start, Webhook
-from app.core.dependencies import Services, case_file, services
+from app.core.dependencies import case_file, services
+from app.modules.incidents.investigation import investigate
 
 router = APIRouter(tags=["incidents"])
 
@@ -32,36 +32,6 @@ def incident(request: Request, incident_id: str) -> Incident:
 @router.get("/incidents/{incident_id}/report")
 async def report(request: Request, incident_id: str) -> Report:
     return (await case_file(services(request), incident_id))[2]
-
-
-async def investigate(deps: Services, run: Run):
-    seq = 0
-
-    def emit(kind, label, step=None, detail=None):
-        nonlocal seq
-        seq += 1
-        event = Event(seq=seq, type=kind, label=label, step=step, detail=detail)
-        deps.incidents.record(run.id, event)
-
-    try:
-        emit("investigation.started", "Review started")
-        case = deps.incidents.get(run.incident_id)
-        snapshot = await deps.integrations.snapshot(case)
-        deps.archive.save_snapshot(case.id, run.id, snapshot)
-        report = None
-        async for update in deps.agent.investigate(case, snapshot):
-            if isinstance(update, Step):
-                emit(update.type, update.label, update.step, update.detail)
-            else:
-                report = update.model_copy(update={"run_id": run.id})
-        if report is None:
-            raise RuntimeError("The agent ended without a report")
-        # Store it before the last event, which makes the screen read it again.
-        deps.archive.save_report(run.id, report)
-        emit("investigation.completed", "Review complete")
-    except Exception:
-        logging.exception("Investigation failed")
-        emit("investigation.failed", "A provider failed")
 
 
 def start_run(request, case, bg, dedup=None):

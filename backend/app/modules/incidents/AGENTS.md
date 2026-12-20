@@ -1,14 +1,33 @@
 # Alerts and incidents
 
-Read [the shared rules](../../../../AGENTS.md) first.
+Read [the shared rules](../../../../AGENTS.md) first. The flow is in "How an alert becomes a report".
 
-**Grafana alerts**
+**Files**
+- `router.py` receives the alert and starts the run. It translates HTTP and nothing else.
+- `investigation.py` is the run itself: snapshot, agent, archive, events. Work that continues after the response goes there.
+- `alerts.py` will implement `AlertLog` and `matching.py` will implement `AlertMatcher`. Both contracts are in `contracts/incidents.py`. Connect them in `service.py` and `core/dependencies.py`.
+
+**Storing alerts**
 - A real alert has no `incident_id`. It has `alertname`, `severity`, `component`, and sometimes `port` or `svc`. See `scripts/alert.py`.
-- Today an alert without `incident_id` is attached to INC-0043. This is a leftover of the demo and the first thing to replace.
-- One fault sends several alerts. Attach them to the one open incident of the same site and path, and start one investigation.
-- Store every alert in the `alerts` table, also when it matches nothing. Never attach an unknown alert to a default incident.
-- A repeated delivery returns the same run. The `dedup` column enforces it.
+- Store every alert in the `alerts` table before deciding anything, of every severity, firing and resolved. The key is the fingerprint, the start time and the status, so a repeated delivery changes nothing.
+- An alert that carries `incident_id` joins that incident. The demo and the browser tests use it.
+- Today an alert without `incident_id` is attached to INC-0043. This is a leftover of the demo and the first thing to replace. Never attach an unknown alert to a default incident.
+
+**Matching**
+- Candidates are the incidents whose last alert, or resolution, is at most `MATCH_FAR_S` old. With no candidate the matcher is not called, and an alert of `INCIDENT_SEVERITY` opens a new incident.
+- Score by structure first: the same fingerprint, the same component, a neighbor in the service mapping, the same path, the same site. This costs nothing and can be tested.
+- Ask the model only when the score is close to the limit, and only with `AGENT_ENGINE=llm`. Give it the alerts as data. One question, one typed answer, through `llm.ask`.
+- Compare the confidence with `MATCH_NEAR_CONFIDENCE` up to `MATCH_NEAR_S`, and with `MATCH_FAR_CONFIDENCE` after it. Measure the age from the last alert that joined, not from the opening. A fault that lasts two hours stays one incident.
+- An alert that joins a resolved incident reopens it. Store the confidence and the reason with the alert, so the screen can show why it joined.
+- The columns exist: `alerts.severity`, `component`, `confidence`, `reason`, `seen_by`, and `incidents.last_alert_at`, `resolved_at`, `resolved_by`. Fill `last_alert_at` whenever an alert joins.
+- When an incident opens, look again at the unattached alerts of the last `MATCH_NEAR_S`. A warning often arrives a few seconds before the critical alert it belongs to.
 - A new incident starts as `unknown`. The investigation classifies it.
+
+**Steering**
+- `AlertLog.take(incident_id, run_id)` returns the alerts no investigation has read and marks them. `investigation.py` passes it to the agent as `news`.
+- An alert that joins while a run is `running` starts nothing. The agent reads it at its next `news()`.
+- An alert that joins when no run is running starts one only if it names a component that no investigation has seen. Otherwise it is stored and shown.
+- When a run ends and unread alerts name a new component, start one more run. Mark the others as read.
 
 **Recovery**
 - A `resolved` alert does not prove recovery. Grafana also sends it when measurements stop.

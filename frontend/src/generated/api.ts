@@ -486,11 +486,17 @@ export interface components {
             datacenter_id: string;
             /** Id */
             id: string;
+            /** Last Alert At */
+            last_alert_at?: string | null;
             latest_run?: components["schemas"]["Run"] | null;
             /** Opened At */
             opened_at: string;
             /** Path */
             path?: ("a" | "b" | "shared") | null;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /** Resolved By */
+            resolved_by?: ("person" | "measurements") | null;
             /**
              * Scenario
              * @enum {string}

@@ -20,7 +20,9 @@ async def run_checks(cfg: Settings, db, telemetry, llm, everything=False) -> lis
     agent = cfg.agent_engine == "llm"
 
     async def database():
-        missing = {"documents", "incidents", "case_files"} - set(inspect(db).get_table_names())
+        missing = {"documents", "incidents", "case_files", "tool_calls"} - set(
+            inspect(db).get_table_names()
+        )
         if missing:
             raise Unavailable("Run make db-upgrade")
         return db.dialect.name

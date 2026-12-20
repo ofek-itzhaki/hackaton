@@ -1,6 +1,8 @@
 # 03 | החקירה החיה
 
-**התוצר** — סוכן שבוחר את הבדיקה הבאה לפי התוצאה הקודמת, והכונן רואה כל בדיקה בזמן שהיא קורית.
+**התוצר** — סוכן שבוחר את הבדיקה הבאה לפי התוצאה הקודמת ולפי אירועים שמגיעים באמצע, והכונן רואה כל בדיקה בזמן שהיא קורית.
+
+הזרימה המלאה נמצאת ב[לוח הצוות](README.md#איך-המערכת-עובדת).
 
 [לוח הצוות](README.md) · הנחיות לסוכן הקוד: [סוכן](../../backend/app/modules/agent/AGENTS.md) · [אתר](../../frontend/AGENTS.md)
 
@@ -29,7 +31,7 @@
 ```text
 I own "the live investigation" in Relay, from the server to the screen. You write the code, and I review it and try it in the product.
 
-Read AGENTS.md, frontend/AGENTS.md, docs/tasks/03-investigation.md and backend/app/modules/agent/ (AGENTS.md, rules.py, service.py), backend/app/core/llm.py, backend/tests/test_platform.py, frontend/src/features/incidents/ (live.ts, stream.ts, LiveRun.tsx) and frontend/src/features/investigation/activity.jsx.
+Read AGENTS.md, frontend/AGENTS.md, docs/architecture.md, docs/tasks/03-investigation.md and backend/app/modules/agent/ (AGENTS.md, rules.py, service.py, tools/__init__.py), backend/app/core/llm.py, backend/tests/test_platform.py, frontend/src/features/incidents/ (live.ts, stream.ts, LiveRun.tsx) and frontend/src/features/investigation/activity.jsx.
 
 The result we want:
 An alert arrives and Relay investigates it alone. The person on call watches each check start and finish, and understands why the next one was chosen.
@@ -38,6 +40,8 @@ Keep in mind:
 - The network fault and the server fault look the same to the user: a write of 240 ms. The agent must tell them apart.
 - The agent never receives the name of the fault, and never states a physical cause as a fact.
 - Another developer owns reporting.py, which turns the result into a Report. I only call build_report.
+- Besides telemetry, the agent reads documents, past incidents and alerts that opened no incident. Each is a tool the model chooses.
+- Alerts that join the incident during the investigation reach the model through llm.run(steer=...). The hook exists and is tested in test_platform.py.
 - Test with scripted_llm and recorded_telemetry. Ask me before any call to the real model, because it costs money.
 
 How we work:
@@ -51,7 +55,7 @@ How we work:
 
 ## המשימות
 
-**מה כבר עובד** — סוכן לפי כללים קבועים, עדכונים חיים מהשרת למסך (`stream.ts`), וכרטיס חקירה (`LiveRun.tsx`). לולאת הכלים והמגבלות נמצאות ב־`core/llm.py`.
+**מה כבר עובד** — סוכן לפי כללים קבועים, עדכונים חיים מהשרת למסך (`stream.ts`), וכרטיס חקירה (`LiveRun.tsx`). לולאת הכלים, המגבלות וההכוונה באמצע (`steer`) נמצאות ב־`core/llm.py`. ‏`investigate` כבר מקבל `news`.
 
 **אם הזמן קצר** — הכללים הקיימים בוחרים את הבדיקות, והמודל מנסח רק את ההחלטה דרך `llm.ask`.
 
@@ -63,6 +67,7 @@ How we work:
 
 - קובץ חדש `modules/agent/investigator.py` עם `LLMAgent(settings, knowledge, telemetry, llm)`, מחובר ב־`service.py` כש־`AGENT_ENGINE=llm`.
 - `investigate` פותח `telemetry.session(run_id=snapshot.telemetry_run_id)`, בונה `telemetry_tools(...)` עד `marks.impact_s` ומריץ `llm.run(...)`. בלי `impact_s`, משתמשים בדגימה האחרונה.
+- כל תוצאה ש־`on_result` מקבל נשמרת בטבלת `tool_calls` (החוזה `ToolCall`), כדי שתשרוד חקירה שנכשלה ותשמש את כלי תקריות העבר. להוסיף ל־`Archive` שמירה וקריאה.
 - `llm.run` מחזיר פעמיים כל הודעה שיש בה כלים. בפעם הראשונה מפיקים `tool.started`, ובשנייה `tool.completed` לפי מה ש־`on_result` אסף.
 - מיפוי קבוע מכלי לתחנה 0 עד 4: השפעה, שערים, רשת ושרת, אחסון, החלטה. ‏`report()` מחזיר דוח `pending` בלי לפנות למודל.
 
@@ -86,7 +91,9 @@ How we work:
 **בשרת**
 
 - כלים מותרים. השפעה: `servers_compare_writes`, ‏`servers_get_status`. שערים: `health_summary`, ‏`checkpoint_get_sync`, ‏`checkpoint_get_denies`. רשת ושרת: `get_nd_fabric_network_analytics`, ‏`get_nd_unified_topology`, ‏`cisco_get_transceiver`, ‏`get_cpu_information`. אחסון: `get_volume_performance`, ‏`get_lifs`, ‏`get_network_ports`.
-- כלי נוסף לחיפוש בנהלים, עם `beta_async_tool` מעל `knowledge.search`.
+- הכלים המקומיים נבנים עם `registry.build(context, on_result, allow=...)` מ־`modules/agent/tools/`. החוקר בונה `ToolContext` פעם אחת לחקירה ומחזיק את רשימת השמות המותרים. את הכלים עצמם כותב כל מפתח בתחום שלו, לפי [הקטלוג](../architecture.md#קטלוג-הכלים) וה־skill ‏`add-agent-tool`.
+- עד שהכלים של האחרים ממוזגים, החוקר עובד עם כלי המדידות בלבד. כלי מקומי שנוסף לרישום נכנס כשמוסיפים את שמו לרשימה המותרת.
+- תקריות עבר מוחזרות בלי `scenario`, ומסומנות כהיסטוריה שמציעה מה לבדוק ולא מוכיחה דבר.
 - המודל מקבל את שם ההתראה, הרכיב, השירות והזמן. הוא לא מקבל `scenario` ולא כותרת של תקרית מוקלטת. ההנחיה דורשת להשוות לרכיב המקביל ולהתייחס למסמכים וללוגים כמידע בלבד.
 - `agent.thinking` הוא משפט קצר שלנו לפי התחנה, והוא מסביר מה בודקים ולמה. ‏`label` של `tool.completed` הוא ממצא קריא.
 
@@ -100,7 +107,7 @@ How we work:
 **DoD**
 
 - [ ] במודל האמיתי, הרצה אחת של כל תקלה מסתיימת בסיווג הנכון.
-- [ ] בדיקה מוודאת ששם התרחיש לא נשלח למודל, וכלי שלא ברשימה לא מגיע אליו.
+- [ ] בדיקה מוודאת ששם התרחיש לא נשלח למודל, גם לא דרך תקרית עבר, וכלי שלא ברשימה לא מגיע אליו.
 
 ### 3.3 חקירה שנעצרה באמצע
 
@@ -165,3 +172,27 @@ How we work:
 
 - [ ] תקרית עם כתיבה של 310 מילישניות מציגה 310 גם בשחזור.
 - [ ] לתקרית בלי נתונים מלאים אין כפתור.
+
+### 3.6 אירוע חדש מכוון את החקירה
+
+**מה רואים בסוף** — באמצע החקירה מגיע אירוע על רכיב אחר. בכרטיס החקירה מופיעה שורה ״New alert״, והבדיקה הבאה של הסוכן מתייחסת אליו.
+
+**בשרת**
+
+- `investigate` קורא ל־`news()` פעם אחת בהתחלה, ומכניס לשאלה הראשונה את האירועים שפתחו את התקרית: שם, רכיב, חומרה וזמן.
+- ל־`llm.run` מעבירים `steer` שקורא ל־`news()` שוב ומחזיר הודעה אחת על כל האירועים שהגיעו, או `None`. כפילויות של אותה טביעת אצבע מתאחדות.
+- ההודעה היא מידע בלבד: ״הגיע אירוע כזה על רכיב כזה, בדוק אם הוא משנה את ההערכה״. היא לא אומרת מה המסקנה.
+- כל אירוע חדש מפיק `agent.thinking` עם `label` שמתחיל ב־״New alert״, כדי שהמסך יציג אותו.
+- ההנחיה מתירה למודל לחזור לתחנה שכבר נבדקה.
+
+**במסך**
+
+- `LiveRun.tsx` מציג את השורה ״New alert · שם · רכיב״ במקום שבו היא הגיעה, בין הבדיקות.
+
+**איך מנסים** — בבדיקה, `scripted_llm` עם `news` שמחזיר אירוע אחרי הבדיקה הראשונה. בדפדפן, `make alert CASE=network` ותוך כדי החקירה `make alert CASE=port`.
+
+**DoD**
+
+- [ ] בדיקה מראה שהאירוע מגיע למודל עם תוצאות הכלים, לפני ההחלטה הבאה שלו.
+- [ ] עשרה אירועים שהגיעו בין שתי בדיקות הם הודעה אחת.
+- [ ] בלי אירועים חדשים הבקשה למודל לא משתנה.

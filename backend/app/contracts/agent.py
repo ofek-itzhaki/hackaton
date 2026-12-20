@@ -1,9 +1,9 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-from .incidents import Incident, Scenario
+from .incidents import Incident, Scenario, StoredAlert
 from .integrations import Snapshot
 from .topology import Topology
 
@@ -58,9 +58,31 @@ class Step(BaseModel):
     detail: str | None = None
 
 
+class ToolCall(BaseModel):
+    """One tool the model called. Stored in `tool_calls`, in the order of the calls."""
+
+    seq: int
+    tool: str
+    station: int | None = Field(default=None, ge=0, le=4)
+    called_at: str
+    arguments: dict
+    # None when the call failed. Then `error` says why.
+    result: dict | None = None
+    error: str | None = None
+
+
 class AgentProvider(Protocol):
-    def investigate(self, incident: Incident, snapshot: Snapshot) -> AsyncIterator[Step | Report]:
-        """Yields each step as it happens and ends with one Report, which the router stores."""
+    def investigate(
+        self,
+        incident: Incident,
+        snapshot: Snapshot,
+        news: Callable[[], list[StoredAlert]] | None = None,
+    ) -> AsyncIterator[Step | Report]:
+        """Yields each step as it happens and ends with one Report, which the investigation stores.
+
+        `news()` returns the alerts that joined the incident since the last call. Call it once
+        at the start and again between checks. An alert is a reason to look, not a conclusion.
+        """
         ...
 
     def report(self, incident: Incident, snapshot: Snapshot) -> Report:

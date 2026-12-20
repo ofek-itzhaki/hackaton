@@ -1,6 +1,7 @@
-from sqlalchemy import Column, MetaData, String, Table, Text
+from sqlalchemy import Column, String, Table, Text
 
-metadata = MetaData()
+from app.core.database import metadata
+
 documents = Table(
     "documents",
     metadata,

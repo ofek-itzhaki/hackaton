@@ -27,5 +27,14 @@ class Settings(BaseSettings):
     agent_max_turns: int = Field(default=12, ge=1, le=40)
     agent_timeout_s: float = Field(default=90, gt=0, le=600)
 
+    # An alert of this severity opens an incident. The others are stored for the agent to read.
+    incident_severity: str = "critical"
+    # An alert joins an incident when the match is at least this sure. The age is measured
+    # from the last alert of the incident, or from its resolution. After MATCH_FAR_S, never.
+    match_near_s: int = Field(default=600, gt=0)
+    match_near_confidence: float = Field(default=0.7, ge=0, le=1)
+    match_far_s: int = Field(default=3600, gt=0)
+    match_far_confidence: float = Field(default=0.9, ge=0, le=1)
+
     # When set, Grafana must send "Authorization: Bearer <token>".
     webhook_token: SecretStr | None = None

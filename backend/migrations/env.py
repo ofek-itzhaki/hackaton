@@ -1,11 +1,12 @@
 from alembic import context
 
+# Importing a file of tables registers them on the metadata.
+import app.core.archive
+import app.modules.incidents.models
+import app.modules.knowledge.models  # noqa: F401
 from app.core.config import Settings
-from app.core.database import database
-from app.modules.incidents.models import metadata as incidents
-from app.modules.knowledge.models import metadata as knowledge
+from app.core.database import database, metadata
 
-metadata = [incidents, knowledge]
 cfg = Settings()
 if context.is_offline_mode():
     context.configure(url=cfg.database_url, target_metadata=metadata, literal_binds=True)

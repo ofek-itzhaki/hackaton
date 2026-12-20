@@ -7,11 +7,30 @@ Read [the shared rules](../../../../AGENTS.md) first.
 **`investigate`**
 - Yield each `Step` when it happens. The map and the chat show steps as they arrive.
 - `step` is 0 to 4: impact, gateways, network, storage, decision. A check can repeat or be skipped, but its number stays the same.
-- End with one `Report`. The router stores it. A complete or partial report has all five findings, and a finding that was not checked says so.
+- End with one `Report`. `incidents/investigation.py` stores it. A complete or partial report has all five findings, and a finding that was not checked says so.
 - If a tool or the model fails, return `status="partial"` with what you already have and fill `missing`. Raise only when nothing can be said.
+
+**What the agent may read**
+- Telemetry, through `telemetry_tools(...)`.
+- The documents of this incident and the global ones, through `knowledge.search`.
+- Past incidents: their alerts, the findings of their last report and the confirmed cause, if a person confirmed one. They suggest what to check and prove nothing. Never pass their `scenario`.
+- Alerts that opened no incident, through `AlertLog.recent`. A warning on a neighbor is often the first sign.
+- Each of these is a read tool the model chooses. Do not put them all in the first prompt.
+
+**Tools**
+- Telemetry tools exist on the telemetry server. Allow them by name, with the station each one reports to.
+- Every other tool is registered in `tools/`, one file per source, with `@tool(name=..., station=..., input=...)`. The docstring is the description the model reads. `registry.build(context, on_result, allow=...)` turns them into model tools.
+- To add or change one, follow [the add-agent-tool skill](../../../../.claude/skills/add-agent-tool/SKILL.md), and update the catalog in [docs/architecture.md](../../../../docs/architecture.md).
+- `tools/__init__.py` may import the model SDK type. Tool files import only contracts, core and `tools`.
+
+**Alerts that arrive meanwhile**
+- Call `news()` once at the start for the alerts that opened the incident, and pass a function to `llm.run(steer=...)` that calls it again. The model gets the new alerts with its next tool results.
+- Write the note as data: name, component, severity, time. Say that it is a reason to look, and not what it means. Join all the alerts that arrived into one note.
+- An alert about a component the agent already checked can change the conclusion. The prompt must allow the model to read that component again.
 
 **Using the model**
 - `llm.run(...)` drives the tool loop. `telemetry_tools(...)` limits it to the tools you name and to the time of the fault. Choose 10 to 15 of the 53 tools.
+- Store each result that `on_result` receives in `tool_calls` as it arrives (`ToolCall` in `contracts/agent.py`). The calls survive a failed run and feed the past-incident tools.
 - Collect results from `on_result`. If the model reaches its turn limit, `run` raises, and these results are all you have for the partial report.
 - The limits are in `core/config.py`. Do not add a retry loop. The client already retries once.
 - Write the evidence into each finding from the tool result itself. Do not let the model copy numbers.

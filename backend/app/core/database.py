@@ -1,7 +1,10 @@
-from sqlalchemy import create_engine
+from sqlalchemy import MetaData, create_engine
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import Settings
+
+# Every table registers here, so a foreign key can point at a table of another owner.
+metadata = MetaData()
 
 
 def database(settings: Settings):
