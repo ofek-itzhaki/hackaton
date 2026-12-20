@@ -4,6 +4,21 @@ import re
 from app.contracts.agent import Answer, Evidence, Finding, Report, Step
 from app.contracts.knowledge import Search
 from app.core.errors import InvalidInput
+from app.core.samples import GATEWAYS, SWITCHES, incident_sample, new_errors, slow
+
+from .readings import (
+    cable_answer,
+    cited,
+    decision,
+    gateways,
+    impact,
+    milliseconds,
+    network,
+    network_fault,
+    recovery,
+    standby_answer,
+    storage,
+)
 
 THOUGHTS = [
     "Is it one server or both?",
@@ -32,89 +47,77 @@ class RulesAgent:
         yield report
 
     def report(self, incident, snapshot):
-        ha = snapshot.gateway["CP-02"] == "down"
-        point = snapshot.samples[1 if ha else 4]
-        local = point.local_wait_ms > 0
-        evidence = {c["tool"]: c["result"] for c in snapshot.calls}
+        point = incident_sample(snapshot)
+        if point is None:
+            return Report(
+                incident_id=incident.id,
+                status="pending",
+                scenario=incident.scenario,
+                findings=[],
+                recovery="",
+            )
+        ha = "down" in (snapshot.gateway.get(g) for g in GATEWAYS)
+        local = (point.local_wait_ms or 0) > 0
+        fault = network_fault(snapshot, point)
         findings = []
 
-        def add(title, text, tool, fallback, question, answer):
+        def add(finding, tool, fallback, question, answer):
+            title, text = finding
+            result = cited(snapshot, tool) or {"observed_at": point.observed_at, **fallback}
             findings.append(
                 Finding(
                     title=title,
                     text=text,
                     tool=tool,
-                    result=evidence.get(tool, {"observed_at": point.observed_at, **fallback}),
+                    result=result,
                     question=question,
                     answer=answer,
                 )
             )
 
         add(
-            "Redundancy lost" if ha else "Writes slowed on one path",
-            "Both servers write in 5 ms. CP-01 is the only gateway left."
-            if ha
-            else f"SRV-01 writes in {point.probe_a_ms} ms, SRV-02 in {point.probe_b_ms} ms. Same volume.",
+            impact(snapshot, point, ha, fault),
             "servers_compare_writes",
             snapshot.hosts,
             "Is the other path a backup?",
             "No. It is a comparison point and does not prove failover.",
         )
         add(
-            "The standby is unavailable" if ha else "Both gateways are healthy",
-            "CP-02 is down. CP-01 carries the traffic."
-            if ha
-            else "CP-01 is active. CP-02 is in sync.",
+            gateways(snapshot),
             "health_summary",
             snapshot.gateway,
             "Is standby a fault?",
-            "Standby is normal. CP-02 is down, so it cannot take over."
-            if ha
-            else "No. One active and one standby member is normal.",
+            standby_answer(snapshot),
         )
         add(
-            "The delay starts on SRV-01"
-            if local
-            else "Both switch paths are clean"
-            if ha
-            else "Errors concentrate on Eth1/7",
-            "SRV-01 waited 235 ms before sending the write. No new CRC errors."
-            if local
-            else "No new CRC errors on either switch."
-            if ha
-            else "SW-01 logged 180 CRC errors in 30 seconds on the link to NA-01. SW-02 logged none.",
+            network(snapshot, point, fault, local),
             "get_nd_fabric_network_analytics",
-            {"crc_delta": 0},
+            {"crc_delta": {s: new_errors(snapshot.samples, point, s) for s in SWITCHES}},
             "Is the cable faulty?",
-            "No new port errors support a cable fault."
-            if ha or local
-            else "CRC errors implicate the link but cannot distinguish the cable, optics and ports.",
+            cable_answer(fault),
         )
         if local:
-            findings[-1].result = {"switch": findings[-1].result, "host": snapshot.hosts["SRV-01"]}
+            findings[-1].result = {
+                "switch": findings[-1].result,
+                "host": snapshot.hosts.get("SRV-01", {}),
+            }
         add(
-            "Storage latency is steady",
-            f"NetApp takes {point.volume_ms} ms. Both interfaces are up.",
+            storage(snapshot, point),
             "ontap_get",
             {"volume_ms": point.volume_ms},
             "Why check NetApp?",
-            "Both servers share its volume. Steady latency makes it an unlikely cause.",
+            "Both servers share its volume, but it was not measured here."
+            if point.volume_ms is None
+            else "Both servers share its volume. Slow storage would delay both."
+            if slow(point.volume_ms)
+            else "Both servers share its volume. Steady latency makes it an unlikely cause.",
         )
         section = 5 if ha else 3
         refs = self.knowledge.search(
             Search(query="יתירות" if ha else "שרת" if local else "אופטיקה", scope=incident.id)
         )
         add(
-            "Restore the standby path"
-            if ha
-            else "Check the server first"
-            if local
-            else "Inspect the link remotely first",
-            "Check CP-02 and its sync with the NOC."
-            if ha
-            else "Ask the server team to check CPU pressure on SRV-01."
-            if local
-            else "Compare optical readings at both ends. The physical cause is unconfirmed.",
+            decision(snapshot, ha, local, fault),
             "read_runbook",
             {
                 "section": section if not local else None,
@@ -123,13 +126,14 @@ class RulesAgent:
             "Do I need to travel?",
             "Not yet. Start with remote checks.",
         )
+        missing = [f"{device} was not measured" for device in snapshot.missing]
         return Report(
             incident_id=incident.id,
+            status="partial" if missing else "complete",
             scenario=incident.scenario,
             findings=findings,
-            recovery="At +90 s, CP-02 returned to standby and synchronized."
-            if ha
-            else "At +210 s, three consecutive probes were healthy with no new CRC errors.",
+            recovery=recovery(snapshot),
+            missing=missing,
         )
 
     async def chat(self, question, report, snapshot, topology):
@@ -146,8 +150,10 @@ class RulesAgent:
         def matches(pattern):
             return re.search(pattern, q, re.I)
 
-        leads = 1 if snapshot.gateway["CP-02"] == "down" else 2
-        if exact:
+        leads = 1 if "down" in (snapshot.gateway.get(g) for g in GATEWAYS) else 2
+        if not steps:
+            ans = "This incident was not investigated yet. Start the checks first."
+        elif exact:
             cite(steps.index(exact))
             ans = exact.answer
         elif matches("history|previous|before|בעבר|קודמת"):
@@ -182,7 +188,7 @@ class RulesAgent:
                 ans = f"{device.id} · {device.status}"
                 refs.append(Evidence(title=device.id, result=device.model_dump()))
             else:
-                ans = "I can compare gateway, network, host and storage evidence for this recorded incident."
+                ans = "I can compare gateway, network, host and storage evidence for this incident."
         docs = self.knowledge.search(Search(query=q[:500], scope=question.incident_id))
         for doc in docs[:2]:
             refs.append(Evidence(title=doc.name, result=doc.model_dump()))
@@ -194,7 +200,7 @@ class RulesAgent:
                 raise InvalidInput("Unknown sample")
             refs.insert(0, Evidence(title=f"sample +{at.t_s}s", result=at.model_dump()))
             ans = (
-                f"At +{at.t_s} s · A {at.probe_a_ms} ms, B {at.probe_b_ms} ms. Incident review · "
-                + ans
+                f"At +{at.t_s} s · A {milliseconds(at.probe_a_ms)}, "
+                f"B {milliseconds(at.probe_b_ms)}. Incident review · " + ans
             )
         return Answer(ans=ans, sources=refs)

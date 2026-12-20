@@ -1,52 +1,122 @@
+import { isSlow, ms, sampleAt } from "./measured";
+
 function check(line, result, tone = "normal") {
   return { line, result, tone };
 }
 
-// These results describe the recorded incident, then the later recovery sample.
-export function caption(key, phase, ha, telemetry, server) {
-  const incident = telemetry.samples[ha ? 1 : 4],
-    standby = incident,
-    recovered = telemetry.samples.at(-1),
-    writeA = incident.probe_a_ms,
-    delta = incident.sw01_crc - telemetry.samples[ha ? 0 : 3].sw01_crc,
-    latency = incident.volume_ms + " ms internally";
+// These results describe the incident, then the later recovery sample. Anything
+// that was not measured says so.
+export function caption(key, phase, ha, telemetry) {
+  const moment = sampleAt(telemetry, "1");
+  const { s } = moment;
+  const back = telemetry.marks?.recovery_s;
+  const recovered = back == null ? null : sampleAt(telemetry, "2").s;
+  const unknown = (line) => check(line, "Not measured", "info");
+  const normal = recovered && ms(recovered.probe_a_ms);
 
   if (phase === 5)
     return check(
       "Writing the report",
-      ha ? "Standby restored" : "Writes back to 5 ms",
+      !recovered
+        ? "Recovery not seen yet"
+        : ha
+          ? "Standby restored"
+          : "Writes back to " + normal,
+      recovered ? "normal" : "info",
     );
   if (phase === 4) {
+    const later = (line, result) =>
+      recovered ? check(line, result) : check(line, "Not seen yet", "info");
     if (ha)
       return {
-        "CP-01": check("Still active?", "CP-01 stayed active"),
-        sync: check("Is sync back?", "In sync at +" + recovered.t_s + " s"),
-        "CP-02": check("Back on standby?", "CP-02 is ready"),
-        recheck: check("Rechecking HA sync", "Sync restored"),
-        "station-1": check("Is CP-02 ready?", "Back on standby"),
+        "CP-01": later("Still active?", "CP-01 stayed active"),
+        sync: later("Is sync back?", "In sync at +" + back + " s"),
+        "CP-02": later("Back on standby?", "CP-02 is ready"),
+        recheck: later("Rechecking HA sync", "Sync restored"),
+        "station-1": later("Is CP-02 ready?", "Back on standby"),
       }[key];
     return {
-      "NA-01": check("Checking port e0c", "Peer is SW-01", "info"),
-      "files-a": check("Rechecking Eth1/7", "No new CRC errors"),
-      "SW-01": check("Still seeing errors?", "3 clean samples"),
-      recheck: check("Rechecking Eth1/7", "No new CRC errors"),
-      "station-2": check("Are writes normal?", "Back to 5 ms"),
+      "NA-01": peer(telemetry, "NA-01", "Checking port e0c"),
+      "files-a": later("Rechecking Eth1/7", "No new CRC errors"),
+      "SW-01": later("Still seeing errors?", "3 clean samples"),
+      recheck: later("Rechecking Eth1/7", "No new CRC errors"),
+      "station-2": later("Are writes normal?", "Back to " + normal),
     }[key];
   }
-  const aTime = ha ? standby.probe_a_ms : writeA;
-  const bTime = ha ? standby.probe_b_ms : incident.probe_b_ms;
-  const aStatus = ha ? "normal" : "issue";
-  const haStatus = ha ? "issue" : "normal";
-  const errors = ha || server ? "No new CRC errors" : delta + " new CRC errors";
+  const write = (line, value, path) =>
+    value == null
+      ? unknown(line)
+      : check(
+          line,
+          value + " ms on path " + path,
+          isSlow(value) ? "issue" : "normal",
+        );
+  const crc = (line, count, portDown) =>
+    portDown
+      ? check(line, "Port Eth1/7 is down", "issue")
+      : count == null
+        ? unknown(line)
+        : count
+          ? check(line, count + " new CRC errors", "issue")
+          : check(line, "No new CRC errors");
+  const ports = (line) => {
+    const a = moment.errors || moment.portDown,
+      b = moment.errorsB || moment.portDownB;
+    if (a || b)
+      return check(
+        line,
+        (moment.portDown || moment.portDownB ? "Port down on " : "Errors on ") +
+          (a ? "SW-01" : "SW-02"),
+        "issue",
+      );
+    if (moment.errors == null || moment.errorsB == null) return unknown(line);
+    return check(line, "Both ports clean");
+  };
+  const gateway = (line, id, up) => {
+    const state = s[id];
+    if (state == null) return unknown(line);
+    return state === "down"
+      ? check(line, id + " is down", "issue")
+      : check(line, up);
+  };
+  const sync = (line) =>
+    s.sync == null
+      ? unknown(line)
+      : s.sync === "in_sync"
+        ? check(line, "Gateways in sync")
+        : check(line, "Sync unavailable", "issue");
+  const lif = (line, node, name) => {
+    const found = telemetry.interfaces.find((x) => x.current_node === node);
+    if (!found) return unknown(line);
+    return found.status === "up"
+      ? check(line, name + " is up")
+      : check(line, name + " is down", "issue");
+  };
+  const storage = (line) =>
+    s.volume_ms == null
+      ? unknown(line)
+      : check(
+          line,
+          s.volume_ms + " ms internally",
+          isSlow(s.volume_ms) ? "issue" : "normal",
+        );
+  const bothLifs = (line) => {
+    const list = telemetry.interfaces;
+    if (!list.length) return unknown(line);
+    return list.every((x) => x.status === "up")
+      ? check(line, "Both LIFs are up")
+      : check(line, "A LIF is down", "issue");
+  };
+  const { probe_a_ms: a, probe_b_ms: b } = s;
   return {
     "files-a":
       phase === 0
-        ? check("Timing writes on A", aTime + " ms on path A", aStatus)
-        : check("Checking path A", "Peer is NA-01", "info"),
+        ? write("Timing writes on A", a, "A")
+        : peer(telemetry, "SW-01", "Checking path A"),
     "files-b":
       phase === 0
-        ? check("Timing writes on B", bTime + " ms on path B")
-        : check("Checking path B", "Peer is NA-02", "info"),
+        ? write("Timing writes on B", b, "B")
+        : peer(telemetry, "SW-02", "Checking path B"),
     primary: check(
       phase === 0 ? "Tracing path A" : "Checking link A",
       "CP-01 to SW-01",
@@ -57,51 +127,53 @@ export function caption(key, phase, ha, telemetry, server) {
       "CP-01 to SW-02",
       "info",
     ),
-    "CP-01": check("Is CP-01 active?", "CP-01 is active"),
-    sync: check(
-      "Checking HA sync",
-      ha ? "Sync unavailable" : "Gateways in sync",
-      haStatus,
-    ),
-    "CP-02": check(
+    "CP-01": gateway("Is CP-01 active?", "CP-01", "CP-01 is " + s["CP-01"]),
+    sync: sync("Checking HA sync"),
+    "CP-02": gateway(
       "Standby ready?",
-      ha ? "CP-02 is down" : "CP-02 on standby",
-      haStatus,
+      "CP-02",
+      s["CP-02"] === "standby" ? "CP-02 on standby" : "CP-02 is " + s["CP-02"],
     ),
     backup: check("Checking link B", "CP-02 to SW-02", "info"),
     alternate: check("Checking link A", "CP-02 to SW-01", "info"),
-    "SW-02": check("Checking CRCs", "No new CRC errors"),
-    "SW-01": check("Checking CRCs", errors, server ? "normal" : aStatus),
-    "NA-01": check("Checking NA-01", "LIF A is up"),
-    "NA-02": check("Checking storage", latency),
-    "station-0": check(
-      "Comparing write times",
-      ha ? "Both paths at 5 ms" : "A: " + aTime + " ms · B: " + bTime + " ms",
-      aStatus,
-    ),
-    "route-1": check(
+    "SW-02": crc("Checking CRCs", moment.errorsB, moment.portDownB),
+    "SW-01": crc("Checking CRCs", moment.errors, moment.portDown),
+    "NA-01": lif("Checking NA-01", "NA-01", "LIF A"),
+    "NA-02": storage("Checking storage"),
+    "station-0":
+      a == null && b == null
+        ? unknown("Comparing write times")
+        : check(
+            "Comparing write times",
+            a === b
+              ? "Both paths at " + a + " ms"
+              : "A: " + ms(a) + " · B: " + ms(b),
+            isSlow(a) || isSlow(b) ? "issue" : "normal",
+          ),
+    "route-1": gateway(
       "Checking roles",
-      ha ? "CP-02 is down" : "CP-01 is active",
-      haStatus,
+      s["CP-02"] === "down" ? "CP-02" : "CP-01",
+      "CP-01 is " + s["CP-01"],
     ),
-    "station-1": check(
-      "Are the gateways in sync?",
-      ha ? "Sync unavailable" : "Gateways in sync",
-      haStatus,
-    ),
-    "route-2": check(
-      "Comparing switch ports",
-      ha || server ? "Both ports clean" : "Errors on SW-01",
-      server ? "normal" : aStatus,
-    ),
-    "station-2": check(
+    "station-1": sync("Are the gateways in sync?"),
+    "route-2": ports("Comparing switch ports"),
+    "station-2": crc(
       "Any new CRC errors?",
-      errors,
-      server ? "normal" : aStatus,
+      moment.errors || moment.errorsB || moment.errors,
+      moment.portDown || moment.portDownB,
     ),
-    "route-3": check("Checking storage paths", "Both LIFs are up"),
-    "station-3": check("Is NetApp slow?", latency),
+    "route-3": bothLifs("Checking storage paths"),
+    "station-3": storage("Is NetApp slow?"),
   }[key];
+}
+// Who is on the other end, as the device itself reported it.
+function peer(telemetry, device, line) {
+  const link = telemetry.lldp.find((x) => x.local === device);
+  return check(
+    line,
+    link ? "Peer is " + link.neighbor : "Neighbor not reported",
+    "info",
+  );
 }
 
 // Pick a side that fits within the canvas and leaves device labels and controls readable.

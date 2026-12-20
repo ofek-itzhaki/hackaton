@@ -18,7 +18,7 @@ root = Path(__file__).resolve().parents[1]
 REPO = "https://gitlab.com/nasa-team/hackaton-simulations.git"
 FIXTURE = root / "backend/tests/fixtures/telemetry.json"
 CASES = ["network", "server", "ha", "port"]
-TIMES = [60, 90, 120, 210]
+TIMES = range(0, 211, 30)
 CALLS = [
     ("servers_compare_writes", {}),
     ("get_cpu_information", {"server_id": "SRV-01"}),

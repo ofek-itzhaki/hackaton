@@ -17,7 +17,7 @@ One FastAPI server (`backend/`), one Next.js app (`frontend/`), SQLite by defaul
 | `make types` | Regenerate the API types after a contract change |
 | `make check` | Lint, tests and build. Must pass before you merge |
 
-Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. The second option of each is not written yet, and the server refuses to start with it and names the file to write.
+Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Live measurements cover servers and switches. Gateways and storage are not connected yet and show as not measured. `llm` is not written yet, and the server refuses to start with it and names the file to write.
 
 ## How an alert becomes a screen
 

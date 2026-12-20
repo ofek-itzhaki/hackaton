@@ -2,7 +2,7 @@
 
 Read [the shared rules](../../../../AGENTS.md) first.
 
-`rules.py` explains a snapshot with fixed rules. It is the offline option and the fallback when the model fails, so keep it working. The model option goes in `investigator.py` and is connected in `service.py`.
+`rules.py` explains a snapshot with fixed rules, and `readings.py` puts its measurements into words. It is the offline option and the fallback when the model fails, so keep it working. The model option goes in `investigator.py` and is connected in `service.py`.
 
 **`investigate`**
 - Yield each `Step` when it happens. The map and the chat show steps as they arrive.

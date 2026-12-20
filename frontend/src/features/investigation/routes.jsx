@@ -1,3 +1,5 @@
+import { ms } from "./measured";
+
 const stops = [
   [70, 168, "Probes", "Impact"],
   [292, 62, "ClusterXL", "Gateways"],
@@ -11,11 +13,24 @@ const rails = [
   "M70 168 H124 Q146 168 160 189 L201 257 Q215 278 240 278 H409 Q430 278 446 257 L495 189 Q510 168 531 168 H582",
 ];
 export function Routes({ ha, snapshot, stage, select, tick, live, pause }) {
+  const errors = snapshot.errors || snapshot.errorsB || snapshot.errors;
   const notes = [
-    snapshot.s.probe_a_ms + " ms",
-    snapshot.down ? "CP-02 down" : "In sync",
-    snapshot.errors === null ? "Baseline" : snapshot.errors + " CRC",
-    "3 ms",
+    ms(snapshot.s.probe_a_ms),
+    snapshot.down
+      ? "CP-02 down"
+      : snapshot.s.sync == null
+        ? "Not measured"
+        : snapshot.s.sync === "in_sync"
+          ? "In sync"
+          : "Not in sync",
+    snapshot.portDown || snapshot.portDownB
+      ? "Port down"
+      : snapshot.phase === "0"
+        ? "Baseline"
+        : errors == null
+          ? "Not measured"
+          : errors + " CRC",
+    ms(snapshot.s.volume_ms),
     snapshot.phase === "1"
       ? ha
         ? "Notify NOC"
@@ -116,7 +131,8 @@ export function Routes({ ha, snapshot, stage, select, tick, live, pause }) {
               textAnchor="middle"
               y="39"
               fill={
-                (i === 1 && snapshot.down) || (i === 2 && snapshot.errors > 0)
+                (i === 1 && snapshot.down) ||
+                (i === 2 && (errors > 0 || notes[2] === "Port down"))
                   ? "#b43428"
                   : "#545962"
               }

@@ -3,66 +3,6 @@ import { ThinkingLoader } from "@/components/ui/thinking-loader";
 import { ThinkingState } from "./thinking-open";
 
 import { LAST_PHASE, phaseAt, phaseRange, REPLAY_MS } from "./replay";
-export function investigationPlan(ha, server) {
-  return [
-    {
-      stage: 0,
-      label: "Comparing write latency",
-      source: "File probes",
-      finding: ha ? "Both paths at 5 ms" : "Path A at 240 ms, path B at 5 ms",
-    },
-    {
-      stage: 1,
-      label: "Checking gateway health",
-      source: "Check Point",
-      finding: ha ? "CP-02 down, CP-01 active" : "Gateways in sync",
-    },
-    {
-      stage: 2,
-      label: "Reading switch counters",
-      source: "Cisco Nexus",
-      finding:
-        ha || server ? "No new CRC errors" : "180 new CRC errors on SW-01",
-    },
-    {
-      stage: 3,
-      label: "Checking storage latency",
-      source: "NetApp",
-      finding: "Internal latency steady at 3 ms",
-    },
-    server
-      ? {
-          stage: 2,
-          label: "Checking host wait",
-          source: "SRV-01",
-          finding: "235 ms waiting locally",
-        }
-      : ha
-        ? {
-            stage: 1,
-            label: "Verifying standby recovery",
-            source: "ClusterXL",
-            finding: "CP-02 synchronized at +90 s",
-          }
-        : {
-            stage: 2,
-            label: "Rechecking port Eth1/7",
-            source: "Cisco Nexus",
-            finding: "No new errors across three samples",
-          },
-    {
-      stage: 4,
-      label: "Preparing the report",
-      source: server ? "SRV-01" : ha ? "Runbook §5" : "Runbook §3",
-      finding: server
-        ? "Review local wait on SRV-01"
-        : ha
-          ? "Confirm standby health with the NOC"
-          : "Inspect both ends of the link",
-    },
-  ];
-}
-
 /**
  * One clock for the map, the routes and Atlas. Without a phase it plays the
  * recording. With a phase it follows a live run: it moves inside that phase,

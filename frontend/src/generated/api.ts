@@ -652,6 +652,12 @@ export interface components {
             marks?: components["schemas"]["Marks"];
             /** Missing */
             missing?: string[];
+            /**
+             * Mode
+             * @default recorded
+             * @enum {string}
+             */
+            mode: "recorded" | "live";
             /** Samples */
             samples: components["schemas"]["Sample"][];
             /** Telemetry Run Id */

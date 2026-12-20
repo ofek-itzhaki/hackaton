@@ -49,10 +49,10 @@ def services(request: Request) -> Services:
     return request.app.state.services
 
 
-async def case_file(deps: Services, incident_id: str) -> tuple[Incident, Snapshot, Report]:
+def case_file(deps: Services, incident_id: str) -> tuple[Incident, Snapshot, Report]:
     """What every screen shows: the stored case, or a first look when nothing is stored yet."""
     incident = deps.incidents.get(incident_id)
     stored = deps.archive.latest(incident_id)
-    snapshot = stored.snapshot if stored else await deps.integrations.snapshot(incident)
+    snapshot = stored.snapshot if stored else deps.integrations.preview(incident)
     report = stored.report if stored else None
     return incident, snapshot, report or deps.agent.report(incident, snapshot)

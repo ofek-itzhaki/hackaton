@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Schema } from "@/lib/api";
+import { integrationKeys } from "../integrations/queries";
+import { topologyKeys } from "../topology/queries";
 import { incidentKeys } from "./queries";
 type EventRow = Schema["Event"];
 
@@ -19,8 +21,19 @@ export function useRunStream(run: Schema["Run"] | undefined, ready: boolean) {
     if (!runId || !incident || !ready) return;
     const key = incidentKeys.events(runId);
     const rows = client.getQueryData<EventRow[]>(key);
-    const refresh = () =>
-      client.invalidateQueries({ queryKey: incidentKeys.case(incident) });
+    const measured = () => {
+      for (const queryKey of [
+        integrationKeys.snapshot(incident),
+        topologyKeys.incident(incident),
+      ])
+        void client.invalidateQueries({ queryKey });
+    };
+    const refresh = () => {
+      measured();
+      return client.invalidateQueries({
+        queryKey: incidentKeys.case(incident),
+      });
+    };
     const terminal = rows
       ?.at(-1)
       ?.type.match(/^investigation\.(completed|failed)$/);
@@ -41,6 +54,8 @@ export function useRunStream(run: Schema["Run"] | undefined, ready: boolean) {
     es.onmessage = (msg) => {
       const event = JSON.parse(msg.data) as EventRow;
       client.setQueryData<EventRow[]>(key, (old) => mergeEvent(old, event));
+      // The first check starts right after the measurements are stored.
+      if (event.type === "agent.thinking" && event.step === 0) measured();
       if (
         ["investigation.completed", "investigation.failed"].includes(event.type)
       ) {

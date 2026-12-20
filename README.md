@@ -102,7 +102,7 @@ make alert CASE=network
 
 | הגדרה | עובד עכשיו | עדיין לפיתוח |
 |---|---|---|
-| `MEASUREMENTS` | `recorded` — מדידות מוקלטות, בלי רשת | `live` — קריאה מהמעבדה |
+| `MEASUREMENTS` | `recorded` — מדידות מוקלטות, בלי רשת. ‏`live` — שרתים ומתגים מהמעבדה | `live` — שערים ואחסון |
 | `AGENT_ENGINE` | `rules` — הסבר לפי כללים קבועים | `llm` — חקירה עם מודל של Anthropic |
 
 כדי להתחיל לעבוד עם המעבדה, שכפלו את [הריפו שלה](https://gitlab.com/nasa-team/hackaton-simulations) ליד התיקייה של Relay. אפשר גם להגדיר את `TELEMETRY_DIR` למיקום אחר.

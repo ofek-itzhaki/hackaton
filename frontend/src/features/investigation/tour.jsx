@@ -17,7 +17,6 @@ import {
   MapOptions,
   Explorer,
   Samples,
-  sampleAt,
   Notes,
   panels,
 } from "./investigation";
@@ -25,18 +24,21 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Separator } from "@/components/ui/separator";
+import {
+  investigationPlan,
+  makeNodes,
+  nextChecks,
+  ownerOf,
+  sampleAt,
+  suspect,
+} from "./measured";
 import { Routes } from "./routes";
 import { useAutoScroll } from "./autoscroll";
 import { AtlasFlight } from "./flight";
 import { SidePanel, MapNotes } from "./SidePanel";
 import { TypedAnswer } from "./TypedAnswer";
 
-import {
-  Activity,
-  ReplyProgress,
-  investigationPlan,
-  useReplay,
-} from "./activity";
+import { Activity, ReplyProgress, useReplay } from "./activity";
 import { ToolCallCard } from "@/components/ui/tool";
 import { ProgressTracker } from "@/components/ui/progress";
 import { MessageActions } from "@/components/ui/message-actions";
@@ -52,28 +54,6 @@ const reportSteps = [
   "Check interface counters",
   "Confirm service recovery",
 ];
-const options = (ha) =>
-  ha
-    ? [
-        [
-          "Check the standby member",
-          "CP-02 is down while CP-01 still forwards traffic.",
-        ],
-        [
-          "Review the sync link",
-          "Sync is unavailable. Its cause is still unknown.",
-        ],
-      ]
-    : [
-        [
-          "Inspect both ends of Eth1/7",
-          "The CRC increase predates the latency spike.",
-        ],
-        [
-          "Review the optical readings",
-          "No transceiver measurements are available yet.",
-        ],
-      ];
 const glyphs = {
   report: "M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h5",
   arrow: "M12 19V5m-6 6 6-6 6 6",
@@ -164,29 +144,9 @@ function DeviceMark({ column }) {
   );
 }
 const vendors = ["Check Point", "Cisco Nexus", "NetApp"];
-const ids = ["CP-01", "CP-02", "SW-01", "SW-02", "NA-01", "NA-02"];
-const layer = (i) => Math.floor(i / 2) + 1;
-function makeNodes({ down, errors }, topology) {
-  const statuses = [
-    "Active",
-    down ? "Down" : "Standby",
-    errors ? "+" + errors + " CRC" : "Healthy",
-    "Healthy",
-    "3 ms",
-    "3 ms",
-  ];
-  return ids.map((id, i) => ({
-    id,
-    facts: topology.devices.find((d) => d.id === id)?.facts ?? {},
-    i,
-    col: layer(i) - 1,
-    bad: (down && i === 1) || (i === 2 && errors > 0),
-    crc: i === 2 ? errors : errors === null ? null : 0,
-    status: statuses[i],
-  }));
-}
 function Canvas({
   ha,
+  first,
   snapshot,
   stage,
   focus,
@@ -325,7 +285,13 @@ function Canvas({
                 >
                   <path data-link="primary" d="M112 84H400" />
                   <path data-link="cross" d="M112 84C296 84 216 320 400 320" />
-                  <path data-link="files-b" d="M400 320H688" />
+                  <path
+                    data-link="files-b"
+                    className={
+                      snapshot.errorsB || snapshot.portDownB ? "fault" : ""
+                    }
+                    d="M400 320H688"
+                  />
                   <path
                     style={{ display: prefs.spares ? undefined : "none" }}
                     className={"spare" + disabled}
@@ -345,7 +311,9 @@ function Canvas({
                   />
                   <path
                     data-link="files-a"
-                    className={snapshot.errors ? "fault" : ""}
+                    className={
+                      snapshot.errors || snapshot.portDown ? "fault" : ""
+                    }
                     d="M400 84H688"
                   />
                   {!!snapshot.errors && !pause && live === 2 && (
@@ -355,19 +323,18 @@ function Canvas({
                 <span className={"pair" + disabled}>
                   {snapshot.down ? "Sync lost" : "HA sync"}
                 </span>
-                {!!snapshot.errors && (
+                {(!!snapshot.errors || snapshot.portDown) && (
                   <button className="faultLabel" onClick={() => select(2, 2)}>
-                    Eth1/7
+                    {devices[2].facts.port ?? "Port"}
                   </button>
                 )}
-                {devices.map(({ id, col, i, bad, status }) => {
+                {devices.map(({ id, col, i, bad, known, status }) => {
                   const highlighted =
                     focus === i || (focus === null && stage === col + 1);
                   return (
                     <DevicePreview
                       key={id}
                       device={devices[i]}
-                      ha={snapshot.down}
                       disabled={!prefs.previews}
                     >
                       <button
@@ -382,7 +349,7 @@ function Canvas({
                         className={
                           "device d" +
                           col +
-                          (bad ? " bad" : "") +
+                          (bad ? " bad" : known ? "" : " unmeasured") +
                           (highlighted ? " selected" : "")
                         }
                       >
@@ -391,14 +358,20 @@ function Canvas({
                           {col > 0 && <i className="jack in" />}
                           {col < 2 && <i className="jack out" />}
                           <span className="health">
-                            {bad ? "!" : <Icon name="check" size={12} />}
+                            {bad ? (
+                              "!"
+                            ) : known ? (
+                              <Icon name="check" size={12} />
+                            ) : (
+                              "?"
+                            )}
                           </span>
                         </span>
                         <strong>{id}</strong>
                         <small>
-                          {col === 1 && !bad
+                          {col === 1 && !bad && known
                             ? "Cisco Nexus"
-                            : col === 2
+                            : col === 2 && known
                               ? "NetApp · " + status
                               : status}
                         </small>
@@ -432,7 +405,11 @@ function Canvas({
       </div>
       <div className={"mapnote" + (live == null ? " timestamp" : "")}>
         {live == null ? (
-          "+" + snapshot.s.t_s + " s"
+          snapshot.measured ? (
+            "+" + snapshot.s.t_s + " s"
+          ) : (
+            "No measurements yet"
+          )
         ) : mode === "network" ? (
           <>
             {prefs.spares && (
@@ -443,7 +420,7 @@ function Canvas({
             )}
           </>
         ) : tick >= 4 ? (
-          "Recheck · " + (snapshot.server ? "SRV-01" : ha ? "CP-02" : "SW-01")
+          "Recheck · " + (first ?? "SW-01")
         ) : (
           "Evidence routes"
         )}
@@ -459,8 +436,10 @@ export default function Tour({
   telemetry,
   topology,
 }) {
-  const ha = incident.scenario === "ha",
-    server = incident.scenario === "server";
+  // What stands out comes from the measurements, never from the incident's label.
+  const first = suspect(telemetry);
+  const ha = telemetry.gateway["CP-02"] === "down",
+    server = first === "SRV-01";
   const chat = useAskAtlas();
   const startRun = useStartRun();
   const [follow, setFollow] = useState(false),
@@ -485,17 +464,16 @@ export default function Tour({
     location.hash = links.incident(incident.id);
   };
   const [sample, changeSample] = useState("1");
-  const snapshot = sampleAt(
-    ha,
-    detail === "snapshot" ? sample : "1",
-    telemetry,
-    server,
-  );
-  const [handoff, setHandoff] = useState({
-    owner: server ? "Server team" : ha ? "NOC" : "Network team",
-    tags: [server ? "SRV-01" : ha ? "CP-02" : "SW-01"],
+  const snapshot = sampleAt(telemetry, detail === "snapshot" ? sample : "1");
+  // The suggestion follows the measurements until the person edits the handoff.
+  const [edited, setEdited] = useState(null);
+  const suggested = {
+    owner: ownerOf(first),
+    tags: first ? [first] : [],
     note: "",
-  });
+  };
+  const handoff = edited ?? suggested;
+  const setHandoff = (next) => setEdited((old) => next(old ?? suggested));
   const composer = useRef();
   const scroll = useRef();
   // Live events drive the screen. The recording plays only when asked to.
@@ -507,7 +485,7 @@ export default function Tour({
   const idle = !replaying && state === "idle";
   const failed = !replaying && state === "failed";
   const plan = replaying
-    ? investigationPlan(ha, server)
+    ? investigationPlan(telemetry)
     : checks
         .filter((c) => c.done)
         .map((c) => ({
@@ -543,21 +521,25 @@ export default function Tour({
     live = replaying ? plan[tick]?.stage : running ? step : undefined,
     devices = makeNodes(snapshot, topology);
   const device = devices[focus],
+    // Empty until a report exists. Nothing is shown in place of a missing finding.
     current = steps[stage],
     context = device?.id || labels[stage];
   const explanation =
-    focus === 3 && !ha && !server
-      ? "No new CRC errors. Writes stayed at 5 ms."
-      : focus === 0 && ha
+    focus === 3 && first === "SW-01" && snapshot.errorsB === 0
+      ? "No new CRC errors." +
+        (snapshot.s.probe_b_ms == null
+          ? ""
+          : " Writes stayed at " + snapshot.s.probe_b_ms + " ms.")
+      : focus === 0 && ha && snapshot.s["CP-01"] === "active"
         ? "Active. There is no standby while CP-02 is down."
-        : current[1];
+        : current?.[1];
   const suggestion =
-    focus === 3 && !ha && !server ? "How does SW-01 compare?" : current[4];
+    focus === 3 && first === "SW-01" ? "How does SW-01 compare?" : current?.[4];
   const title = incident.title;
   // A finding stays hidden until the run has reached it. The summary waits for all.
   const reached = (i) =>
     completed || checks.some((c) => c.step === i && c.done);
-  const known = stage === 0 ? completed : reached(stage);
+  const known = !!current && (stage === 0 ? completed : reached(stage));
   const {
     glide,
     follow: keepUp,
@@ -753,12 +735,14 @@ export default function Tour({
       const named = devices.filter((d) => text.includes(d.id));
       const d = named.find((d) => d.bad) ?? named[0];
       const issue =
-        /down|errors|waiting|240 ms|slowed|lost|unavailable/i.test(p.finding) &&
-        !/^no /i.test(p.finding);
+        p.issue ??
+        (/down|errors|waiting|slowed|lost|unavailable/i.test(p.finding) &&
+          !/^(no |both switch|switches were)/i.test(p.finding));
       return [
         {
           key: "check-" + k,
           anchor: d ? d.i : (home[p.stage] ?? "path"),
+          open: /not (measured|checked)/i.test(p.finding),
           bad: d && p.stage > 0 ? d.bad && issue : issue,
           text: p.finding,
           origin: p.label,
@@ -797,7 +781,7 @@ export default function Tour({
             plan.length;
   return (
     <>
-      <AppBar>
+      <AppBar mode={snapshot.measured ? telemetry.mode : undefined}>
         <a href={links.datacenter(incident.datacenter_id)}>
           {incident.datacenter_id}
         </a>
@@ -811,6 +795,7 @@ export default function Tour({
           <Canvas
             {...{
               ha,
+              first,
               snapshot,
               stage,
               focus,
@@ -875,7 +860,7 @@ export default function Tour({
         >
           {shown === "runs" ? (
             <RunPanel id={incident.id} />
-          ) : shown === "report" && !completed ? (
+          ) : shown === "report" && !(completed && steps.length) ? (
             <EmptyState
               bare
               icon={<Icon name="report" size={20} />}
@@ -891,7 +876,7 @@ export default function Tour({
                   <span>No configuration changes</span>
                 </div>
               </div>
-              <p>{steps[4][1]}</p>
+              <p>{steps.at(-1)[1]}</p>
               <p className="report-recovery">{report.recovery}</p>
               {chosen && (
                 <p className="report-chosen">Selected check · {chosen}</p>
@@ -934,7 +919,6 @@ export default function Tour({
           <div className="agent">
             <AtlasFlight
               telemetry={telemetry}
-              server={server}
               clock={clock}
               phase={phase}
               paused={pause}
@@ -1072,7 +1056,7 @@ export default function Tour({
                   {device ? device.id + " · " + device.status : current[0]}
                 </h2>
                 <p>{explanation}</p>
-                {stage === 0 && (
+                {stage === 0 && first && (
                   <p>
                     Check{" "}
                     <button
@@ -1080,12 +1064,13 @@ export default function Tour({
                       onClick={() =>
                         server
                           ? inspect("sources")
-                          : ha
-                            ? select(1, 1)
-                            : select(2, 2)
+                          : select(
+                              first.startsWith("CP") ? 1 : 2,
+                              devices.find((d) => d.id === first).i,
+                            )
                       }
                     >
-                      {server ? "SRV-01" : ha ? "CP-02" : "SW-01"}
+                      {first}
                     </button>{" "}
                     first.
                   </p>
@@ -1126,21 +1111,14 @@ export default function Tour({
                 {stage === 4 && (
                   <SmartRecommendation
                     title="Next check"
-                    options={(server
-                      ? [
-                          [
-                            "Review SRV-01",
-                            "Compare CPU pressure and local wait.",
-                          ],
-                          ["Compare the probes", "Check the latest latencies."],
-                        ]
-                      : options(ha)
-                    ).map(([label, reason], i) => ({
-                      id: String(i),
-                      label,
-                      reason,
-                      signal: i ? 2 : 3,
-                    }))}
+                    options={nextChecks(telemetry).map(
+                      ([label, reason], i) => ({
+                        id: String(i),
+                        label,
+                        reason,
+                        signal: i ? 2 : 3,
+                      }),
+                    )}
                     onAccept={(o) => choose(o.label)}
                     onUndo={() => choose(null)}
                   />
@@ -1217,7 +1195,7 @@ export default function Tour({
               <div className="suggestions">
                 {[
                   suggestion,
-                  stage === 4 ? "What happened before?" : steps[4][4],
+                  stage === 4 ? "What happened before?" : steps.at(-1)[4],
                 ].map((q) => (
                   <button className="question" key={q} onClick={() => ask(q)}>
                     <Icon name="reply" size={14} />

@@ -9,5 +9,5 @@ router = APIRouter(tags=["agent"])
 @router.post("/chat")
 async def chat(body: ChatRequest, request: Request) -> Answer:
     deps = services(request)
-    _, snapshot, report = await case_file(deps, body.incident_id)
+    _, snapshot, report = case_file(deps, body.incident_id)
     return await deps.agent.chat(body, report, snapshot, deps.topology.build(snapshot))

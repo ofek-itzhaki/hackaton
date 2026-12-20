@@ -898,6 +898,15 @@
             "title": "Missing",
             "type": "array"
           },
+          "mode": {
+            "default": "recorded",
+            "enum": [
+              "recorded",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "samples": {
             "items": {
               "$ref": "#/components/schemas/Sample"

@@ -103,6 +103,8 @@ export type AtlasNote = {
   /** Where the note sits: a device index (0–5), or "path" for the storage path. */
   anchor: number | "path";
   bad: boolean;
+  /** The check could not be made, so this is neither good nor bad. */
+  open?: boolean;
   text: string;
   origin: string;
   pick: () => void;
@@ -137,13 +139,15 @@ export function MapNotes({ notes }: { notes: AtlasNote[] }) {
               type="button"
               key={note.key}
               className="pin-card"
-              data-tone={note.bad ? "issue" : "normal"}
+              data-tone={note.open ? "open" : note.bad ? "issue" : "normal"}
               aria-label={"Atlas note · " + note.origin + " · " + note.text}
               title={[...older.map((o) => o.text), note.origin].join("\n")}
               onClick={note.pick}
             >
               <span className="pin-head">
-                <i aria-hidden="true">{note.bad ? "!" : "✓"}</i>
+                <i aria-hidden="true">
+                  {note.open ? "?" : note.bad ? "!" : "✓"}
+                </i>
                 <b>{note.origin}</b>
               </span>
               <span className="pin-text" dir="auto">

@@ -6,7 +6,7 @@ import { itinerary } from "./replay";
 import { WARP_LANDED, WARP_MS, clearWarp, drawWarp, warpFace } from "./warp";
 
 // Read actual rendered geometry only when the map moves or its layout changes.
-function measure(dock, canvas, ha, telemetry, server) {
+function measure(dock, canvas, ha, telemetry) {
   const box = dock.getBoundingClientRect();
   const center = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
   const small = box.width < 42;
@@ -86,8 +86,7 @@ function measure(dock, canvas, ha, telemetry, server) {
       at,
       reveal,
       phase,
-      speech:
-        key === "home" ? null : caption(key, phase, ha, telemetry, server),
+      speech: key === "home" ? null : caption(key, phase, ha, telemetry),
       point: points[key] ?? home,
     })),
   };
@@ -184,7 +183,6 @@ export function AtlasFlight({
   live,
   ha,
   telemetry,
-  server,
 }) {
   const dock = useRef();
   const avatar = useRef();
@@ -279,7 +277,7 @@ export function AtlasFlight({
       else if (wake != null) timer = setTimeout(draw, Math.max(1, wake - now));
     }
     function refresh() {
-      geometry = measure(slot, canvas, ha, telemetry, server);
+      geometry = measure(slot, canvas, ha, telemetry);
       draw();
     }
     const resize = new ResizeObserver(refresh);
@@ -305,7 +303,7 @@ export function AtlasFlight({
       resize.disconnect();
       reduced.removeEventListener("change", refresh);
     };
-  }, [ha, telemetry, server, clock, phase, paused, done, chatAction]);
+  }, [ha, telemetry, clock, phase, paused, done, chatAction]);
   return (
     <div className="atlas-dock" ref={dock} aria-hidden="true">
       <svg

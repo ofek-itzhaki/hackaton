@@ -2,7 +2,20 @@ import type { ReactNode } from "react";
 import { links } from "@/lib/route";
 
 /** Navigation only. Actions on an incident live next to the chat. */
-export function AppBar({ children }: { children?: ReactNode }) {
+export function AppBar({
+  children,
+  mode,
+}: {
+  children?: ReactNode;
+  /** Where the measurements on this page came from. */
+  mode?: "recorded" | "live";
+}) {
+  const label =
+    mode === "live"
+      ? "Live data"
+      : mode === "recorded"
+        ? "Recorded data"
+        : "Lab data";
   return (
     <header className="appbar">
       <a
@@ -29,7 +42,9 @@ export function AppBar({ children }: { children?: ReactNode }) {
         </nav>
       )}
       <span className="spacer" />
-      <span className="demo">Lab data</span>
+      <span className="demo" data-short={label.split(" ")[0]}>
+        {label}
+      </span>
     </header>
   );
 }

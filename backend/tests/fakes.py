@@ -20,6 +20,9 @@ from app.core.telemetry import Telemetry
 RECORDING = json.loads((Path(__file__).parent / "fixtures/telemetry.json").read_text())
 
 
+LAST_S = max(args["at_s"] for _, args, _ in RECORDING["cases"]["network"])
+
+
 def _key(tool, arguments):
     return tool, json.dumps(arguments, sort_keys=True)
 
@@ -39,7 +42,8 @@ class RecordedTelemetry(Telemetry):
 
         @server.call_tool(validate_input=False)
         async def call(name, arguments):
-            answer = self.answers.get(_key(name, arguments))
+            # Without a time the reading is the present, which is the end of the recording.
+            answer = self.answers.get(_key(name, {"at_s": LAST_S, **arguments}))
             if answer is None:
                 text = f"Not recorded: {name} {arguments}. Add it to scripts/telemetry.py"
                 return CallToolResult(isError=True, content=[TextContent(type="text", text=text)])

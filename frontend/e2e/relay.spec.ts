@@ -236,3 +236,44 @@ test("the chat glides to new messages and respects a reader", async ({
   await page.waitForTimeout(500);
   expect(await left()).toBeGreaterThan(100);
 });
+
+test("an incident opens when its evidence is empty or does not load", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  let broken = true;
+  const answer = (path: string, body: object) =>
+    page.route(path, (route) =>
+      broken
+        ? route.fulfill({ status: 503, json: { detail: "Unavailable" } })
+        : route.fulfill({ json: body }),
+    );
+  await answer("**/api/incidents/INC-0043/report", {
+    incident_id: "INC-0043",
+    status: "pending",
+    findings: [],
+    recovery: "",
+  });
+  await answer("**/api/incidents/INC-0043/snapshot", {
+    mode: "live",
+    telemetry_run_id: "",
+    samples: [],
+    lldp: [],
+    interfaces: [],
+    hosts: {},
+    gateway: {},
+  });
+  await answer("**/api/topology?*", { devices: [], links: [] });
+  await page.goto("/#incident/INC-0043");
+  const notice = page.getByText("Some of the evidence did not load.");
+  await expect(notice).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("No measurements yet")).toBeVisible();
+  broken = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(notice).toHaveCount(0);
+  const device = page.locator('[data-equipment="SW-01"]');
+  await expect(device).toContainText("Not measured");
+  await page.getByLabel("Ask Atlas").fill("Why?");
+  expect(errors).toEqual([]);
+});

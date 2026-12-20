@@ -23,6 +23,10 @@ class TelemetryError(Unavailable):
     """A read failed. The message is safe to show and to give to the model."""
 
 
+class TelemetryReset(TelemetryError):
+    """The source restarted. What was read so far belongs to a run that is gone."""
+
+
 class TelemetrySession:
     def __init__(self, client: ClientSession, tools: list[Tool], run_id: str | None):
         self.client = client
@@ -50,7 +54,7 @@ class TelemetrySession:
         if self.run_id is None:
             self.run_id = result.run_id
         if result.run_id != self.run_id:
-            raise TelemetryError("The telemetry run was reset. Its earlier samples are gone")
+            raise TelemetryReset("The telemetry run was reset. Its earlier samples are gone")
         return result
 
 

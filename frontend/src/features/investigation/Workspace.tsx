@@ -9,6 +9,7 @@ import { incidentQueries } from "../incidents/queries";
 import { integrationQueries } from "../integrations/queries";
 import { KnowledgePanel } from "../knowledge/KnowledgePanel";
 import { topologyQueries } from "../topology/queries";
+import { nothing } from "./measured";
 import Tour from "./tour";
 
 export default function Workspace() {
@@ -39,15 +40,9 @@ function Review({ id, library }: { id: string; library: boolean }) {
   const snapshot = useQuery(integrationQueries.snapshot(id));
   const topology = useQuery(topologyQueries.map(id));
   const investigation = useInvestigation(id);
-  const queries = [incident, report, snapshot, topology];
-  const error = queries.find((q) => q.error)?.error ?? investigation.error;
-  if (
-    !incident.data ||
-    !report.data ||
-    !snapshot.data ||
-    !topology.data ||
-    !investigation.ready
-  )
+  // Only the incident itself is required. The rest fills in when it arrives.
+  const error = incident.error;
+  if (!incident.data)
     return (
       <>
         <AppBar />
@@ -55,9 +50,7 @@ function Review({ id, library }: { id: string; library: boolean }) {
           {error ? (
             <>
               <p role="alert">{error.message}</p>
-              <button onClick={() => queries.forEach((q) => void q.refetch())}>
-                Retry
-              </button>
+              <button onClick={() => void incident.refetch()}>Retry</button>
               <a href={links.home}>Datacenters</a>
             </>
           ) : (
@@ -66,14 +59,36 @@ function Review({ id, library }: { id: string; library: boolean }) {
         </div>
       </>
     );
+  const parts = [report, snapshot, topology];
+  const failed = parts.filter((q) => q.error && !q.data);
+  if (
+    parts.some((q) => q.isPending && !q.error) ||
+    (!investigation.ready && !investigation.error)
+  )
+    return (
+      <>
+        <AppBar />
+        <div className="loading">Loading evidence…</div>
+      </>
+    );
   return (
-    <Tour
-      incident={incident.data satisfies Schema["Incident"]}
-      investigation={investigation}
-      library={library}
-      report={report.data}
-      telemetry={snapshot.data}
-      topology={topology.data}
-    />
+    <>
+      <Tour
+        incident={incident.data satisfies Schema["Incident"]}
+        investigation={investigation}
+        library={library}
+        report={report.data ?? nothing.report(id)}
+        telemetry={snapshot.data ?? nothing.snapshot}
+        topology={topology.data ?? nothing.topology}
+      />
+      {failed.length > 0 && (
+        <div className="partial" role="alert">
+          <span>Some of the evidence did not load.</span>
+          <button onClick={() => failed.forEach((q) => void q.refetch())}>
+            Retry
+          </button>
+        </div>
+      )}
+    </>
   );
 }

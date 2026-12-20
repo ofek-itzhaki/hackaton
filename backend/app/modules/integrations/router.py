@@ -13,4 +13,4 @@ def integrations(request: Request) -> list[Source]:
 
 @router.get("/incidents/{incident_id}/snapshot")
 async def snapshot(request: Request, incident_id: str) -> Snapshot:
-    return (await case_file(services(request), incident_id))[1]
+    return case_file(services(request), incident_id)[1]

@@ -10,7 +10,7 @@ router = APIRouter(tags=["topology"])
 @router.get("/topology")
 async def topology(request: Request, incident_id: str) -> Topology:
     deps = services(request)
-    return deps.topology.build((await case_file(deps, incident_id))[1])
+    return deps.topology.build(case_file(deps, incident_id)[1])
 
 
 @router.get("/devices/{device_id}")

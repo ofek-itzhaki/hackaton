@@ -417,6 +417,9 @@ aside {
 .bad .out {
   background: var(--alert);
 }
+.unmeasured .health {
+  background: var(--muted);
+}
 .bad small,
 .faultLabel,
 .pair.lost {
@@ -1119,7 +1122,7 @@ form:focus-within {
     font-size: 0;
   }
   .demo:after {
-    content: "Demo";
+    content: attr(data-short);
     font-size: 11px;
   }
   .scenario select {
@@ -2068,6 +2071,9 @@ main[data-sheet] {
 .pin-card[data-tone="issue"] .pin-head i {
   background: var(--alert);
 }
+.pin-card[data-tone="open"] .pin-head i {
+  background: var(--muted);
+}
 .pin-text {
   font-size: 12.5px;
   line-height: 1.35;
@@ -2583,4 +2589,27 @@ main[data-sheet] {
     width: 100%;
     border-left: 0;
   }
+}
+
+/* Part of the case did not load. The rest of the screen keeps working. */
+.partial {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+}
+.partial button {
+  min-height: 32px;
+  font-weight: 600;
+  text-decoration: underline;
 }
