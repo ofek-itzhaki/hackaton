@@ -851,6 +851,17 @@
             "title": "Id",
             "type": "string"
           },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -1015,6 +1026,70 @@
         "title": "Match",
         "type": "object"
       },
+      "MonitoringServer": {
+        "properties": {
+          "datacenter_id": {
+            "title": "Datacenter Id",
+            "type": "string"
+          },
+          "loki_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loki Uid"
+          },
+          "mcp_url": {
+            "title": "Mcp Url",
+            "type": "string"
+          },
+          "prometheus_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prometheus Uid"
+          },
+          "tempo_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo Uid"
+          },
+          "token_set": {
+            "title": "Token Set",
+            "type": "boolean"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "mcp_url",
+          "datacenter_id",
+          "token_set"
+        ],
+        "title": "MonitoringServer",
+        "type": "object"
+      },
       "NewConnection": {
         "properties": {
           "kind": {
@@ -1045,6 +1120,73 @@
           "token"
         ],
         "title": "NewConnection",
+        "type": "object"
+      },
+      "NewMonitoringServer": {
+        "properties": {
+          "loki_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loki Uid"
+          },
+          "mcp_url": {
+            "title": "Mcp Url",
+            "type": "string"
+          },
+          "prometheus_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prometheus Uid"
+          },
+          "tempo_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo Uid"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "mcp_url"
+        ],
+        "title": "NewMonitoringServer",
         "type": "object"
       },
       "NextCheck": {
@@ -3170,6 +3312,167 @@
         "summary": "Logs",
         "tags": [
           "integrations"
+        ]
+      }
+    },
+    "/api/monitoring": {
+      "get": {
+        "operationId": "monitoring_api_monitoring_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MonitoringServer"
+                  },
+                  "title": "Response Monitoring Api Monitoring Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Monitoring",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/monitoring/{site}": {
+      "delete": {
+        "operationId": "remove_monitoring_api_monitoring__site__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "title": "Site",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Monitoring",
+        "tags": [
+          "connections"
+        ]
+      },
+      "put": {
+        "operationId": "save_monitoring_api_monitoring__site__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "title": "Site",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMonitoringServer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringServer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Monitoring",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/monitoring/{site}/check": {
+      "post": {
+        "operationId": "check_monitoring_api_monitoring__site__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "title": "Site",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "enum": [
+                      "logs",
+                      "metrics",
+                      "traces"
+                    ],
+                    "type": "string"
+                  },
+                  "title": "Response Check Monitoring Api Monitoring  Site  Check Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Monitoring",
+        "tags": [
+          "connections"
         ]
       }
     },

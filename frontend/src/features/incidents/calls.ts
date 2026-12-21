@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Schema } from "@/lib/api";
+import { play } from "@/lib/sound";
 
 type Incident = Schema["Incident"];
 export type Call = {
@@ -33,7 +34,9 @@ export function useCalls(list: Incident[] | undefined, openId?: string) {
     const fresh = known.current ? newCalls(known.current, list) : [];
     known.current ??= new Set();
     for (const i of list) known.current.add(callKey(i));
-    if (fresh.length) setQueue((old) => [...old, ...fresh]);
+    if (!fresh.length) return;
+    play("fault");
+    setQueue((old) => [...old, ...fresh]);
   }, [list]);
 
   const call = queue[0];
