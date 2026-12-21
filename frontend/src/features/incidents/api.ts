@@ -2,6 +2,13 @@ import { api, unwrap } from "@/lib/api";
 
 export const getIncidents = (signal?: AbortSignal) =>
   unwrap(api.GET("/api/incidents", { signal }));
+export const getAlerts = (incident_id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.GET("/api/incidents/{incident_id}/alerts", {
+      params: { path: { incident_id } },
+      signal,
+    }),
+  );
 export const getReport = (incident_id: string, signal?: AbortSignal) =>
   unwrap(
     api.GET("/api/incidents/{incident_id}/report", {

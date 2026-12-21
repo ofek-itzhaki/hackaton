@@ -18,7 +18,7 @@ from pathlib import Path
 CRC = ("Cisco rising CRC errors", "warning", {"component": "SW-01", "port": "Eth1/7"})
 WRITE = ("Slow storage write", "critical", {"component": "SRV-01", "svc": "files-a"})
 PORT = ("Cisco port down", "critical", {"component": "SW-01", "port": "Eth1/7"})
-# Grafana has no rule for this one yet. See task 1.5. Lost redundancy opens an incident.
+# The lab's HA member rule also reports the affected member directly.
 STANDBY = ("Standby gateway down", "critical", {"component": "CP-02"})
 CASES = {"network": [CRC, WRITE], "server": [WRITE], "port": [PORT], "ha": [STANDBY]}
 LAST = Path(__file__).resolve().parents[1] / ".last-alert.json"
@@ -48,7 +48,13 @@ def main():
             }
         )
     headers = {"Content-Type": "application/json"}
-    if token := os.getenv("WEBHOOK_TOKEN"):
+    token = os.getenv("WEBHOOK_TOKEN")
+    env_file = LAST.with_name(".env")
+    if token is None and env_file.is_file():
+        from dotenv import dotenv_values
+
+        token = dotenv_values(env_file).get("WEBHOOK_TOKEN")
+    if token:
         headers["Authorization"] = "Bearer " + token
     url = f"http://127.0.0.1:{os.getenv('API_PORT', '8010')}/api/webhooks/grafana"
     request = urllib.request.Request(url, json.dumps({"alerts": alerts}).encode(), headers)

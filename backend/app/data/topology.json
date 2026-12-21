@@ -1,0 +1,13 @@
+[
+  {"id":"CP-01","vendor":"Check Point","datacenter_id":"DC-01","path":"shared","role":"gateway","targets":["SW-01","SW-02"]},
+  {"id":"CP-02","vendor":"Check Point","datacenter_id":"DC-01","path":"shared","role":"gateway","targets":["SW-01","SW-02"]},
+  {"id":"SW-01","vendor":"Cisco Nexus","datacenter_id":"DC-01","path":"a","role":"switch","counter":"sw01_crc"},
+  {"id":"SW-02","vendor":"Cisco Nexus","datacenter_id":"DC-01","path":"b","role":"switch","counter":"sw02_crc"},
+  {"id":"NA-01","vendor":"NetApp","datacenter_id":"DC-01","path":"a","role":"storage"},
+  {"id":"NA-02","vendor":"NetApp","datacenter_id":"DC-01","path":"b","role":"storage"},
+  {"id":"SRV-01","vendor":"Linux","datacenter_id":"DC-01","path":"a","role":"host","targets":["SW-01"]},
+  {"id":"SRV-02","vendor":"Linux","datacenter_id":"DC-01","path":"b","role":"host","targets":["SW-02"]},
+  {"id":"CP-HA","vendor":"Check Point","datacenter_id":"DC-01","path":"shared","role":"aggregate"},
+  {"id":"NETAPP-01","vendor":"NetApp","datacenter_id":"DC-01","path":"shared","role":"aggregate"},
+  {"id":"DC-01","vendor":"Cisco Nexus","datacenter_id":"DC-01","path":"shared","role":"aggregate"}
+]
