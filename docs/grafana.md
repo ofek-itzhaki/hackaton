@@ -32,7 +32,7 @@ The backend queries the Grafana datasource proxy for the simulator dashboard's s
 
 ## Follow a log event into an incident
 
-With Loki enabled the backend also delivers classified faults and recoveries, including existing records, through the incident matcher. Open Events on the incident or check `incident_id` in `GET /api/log-events`. The log ID is also the delivery ID in `GET /api/alerts`. The classification confidence is independent of the incident match score.
+With `GRAFANA_URL`, `LOKI_DATASOURCE_UID` and classification (step 3 above) enabled, the backend also delivers classified faults and recoveries, including existing records, through the incident matcher. It delivers up to 25 events per `GRAFANA_POLL_SECONDS`, oldest first. As with Grafana alerts, the event's component must match an ID in `backend/app/data/topology.json` to join a case. Open Events on the incident or check `incident_id` in `GET /api/log-events`. The log ID is also the delivery ID in `GET /api/alerts`. The classification confidence is independent of the incident match score.
 
 A down port, down or failed state, or explicit critical, emergency or alert severity maps to critical. Other fault signals map to warning. The existing severity setting controls which unmatched faults open a case and start an investigation. Warnings can join an open case or wait for a related critical delivery. Informational `other` records stay in the log. A recovery updates the matching signal within its simulator run and leaves incident closure to the operator.
 

@@ -45,6 +45,7 @@ Grafana ─alerts─▶ match ─incident─▶ investigation ─▶ one report
 | Store every alert, list the alerts of an incident | Table and contract ready | `AlertLog` → `incidents/alerts.py` |
 | Store every tool call of an investigation | Table and contract ready | `tool_calls` in `core/archive.py`, `ToolCall` |
 | Match an alert to an incident | Contract and settings ready | `AlertMatcher` → `incidents/matching.py` |
+| Deliver classified simulator log events as alerts | Works with `GRAFANA_URL`, `LOKI_DATASOURCE_UID` and classification set | `LogEventFeed` → `incidents/log_delivery.py`, started in `incidents/polling.py` |
 | The agent loop over the read tools | Clients ready | `agent/investigator.py` |
 | Register a read tool for the model | Works, no tool written yet | `agent/tools/`, `read_tool` in `core/llm.py` |
 | Connect a component to its vendor's MCP server, read it from a vendor tool | Works, no vendor function written yet. Discovery is a lab list | `modules/connections/`, `core/devices.py`, `agent/tools/devices.py` |
