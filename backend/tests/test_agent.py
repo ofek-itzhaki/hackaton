@@ -433,7 +433,10 @@ def test_an_investigation_through_the_api(cfg):
         assert client.post("/api/incidents/INC-0043/next-check").status_code == 200
 
 
-def test_ticket_requires_a_measured_conclusion(cfg, monkeypatch) -> None:
+@pytest.mark.parametrize("lost_response", [False, True])
+def test_ticket_requires_a_measured_conclusion(
+    cfg, monkeypatch, caplog, lost_response: bool
+) -> None:
     from pydantic import SecretStr
 
     cfg.agent_engine = "llm"
@@ -455,6 +458,8 @@ def test_ticket_requires_a_measured_conclusion(cfg, monkeypatch) -> None:
             assert request.url.params["sysparm_query"] == "correlation_id=relay:INC-0043"
             return httpx.Response(200, json={"result": tickets}, request=request)
         tickets.append(json.loads(request.content))
+        if lost_response:
+            raise httpx.ReadTimeout("Response lost after insert")
         return httpx.Response(201, json={"result": {"sys_id": "id"}}, request=request)
 
     with TestClient(create_app(cfg)) as client:
@@ -483,7 +488,8 @@ def test_ticket_requires_a_measured_conclusion(cfg, monkeypatch) -> None:
         cfg.snow_enabled = True
         review("network", "read_samples")
         review("network", "read_samples")
-        assert requests == ["GET", "POST", "GET"]
+        assert requests == ["GET", "POST", "GET"] + (["GET"] if lost_response else [])
+        assert "Ticket delivery" not in caplog.text
         (ticket,) = tickets
         assert ticket["assignment_group"] == "a" * 32
         assert ticket["correlation_id"] == "relay:INC-0043"

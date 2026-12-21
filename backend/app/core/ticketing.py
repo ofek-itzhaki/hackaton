@@ -56,19 +56,25 @@ class Ticketing:
         key = f"{cfg.snow_source}:{report.incident_id}"
         url = f"https://{cfg.snow_instance}.service-now.com/api/now/table/incident"
         headers = {"Authorization": f"Bearer {cfg.snow_token.get_secret_value()}"}
+
+        async def exists(client: httpx.AsyncClient) -> bool:
+            existing = await client.get(
+                url,
+                params={
+                    "sysparm_query": f"correlation_id={key}",
+                    "sysparm_fields": "sys_id",
+                    "sysparm_limit": 1,
+                },
+            )
+            existing.raise_for_status()
+            data = existing.json()
+            if not isinstance(data, dict) or not isinstance(data.get("result"), list):
+                raise ValueError("Invalid incident lookup")
+            return bool(data["result"])
+
         try:
-            async with self.lock, httpx.AsyncClient(headers=headers, timeout=8) as client:
-                existing = await client.get(
-                    url,
-                    params={
-                        "sysparm_query": f"correlation_id={key}",
-                        "sysparm_fields": "sys_id",
-                        "sysparm_limit": 1,
-                    },
-                )
-                existing.raise_for_status()
-                data = existing.json()
-                if not isinstance(data, dict) or data.get("result") != []:
+            async with self.lock, httpx.AsyncClient(headers=headers, timeout=30) as client:
+                if await exists(client):
                     return
                 case = self.incidents.get(report.incident_id)
                 latest = case.latest_run
@@ -76,17 +82,20 @@ class Ticketing:
                     return
                 if latest.status != "completed":
                     return
-                response = await client.post(
-                    url,
-                    json={
-                        "correlation_id": key,
-                        "assignment_group": group,
-                        "short_description": f"[Relay {case.id}] {report.scenario} - {case.title}"[
-                            :160
-                        ],
-                        "description": description(report),
-                    },
-                )
-                response.raise_for_status()
+                payload = {
+                    "correlation_id": key,
+                    "assignment_group": group,
+                    "short_description": f"[Relay {case.id}] {report.scenario} - {case.title}"[
+                        :160
+                    ],
+                    "description": description(report),
+                }
+                try:
+                    response = await client.post(url, json=payload)
+                    response.raise_for_status()
+                except httpx.HTTPError:
+                    # The server may have saved the incident before the response was lost.
+                    if not await exists(client):
+                        log.warning("Ticket delivery unconfirmed for %s", case.id)
         except (httpx.HTTPError, ValueError):
             log.warning("Ticket delivery failed for %s", report.incident_id)
