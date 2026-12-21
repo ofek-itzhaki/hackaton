@@ -55,6 +55,9 @@
 
 | כלי | מקור | תחנה | על מה הוא עונה | מצב |
 |---|---|---|---|---|
+| `read_incident_logs` | Grafana MCP · Loki | השפעה | אילו הודעות הופיעו בשירות או ברכיב הסימולטור עד רגע התקלה | נכתב, `tools/grafana.py` |
+| `read_service_metrics` | Grafana MCP · Mimir | השפעה | האם איסוף המדדים הצליח ומה היה קצב שגיאות HTTP 5xx | נכתב, `tools/grafana.py` |
+| `search_error_traces` | Grafana MCP · Tempo | רשת ושרתים | אילו בקשות כללו שגיאה בשירות שנפגע | נכתב, `tools/grafana.py` |
 | `servers_compare_writes`, ‏`servers_get_status` | מדידות | השפעה | האם שרת אחד איטי או שניהם | קיים בשרת המדידות |
 | `health_summary`, ‏`checkpoint_get_sync`, ‏`checkpoint_get_denies` | מדידות | שערים | האם שער נפל או יצא מסנכרון | קיים בשרת המדידות |
 | `get_nd_fabric_network_analytics`, ‏`get_nd_unified_topology`, ‏`cisco_get_transceiver`, ‏`get_cpu_information` | מדידות | רשת ושרתים | האם העיכוב ברשת או בשרת | קיים בשרת המדידות |
@@ -116,7 +119,7 @@
 | הודעה למודל בין בדיקות | עובד, עם בדיקה | `llm.run(steer=...)` |
 | רישום כלים מקומיים והפיכתם לכלי מודל | עובד, עם בדיקות | `modules/agent/tools/`, ‏`read_tool` ב־`core/llm.py` |
 | הכלים המקומיים עצמם | נכתבו, עם בדיקות | `modules/agent/tools/<source>.py` |
-| החוקר: הנחיה, רשימות מותרות, דיווח למסך | לא נכתב | `modules/agent/investigator.py` |
-| הפיכת הטיוטה לדוח | לא נכתב | `modules/agent/reporting.py` |
+| החוקר: הנחיה, רשימות מותרות, דיווח למסך, הכוונה באמצע, דוח חלקי | עובד, עם בדיקות | `modules/agent/investigator.py` |
+| הפיכת הטיוטה לדוח | גרסה זמנית ב־`Review.report`, עד ש־`reporting.py` ייכתב | `modules/agent/investigator.py` |
 | רשימת האירועים שהמודל קורא ומקבל כ־steer | חוזה מוכן | `AlertLog` ב־`contracts/incidents.py` |
-| שמירת כל קריאה לכלי | טבלה וחוזה מוכנים | `tool_calls` ב־`core/archive.py`, ‏`ToolCall` |
+| שמירת כל קריאה לכלי | עובד | `save_tool_call` ו־`tool_calls` ב־`core/archive.py` |

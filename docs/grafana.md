@@ -1,5 +1,25 @@
 # Grafana alert history in Relay
 
+## Connect Grafana MCP for investigations
+
+1. Run `uv run alembic upgrade head` in `backend/`. Use a stable `CONNECTION_KEY` in the root `.env` when storing a bearer token. Restart the backend after changing settings.
+2. Run the [Grafana MCP server](https://github.com/grafana/mcp-grafana) in Streamable HTTP mode with read-only Grafana permissions. Scope the server credentials and data sources to the intended datacenter. The server itself needs access to Grafana.
+3. In **Devices → Monitoring**, choose **Connect** for the datacenter. Enter the browser URL of Grafana and the MCP endpoint accessible from Relay, for example `https://mcp.example.org/mcp`. The optional token authenticates Relay to MCP. It is distinct from the Grafana polling token. Use TLS for remote connections. Only give trusted operators access to the connection settings.
+4. Supply the Loki, Prometheus-compatible Mimir and Tempo data source UIDs if the server cannot choose a default. Save, then use **Test connection** to list supported read-only tools. This checks the MCP catalog. It does not test individual data source permissions.
+5. With `AGENT_ENGINE=llm` and the investigation model configured, open an incident with a component or service and start a review. Atlas may choose any available signal. The offline rules engine does not call MCP.
+
+Each datacenter has one Grafana endpoint. The browser URL is a link for the operator. Only the MCP endpoint receives tool requests. The three fixed queries use the ten minutes ending at the live impact sample or the incident opening when that sample is unavailable. The model can request 1–30 minutes.
+
+| Signal | Read-only MCP tool | Expected instrumentation |
+|---|---|---|
+| Logs | `query_loki_logs` | Loki label `service_name` matching the incident service, or `relay-simulations` JSON logs with a `component` field |
+| Metrics | `query_prometheus` | Mimir `up` or `http_requests_total` with a `job` label matching the service and a `code` label for HTTP errors |
+| Traces | `search_tempo_traces` | Tempo spans with `resource.service.name` matching the incident service and error status |
+
+Results may be stored with the investigation and sent to its model. Use sanitized telemetry. No matching series, traces or logs is not evidence of recovery.
+
+## Alert ingestion
+
 Relay reads Grafana from the backend. No contact point or notification policy is needed.
 Grafana must expose alert state history at `GET /api/annotations?type=alert&tags=project%3Arelay`.
 This integration reads annotations only. A Grafana installation that stores its history exclusively in Loki needs a different reader.

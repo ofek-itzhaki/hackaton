@@ -43,15 +43,30 @@ def build_services(cfg, db) -> Services:
     llm = LLM(cfg)
     known = knowledge.build(settings=cfg, db=db, embeddings=Embeddings(cfg))
     network = topology.build(settings=cfg)
+    cases = incidents.build(settings=cfg, db=db, topology=network, llm=llm)
+    measured = integrations.build(settings=cfg, telemetry=telemetry)
+    devices = connections.build(settings=cfg, db=db, devices=Devices())
+    archive = Archive(db)
     return Services(
         knowledge=known,
-        incidents=incidents.build(settings=cfg, db=db, topology=network, llm=llm),
-        integrations=integrations.build(settings=cfg, telemetry=telemetry),
+        incidents=cases,
+        integrations=measured,
         log_events=StoredLogEvents(db),
         topology=network,
-        agent=agent.build(settings=cfg, knowledge=known, telemetry=telemetry, llm=llm),
-        connections=connections.build(settings=cfg, db=db, devices=Devices()),
-        archive=Archive(db),
+        agent=agent.build(
+            settings=cfg,
+            knowledge=known,
+            telemetry=telemetry,
+            llm=llm,
+            incidents=cases,
+            archive=archive,
+            topology=network,
+            integrations=measured,
+            logs=read_logs,
+            connections=devices,
+        ),
+        connections=devices,
+        archive=archive,
         telemetry=telemetry,
         llm=llm,
     )
