@@ -11,7 +11,10 @@ export type PlanStep = {
   issue?: boolean;
 };
 
-const NOT_CHECKED = "Not checked";
+// How the server titles a check that found nothing. Reports stored before the
+// Hebrew wording keep the English one.
+const NOT_CHECKED = "לא נבדק";
+const WAS_NOT_CHECKED = [NOT_CHECKED, "Not checked"];
 
 /**
  * The finished checks of a live run. A failed check reads as not checked, and
@@ -28,7 +31,7 @@ export function livePlan(checks: Check[], labels: string[]): PlanStep[] {
       const title = c.title ?? "";
       if (!c.failed)
         return { stage: c.step, label, finding: title, detail: c.detail ?? "" };
-      const finding = title.startsWith(NOT_CHECKED)
+      const finding = WAS_NOT_CHECKED.some((start) => title.startsWith(start))
         ? title
         : NOT_CHECKED + (title ? " · " + title : "");
       return { stage: c.step, label, finding, detail: "", issue: false };

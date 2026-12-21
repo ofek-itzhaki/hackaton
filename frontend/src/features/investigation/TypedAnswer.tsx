@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { direction } from "../knowledge/direction";
+import { Mixed } from "../knowledge/Mixed";
 
 const TICK = 28;
 const EDGE = 14;
@@ -35,11 +37,16 @@ export function TypedAnswer({
     );
     return () => clearInterval(id);
   }, [writing]);
-  if (!writing) return <p dir="auto">{text}</p>;
+  if (!writing)
+    return (
+      <p dir={direction(text)}>
+        <Mixed text={text} />
+      </p>
+    );
   const edge = Math.max(0, shown - EDGE);
   return (
     <p
-      dir="auto"
+      dir={direction(text)}
       className="typing"
       title="Click to show the full answer"
       onClick={() => setShown(text.length)}

@@ -8,6 +8,8 @@ import { ReplyProgress } from "./activity";
 import { LogLines } from "./LogLines";
 import { TypedAnswer } from "./TypedAnswer";
 import { deliver, settle, type Thread } from "./thread";
+import { direction } from "../knowledge/direction";
+import { Mixed } from "../knowledge/Mixed";
 
 function Sources({
   sources,
@@ -71,7 +73,9 @@ export function Conversation({
       {messages.map((m, i) =>
         m.q !== undefined ? (
           <div className="bubble" key={i} data-still={i < before || undefined}>
-            <div dir="auto">{m.q}</div>
+            <div dir={direction(m.q)}>
+              <Mixed text={m.q} />
+            </div>
           </div>
         ) : (
           <div key={i} data-still={i < before || undefined}>

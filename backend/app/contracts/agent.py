@@ -1,3 +1,4 @@
+import re
 from collections.abc import AsyncIterator, Callable
 from typing import Literal, Protocol
 
@@ -6,6 +7,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from .incidents import Incident, Scenario, StoredAlert
 from .integrations import LogEntry, Snapshot
 from .topology import Topology
+
+HEBREW = re.compile("[\u0590-\u05ff]")
 
 
 class ChatRequest(BaseModel):
@@ -100,7 +103,12 @@ class Report(BaseModel):
         candidates = [*self.recommendations, self.recovery if self.checks is not None else ""]
         if self.next_check:
             candidates.append(self.next_check.label)
-        candidates += [f"Check by hand: {item.strip().rstrip('.')}." for item in self.missing]
+        # An item written in Hebrew gets a Hebrew lead, so the line reads in one direction.
+        candidates += [
+            f"{'לבדוק ידנית' if HEBREW.search(item) else 'Check by hand'}: "
+            f"{item.strip().rstrip('.')}."
+            for item in self.missing
+        ]
         candidates += [
             "Confirm that the service recovered before you close the incident.",
             "Confirm the cause with the owning team. Until then it is a suspicion.",

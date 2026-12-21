@@ -1,5 +1,6 @@
 import { Button, Pressable } from "@/components/ui/button";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { direction } from "../knowledge/direction";
 
 /** The report, or what Atlas used, slides in next to the chat. */
 export function SidePanel({
@@ -134,7 +135,7 @@ export function MapNotes({
                 </i>
                 <b>{note.origin}</b>
               </span>
-              <span className="pin-text" dir="auto">
+              <span className="pin-text" dir={direction(note.text)}>
                 {note.text}
               </span>
               <span className="pin-sweep" aria-hidden="true" />

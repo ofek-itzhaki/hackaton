@@ -40,7 +40,7 @@ it("shows a failed check as not checked, never as a fault", () => {
       "Not checked · The telemetry service is unavailable",
       false,
     ],
-    ["Storage", "Not checked · Errors rejected", false],
+    ["Storage", "לא נבדק · Errors rejected", false],
   ]);
   expect(reachedStation(checks, 2)).toBe(true);
   // Storage only failed, so it was not reached.
