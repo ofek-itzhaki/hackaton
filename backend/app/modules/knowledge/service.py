@@ -1,19 +1,24 @@
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import Connection, Engine, delete, func, insert, select
+import sqlite_vec
+from sqlalchemy import Connection, Engine, delete, func, insert, select, update
 
 from app.contracts.knowledge import Document, KnowledgeProvider, Match, Search
 from app.core.config import Settings
+from app.core.embeddings import EmbeddingError, Embeddings
 from app.core.errors import NotFound
 from app.data import folder
 from app.modules.knowledge.models import documents, sections
 
 HEADING = re.compile(r"^#{1,6}\s+(.+?)[\s#]*$")
 FENCE = ("```", "~~~")
+# The start of a section is what it is embedded by. Keeps a request within the model's input.
+EMBEDDED_CHARS = 6000
 
 
 def split(name: str, text: str) -> list[tuple[str | None, str]]:
@@ -64,8 +69,9 @@ def _words(text: str) -> set[str]:
 
 
 class KnowledgeService:
-    def __init__(self, db: Engine):
+    def __init__(self, db: Engine, embeddings: Embeddings):
         self.db = db
+        self.embeddings = embeddings
 
     def seed(self) -> None:
         with self.db.begin() as conn:
@@ -101,22 +107,68 @@ class KnowledgeService:
                     documents.c.scope,
                     func.length(documents.c.content).label("size"),
                     SECTION_COUNT,
+                    documents.c.embedding,
                 ).order_by(documents.c.name)
             ).mappings()
             return [Document(**r) for r in rows]
 
     def upload(self, name: str, scope: str, content: str) -> Document:
         key = uuid4().hex
+        state = "pending" if self.embeddings.configured else "not_embedded"
         with self.db.begin() as c:
-            c.execute(insert(documents).values(id=key, name=name, scope=scope, content=content))
+            c.execute(
+                insert(documents).values(
+                    id=key, name=name, scope=scope, content=content, embedding=state
+                )
+            )
             parts = _add_sections(c, key, name, content)
-        return Document(id=key, name=name, scope=scope, size=len(content), sections=parts)
+        return Document(
+            id=key, name=name, scope=scope, size=len(content), sections=parts, embedding=state
+        )
 
     def delete(self, document_id: str) -> None:
         with self.db.begin() as c:
             c.execute(delete(sections).where(sections.c.document_id == document_id))
             if not c.execute(delete(documents).where(documents.c.id == document_id)).rowcount:
                 raise NotFound(document_id)
+
+    def waiting(self) -> list[str]:
+        unready = documents.c.embedding != "ready"
+        with self.db.begin() as c:
+            if not self.embeddings.configured:
+                # Pending when the key was removed. Nothing will embed it now.
+                stuck = documents.c.embedding == "pending"
+                c.execute(update(documents).where(stuck).values(embedding="not_embedded"))
+                return []
+            ids = list(c.scalars(select(documents.c.id).where(unready)))
+            c.execute(update(documents).where(unready).values(embedding="pending"))
+        return ids
+
+    def embed(self, document_id: str) -> None:
+        with self.db.connect() as c:
+            rows = c.execute(
+                select(sections.c.id, sections.c.heading, sections.c.content)
+                .where(sections.c.document_id == document_id)
+                .order_by(sections.c.position)
+            ).all()
+        texts = [f"{r.heading or ''}\n\n{r.content}".strip()[:EMBEDDED_CHARS] for r in rows]
+        try:
+            vectors, state = self.embeddings.embed(texts), "ready"
+        except EmbeddingError:
+            logging.warning("Embedding document %s failed", document_id, exc_info=True)
+            vectors, state = [None] * len(rows), "failed"
+        # A document deleted meanwhile has no rows left to update.
+        with self.db.begin() as c:
+            for row, vector in zip(rows, vectors, strict=True):
+                if vector is not None:
+                    c.execute(
+                        update(sections)
+                        .where(sections.c.id == row.id)
+                        .values(vector=sqlite_vec.serialize_float32(vector))
+                    )
+            c.execute(
+                update(documents).where(documents.c.id == document_id).values(embedding=state)
+            )
 
     def search(self, query: Search) -> list[Match]:
         terms = _words(query.query)
@@ -131,6 +183,7 @@ class KnowledgeService:
                     documents.c.scope,
                     func.length(documents.c.content).label("size"),
                     SECTION_COUNT,
+                    documents.c.embedding,
                     sections.c.id.label("section"),
                     sections.c.heading,
                     sections.c.content,
@@ -149,5 +202,5 @@ class KnowledgeService:
         return [m for _, m in sorted(results, key=lambda item: -item[0])[:5]]
 
 
-def build(*, settings: Settings, db: Engine) -> KnowledgeProvider:
-    return KnowledgeService(db)
+def build(*, settings: Settings, db: Engine, embeddings: Embeddings) -> KnowledgeProvider:
+    return KnowledgeService(db, embeddings)

@@ -1,11 +1,16 @@
 """Documents become sections, and search returns the section a word is in."""
 
+import httpx
 import pytest
+from fakes import scripted_embeddings
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import func, insert, select
 
 from app.contracts.knowledge import Search
+from app.core import dependencies
 from app.core.database import database, metadata
+from app.core.embeddings import EmbeddingError, Embeddings
 from app.main import create_app
 from app.modules.knowledge.models import documents, sections
 from app.modules.knowledge.service import build
@@ -24,8 +29,25 @@ Check the transceiver on SW-01 Eth1/7 before anyone travels.
 def knowledge(cfg):
     db = database(cfg)
     metadata.create_all(db)
-    yield build(settings=cfg, db=db)
+    yield build(settings=cfg, db=db, embeddings=Embeddings(cfg))
     db.dispose()
+
+
+def embedded(cfg, status=200):
+    """A knowledge service with a key, and the embedding requests it sent."""
+    embeddings, requests = scripted_embeddings(cfg, status)
+    db = database(cfg)
+    metadata.create_all(db)
+    return build(settings=cfg, db=db, embeddings=embeddings), requests
+
+
+def vectors(knowledge, document_id):
+    with knowledge.db.connect() as c:
+        return c.scalar(
+            select(func.count())
+            .where(sections.c.document_id == document_id)
+            .where(sections.c.vector.is_not(None))
+        )
 
 
 @pytest.fixture
@@ -82,3 +104,72 @@ def test_documents_stored_before_sections_are_split_at_start(knowledge, cfg):
     runbook = next(d for d in knowledge.list() if d.id == "runbook")
     assert runbook.sections == 6
     db.dispose()
+
+
+def test_without_a_key_documents_are_split_and_not_embedded(knowledge):
+    added = knowledge.upload("handoff.md", "global", HANDOFF)
+    assert (added.sections, added.embedding) == (2, "not_embedded")
+    assert knowledge.waiting() == []
+    assert vectors(knowledge, added.id) == 0
+
+
+def test_each_section_gets_a_vector(cfg):
+    knowledge, requests = embedded(cfg)
+    added = knowledge.upload("handoff.md", "global", HANDOFF)
+    assert added.embedding == "pending"
+    knowledge.embed(added.id)
+    assert next(d for d in knowledge.list() if d.id == added.id).embedding == "ready"
+    assert vectors(knowledge, added.id) == 2
+    assert requests[-1]["model"] == "text-embedding-3-small"
+    assert requests[-1]["input"][1].startswith("Optics\n\nCheck the transceiver")
+
+
+def test_a_failed_embedding_keeps_the_document(cfg):
+    knowledge, _ = embedded(cfg, status=503)
+    added = knowledge.upload("handoff.md", "global", HANDOFF)
+    knowledge.embed(added.id)
+    stored = next(d for d in knowledge.list() if d.id == added.id)
+    assert (stored.embedding, stored.sections) == ("failed", 2)
+    assert vectors(knowledge, added.id) == 0
+    # Retried at the next start.
+    assert added.id in knowledge.waiting()
+
+
+def test_upload_answers_before_the_vectors_are_made(cfg, monkeypatch):
+    embeddings, _ = scripted_embeddings(cfg)
+    monkeypatch.setattr(dependencies, "Embeddings", lambda _cfg: embeddings)
+    with TestClient(create_app(cfg)) as client:
+        # The starter documents are embedded at start, beside the server.
+        client.app.state.embedding.join(timeout=10)
+        docs = "/api/knowledge/documents"
+        added = client.post(docs, files={"file": ("handoff.md", HANDOFF)}).json()
+        assert added["embedding"] == "pending"
+        states = {d["name"]: d["embedding"] for d in client.get(docs).json()}
+    assert states == {
+        "handoff.md": "ready",
+        "runbook.md": "ready",
+        "history.json": "ready",
+        "mapping.csv": "ready",
+    }
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        (httpx.Response(401, json={}), "Set EMBEDDING_API_KEY"),
+        (httpx.Response(500, text="secret-test-key echoed"), "refused the request"),
+        (httpx.Response(200, json={"data": []}), "unreadable answer"),
+        (httpx.ConnectError("down"), "unavailable"),
+    ],
+)
+def test_embedding_failures_are_safe_to_show(cfg, answer, message):
+    def respond(request):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    keyed = cfg.model_copy(update={"embedding_api_key": SecretStr("secret-test-key")})
+    embeddings = Embeddings(keyed, transport=httpx.MockTransport(respond))
+    with pytest.raises(EmbeddingError, match=message) as failure:
+        embeddings.embed(["text"])
+    assert "secret-test-key" not in str(failure.value)

@@ -17,7 +17,7 @@ demo = "--demo" in sys.argv
 # A reload stops a running review, so the demo does not watch files.
 reload = [] if demo else ["--reload", "--reload-dir", "app"]
 if demo:
-    env |= {"MEASUREMENTS": "recorded", "AGENT_ENGINE": "rules"}
+    env |= {"MEASUREMENTS": "recorded", "AGENT_ENGINE": "rules", "EMBEDDING_API_KEY": ""}
     env["DATABASE_URL"] = f"sqlite:///{root}/backend/relay.db"
 
 

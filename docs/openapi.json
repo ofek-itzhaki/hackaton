@@ -230,6 +230,16 @@
       },
       "Document": {
         "properties": {
+          "embedding": {
+            "enum": [
+              "pending",
+              "ready",
+              "failed",
+              "not_embedded"
+            ],
+            "title": "Embedding",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -256,7 +266,8 @@
           "name",
           "scope",
           "size",
-          "sections"
+          "sections",
+          "embedding"
         ],
         "title": "Document",
         "type": "object"
@@ -675,6 +686,16 @@
       },
       "Match": {
         "properties": {
+          "embedding": {
+            "enum": [
+              "pending",
+              "ready",
+              "failed",
+              "not_embedded"
+            ],
+            "title": "Embedding",
+            "type": "string"
+          },
           "excerpt": {
             "title": "Excerpt",
             "type": "string"
@@ -728,6 +749,7 @@
           "scope",
           "size",
           "sections",
+          "embedding",
           "excerpt"
         ],
         "title": "Match",

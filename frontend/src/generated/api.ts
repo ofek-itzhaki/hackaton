@@ -473,6 +473,11 @@ export interface components {
         };
         /** Document */
         Document: {
+            /**
+             * Embedding
+             * @enum {string}
+             */
+            embedding: "pending" | "ready" | "failed" | "not_embedded";
             /** Id */
             id: string;
             /** Name */
@@ -626,6 +631,11 @@ export interface components {
         };
         /** Match */
         Match: {
+            /**
+             * Embedding
+             * @enum {string}
+             */
+            embedding: "pending" | "ready" | "failed" | "not_embedded";
             /** Excerpt */
             excerpt: string;
             /** Heading */

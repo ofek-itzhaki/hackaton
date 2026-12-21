@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
+
+# pending: vectors are being made. not_embedded: no key, so search matches words only.
+EmbeddingState = Literal["pending", "ready", "failed", "not_embedded"]
 
 
 class Document(BaseModel):
@@ -11,6 +14,7 @@ class Document(BaseModel):
     scope: str
     size: int
     sections: int
+    embedding: EmbeddingState
 
 
 class Match(Document):
@@ -34,3 +38,11 @@ class KnowledgeProvider(Protocol):
     def search(self, query: Search) -> list[Match]: ...
     def upload(self, name: str, scope: str, content: str) -> Document: ...
     def delete(self, document_id: str) -> None: ...
+
+    def waiting(self) -> list[str]:
+        """Marks the documents without vectors as pending and returns them, if a key is set."""
+        ...
+
+    def embed(self, document_id: str) -> None:
+        """Stores a vector for each section. Marks the document ready, or failed."""
+        ...

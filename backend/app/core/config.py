@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     agent_max_turns: int = Field(default=12, ge=1, le=40)
     agent_timeout_s: float = Field(default=90, gt=0, le=600)
 
+    # Search by meaning in the documents. Without a key, search matches words only.
+    embedding_api_key: SecretStr | None = None
+    embedding_model: str = "text-embedding-3-small"
+
     # An alert of this severity opens an incident. The others are stored for the agent to read.
     incident_severity: str = "critical"
     # An alert joins an incident when the match is at least this sure. The age is measured
