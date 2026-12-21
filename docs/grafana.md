@@ -48,7 +48,15 @@ Set the rule labels `project=relay`, `component` and `severity`. The component m
 
 The backend queries the Grafana datasource proxy for the simulator dashboard's six event kinds (`anomaly`, `syslog`, `journal`, `pressure`, `ha_event`, `ems`). Only simulated `relay.v1` records from the four lab sources qualify. The first poll covers the last hour with a one-minute overlap. Later polls resume from `log_cursors`, advancing only after the events are saved. Replayed records keep their original classification. Raw lines, arbitrary labels, run IDs and timestamps are excluded from the classifier request. It receives source, component, kind and selected structured fields such as state, port, metric and value.
 
-`log_events` holds pending work and results. With classification disabled, events stay pending until enabled. Each classification yields a category (network, host, gateway, storage, recovery or other) and confidence. A failed request retries after 30, 60, 120 and 240 seconds. Five failed attempts leave the event marked `failed`. A worker crash releases the claim after one minute and may repeat a model call. Events are retained until explicitly removed. These classifications do not open or resolve incidents. Grafana alert history remains the input for that workflow.
+`log_events` holds pending work and results. With classification disabled, events stay pending until enabled. Each classification yields a category (network, host, gateway, storage, recovery or other) and confidence. A failed request retries after 30, 60, 120 and 240 seconds. Five failed attempts leave the event marked `failed`. A worker crash releases the claim after one minute and may repeat a model call. Events are retained until explicitly removed.
+
+## Follow a log event into an incident
+
+With `GRAFANA_URL`, `LOKI_DATASOURCE_UID` and classification (step 3 above) enabled, the backend also delivers classified faults and recoveries, including existing records, through the incident matcher. It delivers up to 25 events per `GRAFANA_POLL_SECONDS`, oldest first. As with Grafana alerts, the event's component must match an ID in `backend/app/data/topology.json` to join a case. Open Events on the incident or check `incident_id` in `GET /api/log-events`. The log ID is also the delivery ID in `GET /api/alerts`. The classification confidence is independent of the incident match score.
+
+A down port, down or failed state, or explicit critical, emergency or alert severity maps to critical. Other fault signals map to warning. The existing severity setting controls which unmatched faults open a case and start an investigation. Warnings can join an open case or wait for a related critical delivery. Informational `other` records stay in the log. A recovery updates the matching signal within its simulator run and leaves incident closure to the operator.
+
+Simulator lab rules use physical component names. Relay maps ciscowin01/02 to SRV-01/02 and netapp1/2 to NA-01/02. The original name remains in `lab_component`. When both sides identify a simulator run, different runs cannot match. The same run alone is insufficient to match two faults.
 
 ## Read events for correlation
 

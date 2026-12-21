@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from app.contracts.incidents import (
     Alert,
     AlertMatch,
+    ClassifiedAlert,
     Datacenter,
     Event,
     Incident,
@@ -23,7 +24,7 @@ from app.core.config import Settings
 from app.core.errors import NotFound
 from app.core.llm import LLM
 from app.data import frames
-from app.modules.incidents.alerts import current_alerts, recent, store_alert
+from app.modules.incidents.alerts import current_alerts, link_recovery, recent, store_alert
 from app.modules.incidents.matching import Matcher, age, instant
 from app.modules.incidents.models import (
     alerts,
@@ -209,8 +210,6 @@ class IncidentService:
             )
         )
         c.execute(update(alerts).where(alerts.c.id == key).values(incident_id=incident_id))
-        case = c.execute(select(incidents).where(incidents.c.id == incident_id)).mappings().one()
-        self._attach_recent(c, Incident(**case), now)
         return incident_id
 
     def receive(self, batch: list[Alert]) -> list[tuple[Run, bool]]:
@@ -221,7 +220,11 @@ class IncidentService:
             for alert in sorted(
                 batch,
                 key=lambda a: (
-                    a.changed_at if isinstance(a, PolledAlert) else "",
+                    a.changed_at
+                    if isinstance(a, PolledAlert)
+                    else a.startsAt
+                    if isinstance(a, ClassifiedAlert)
+                    else "",
                     a.status == "resolved",
                     a.labels.get("severity") != self.settings.incident_severity,
                 ),
@@ -230,12 +233,14 @@ class IncidentService:
                     datetime.fromisoformat(alert.changed_at)
                     if isinstance(alert, PolledAlert)
                     else instant(alert.startsAt)
-                    if alert.status == "firing"
+                    if alert.status == "firing" or isinstance(alert, ClassifiedAlert)
                     else now
                 )
                 key, incident_id, fresh = store_alert(c, alert, now)
                 if fresh and not incident_id and alert.status == "firing":
                     incident_id = self._match_or_open(c, alert, at, key)
+                    if isinstance(alert, ClassifiedAlert):
+                        link_recovery(c, alert, incident_id)
                 if fresh and incident_id:
                     c.execute(
                         update(alerts).where(alerts.c.id == key).values(incident_id=incident_id)
@@ -249,6 +254,17 @@ class IncidentService:
                         )
                         .values(last_alert_at=at.isoformat())
                     )
+                    if (
+                        alert.status == "firing"
+                        and "incident_id" not in alert.labels
+                        and alert.labels.get("severity") == self.settings.incident_severity
+                    ):
+                        case = (
+                            c.execute(select(incidents).where(incidents.c.id == incident_id))
+                            .mappings()
+                            .one()
+                        )
+                        self._attach_recent(c, Incident(**case), at)
                 if not incident_id:
                     continue
                 explicit = "incident_id" in alert.labels
@@ -324,6 +340,17 @@ class IncidentService:
             if not c.scalar(select(incidents.c.id).where(incidents.c.id == incident_id)):
                 raise NotFound(incident_id)
             return current_alerts(c, incident_id)
+
+    def delivered(self, ids: list[str]) -> dict[str, str | None]:
+        found = {}
+        with self.db.connect() as c:
+            # Keep each query under the bound parameter limit of SQLite.
+            for i in range(0, len(ids), 500):
+                query = select(alerts.c.id, alerts.c.incident_id).where(
+                    alerts.c.id.in_(ids[i : i + 500])
+                )
+                found.update({row.id: row.incident_id for row in c.execute(query)})
+        return found
 
     def close_interrupted(self):
         """Background tasks do not survive a restart. Do not leave their runs open."""

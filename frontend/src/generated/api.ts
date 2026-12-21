@@ -865,6 +865,8 @@ export interface components {
             };
             /** Id */
             id: string;
+            /** Incident Id */
+            incident_id?: string | null;
             /** Kind */
             kind: string;
             /** Observed At */
