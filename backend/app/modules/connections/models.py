@@ -7,7 +7,7 @@ monitoring_servers = Table(
     metadata,
     Column("datacenter_id", ForeignKey("datacenters.id"), primary_key=True),
     Column("url", String(2000), nullable=False),
-    Column("mcp_url", String(2000), nullable=False),
+    Column("mcp_url", String(2000)),
     Column("token", Text),
     Column("loki_uid", String(40)),
     Column("prometheus_uid", String(40)),

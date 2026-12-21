@@ -20,7 +20,7 @@ if demo:
     env |= {
         "MEASUREMENTS": "recorded",
         "AGENT_ENGINE": "rules",
-        "GRAFANA_URL": "",
+        "GRAFANA_POLLING": "false",
         "EMBEDDING_API_KEY": "",
     }
     env["DATABASE_URL"] = f"sqlite:///{root}/backend/relay.db"

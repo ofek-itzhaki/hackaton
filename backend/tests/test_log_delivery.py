@@ -156,8 +156,7 @@ async def test_polling_delivers_classified_events_to_incident_events(cfg):
     at = datetime.now(UTC)
     live = cfg.model_copy(
         update={
-            "grafana_url": "http://grafana",
-            "loki_datasource_uid": "loki",
+            "grafana_polling": True,
             "grafana_poll_seconds": 1,
         }
     )
@@ -167,6 +166,8 @@ async def test_polling_delivers_classified_events_to_incident_events(cfg):
 
     with TestClient(create_app(cfg)) as api:
         add(api, "one", "network", at, severity="critical")
+        server = {"url": "http://grafana", "loki_uid": "loki"}
+        api.put("/api/monitoring/DC-01", json=server).raise_for_status()
         deps = api.app.state.services
         async with poll_alerts(live, api.app.state.db, deps, no_changes):
             for _ in range(50):
