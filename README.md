@@ -37,7 +37,7 @@ Explain each step to me in plain Hebrew, in one or two lines.
 1. Check what is installed: git, make, uv, Node.js 22 or 24, and pnpm 10. Show me the result as a short list.
    For each missing tool, tell me the install command for my system and wait for my OK before you run it.
    Never use sudo without asking. On Windows, work inside WSL and tell me if WSL is missing.
-2. Clone https://gitlab.com/nasa-team/hackaton.git into this folder and work inside it.
+2. Clone https://github.com/ofek-itzhaki/hackaton.git into this folder and work inside it.
    If git asks me to sign in, stop and tell me exactly what to do.
 3. Read README.md and AGENTS.md before you run anything.
 4. Run `make setup`. It installs the dependencies and creates the database tables in backend/relay.db.

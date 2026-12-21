@@ -52,6 +52,6 @@ Then open `/ui` at 1440 px and 390 px. Reach the control with Tab and see the bl
 
 ## Never
 
-- Never add a CSS file, a colour value or a one-off size such as `w-[13px]`. If the design needs a new value, add it to `globals.css` and to `DESIGN.md` in the same change, and say so in the merge request.
+- Never add a CSS file, a colour value or a one-off size such as `w-[13px]`. If the design needs a new value, add it to `globals.css` and to `DESIGN.md` in the same change, and say so in the pull request.
 - Never add `eslint-disable` to pass the control rules. The rule says which component to use.
 - Never restyle a shared control from a feature with a long `className`. Add a variant here.

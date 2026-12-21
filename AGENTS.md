@@ -110,7 +110,7 @@ Own the feature, not a folder. Change every file it needs, in this order:
 
 ## Branches and merging
 
-Nobody commits on `main`, person or agent. Every change reaches it through a branch and a merge request.
+Nobody commits on `main`, person or agent. Every change reaches it through a branch and a pull request.
 
 **Start**
 
@@ -134,18 +134,19 @@ git switch -c <area>/<what-changes> origin/main    # alerts/group-by-site, repor
 ```sh
 git fetch origin && git rebase origin/main    # only while the branch is yours alone
 make check                                     # and make e2e if a screen changed
-git push -u origin HEAD -o merge_request.create -o merge_request.target=main
+git push -u origin HEAD
+gh pr create --base main --fill
 ```
 
 - Run `make check` after the rebase, not before. The merged result is what has to pass.
 - After someone else pulled your branch, merge `origin/main` into it and do not rebase. Force-push only your own branch, and only with `--force-with-lease`.
 - Never push to `main`, never force-push it, and never use `--no-verify`.
 
-**Merge request**
+**Pull request**
 
 - The description says what the person on call sees now, how to try it in the browser, and what was not checked.
-- The pipeline in `.gitlab-ci.yml` runs `make setup`, `make check` and `make types` on every merge request. A red pipeline is not merged. Fix it on the branch.
-- An agent opens the merge request and stops. A person tries the change and merges it once the pipeline is green, then deletes the branch.
+- The workflow in `.github/workflows/check.yml` runs `make setup`, `make check` and `make types` on every pull request. A red check is not merged. Fix it on the branch.
+- An agent opens the pull request and stops. A person tries the change and merges it once the check is green, then deletes the branch.
 - Get a second person to look first when the change touches `contracts/`, `core/`, a migration or `tour.jsx`, since everyone builds on them.
 - Start the next task from a fresh `origin/main`, not from the previous branch.
 
