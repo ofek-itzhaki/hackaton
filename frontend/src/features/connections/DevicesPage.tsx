@@ -51,17 +51,17 @@ export function DevicesPage() {
         <Tabs value={tab} onValueChange={setTab} className="gap-6">
           <TabsList variant="line" aria-label="Connections">
             <TabsTrigger value="components">Components</TabsTrigger>
-            <TabsTrigger value="topology">Topology</TabsTrigger>
             <TabsTrigger value="monitoring">Monitoring</TabsTrigger>
+            <TabsTrigger value="topology">Topology</TabsTrigger>
           </TabsList>
           <TabsContent value="components">
             <Components />
           </TabsContent>
-          <TabsContent value="topology">
-            <LabTopology />
-          </TabsContent>
           <TabsContent value="monitoring">
             <Monitoring />
+          </TabsContent>
+          <TabsContent value="topology">
+            <LabTopology />
           </TabsContent>
         </Tabs>
       </div>
