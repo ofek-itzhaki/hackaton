@@ -4,8 +4,8 @@ To add a function, copy one below, give it a name that says what it reads, set `
 the tool's name on the MCP server and describe it for the model. The rules are in devices.py.
 Then add the name to docs/architecture.md.
 
-The MCP server is in mcp-servers/cisco. It reads the lab's components API, which keeps no
-history, so every function reads now.
+The MCP server is cisco_mcp/ in the simulator repository. It reads the lab's components API,
+which keeps no history, so every function reads now.
 """
 
 from app.modules.agent.tools.devices import DeviceInput, Vendor

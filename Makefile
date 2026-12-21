@@ -35,7 +35,7 @@ types:
 	pnpm --dir frontend types
 
 lint:
-	cd backend && .venv/bin/ruff check app migrations tests ../scripts ../mcp-servers && .venv/bin/ruff format --check app migrations tests ../scripts ../mcp-servers
+	cd backend && .venv/bin/ruff check app migrations tests ../scripts && .venv/bin/ruff format --check app migrations tests ../scripts
 	pnpm --dir frontend lint
 	pnpm --dir frontend typecheck
 
