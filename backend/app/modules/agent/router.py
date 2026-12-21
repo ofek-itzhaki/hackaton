@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 
 from app.contracts.agent import Answer, ChatRequest, InfrastructureQuestion, Solved
 from app.contracts.knowledge import Document
@@ -35,7 +35,9 @@ async def next_check(incident_id: str, request: Request) -> Answer:
 
 
 @router.post("/incidents/{incident_id}/solved", status_code=201)
-def solved(incident_id: str, body: Solved, request: Request, response: Response) -> Document:
+def solved(
+    incident_id: str, body: Solved, request: Request, response: Response, bg: BackgroundTasks
+) -> Document:
     """A person confirms the report solved the fault. Later reviews find it in Knowledge."""
     deps = services(request)
     incident, _, report = case_file(deps, incident_id)
@@ -43,10 +45,19 @@ def solved(incident_id: str, body: Solved, request: Request, response: Response)
         raise InvalidInput("Investigate this incident before adding it to Knowledge")
     name = document_name(report)
     if existing := next((d for d in deps.knowledge.list() if d.name == name), None):
+        if body.cause and body.cause != report.confirmed_cause:
+            raise InvalidInput(
+                "This report is already in Knowledge with another cause. "
+                "Delete that document to confirm a different one"
+            )
         response.status_code = 200
         return existing
     if body.cause:
-        report = report.model_copy(update={"confirmed_cause": body.cause.strip()})
+        report = report.model_copy(update={"confirmed_cause": body.cause})
         deps.archive.save_report(report.run_id, report)
     today = datetime.now(UTC).date().isoformat()
-    return deps.knowledge.upload(name, "global", solved_document(incident, report, body, today))
+    document = deps.knowledge.upload(name, "global", solved_document(incident, report, body, today))
+    if document.embedding == "pending":
+        # Same as an upload: vectors after the response, or the document stays pending.
+        bg.add_task(deps.knowledge.embed, document.id)
+    return document

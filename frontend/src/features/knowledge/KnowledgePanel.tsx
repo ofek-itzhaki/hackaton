@@ -17,8 +17,21 @@ import { knowledgeQueries } from "./queries";
 import { useDocumentActions } from "./mutations";
 import { direction } from "./direction";
 import { embeddingStates } from "./embedding";
+import { solvedSource, solvedTitle } from "./solved";
 
-type Filter = "all" | "case" | "global";
+type Filter = "all" | "case" | "global" | "solved";
+
+const shows = (filter: Filter, doc: Schema["Document"]) =>
+  filter === "all" ||
+  (filter === "solved"
+    ? Boolean(solvedSource(doc.name))
+    : (filter === "global") === (doc.scope === "global"));
+
+/** What a card calls a document: a solved fault by its incident, any other by its file name. */
+const titleOf = (doc: Schema["Document"]) => {
+  const source = solvedSource(doc.name);
+  return source ? solvedTitle(source) : doc.name;
+};
 
 const kinds: Record<string, string> = {
   md: "Markdown",
@@ -69,14 +82,14 @@ export function KnowledgePanel({
   const visible = list.data?.filter(
     (doc) => !id || doc.scope === id || doc.scope === "global",
   );
-  const shown = visible?.filter(
-    (doc) =>
-      filter === "all" || (filter === "global") === (doc.scope === "global"),
-  );
+  // In an incident, the faults solved there come first.
+  const solvedHere = (doc: Schema["Document"]) =>
+    Boolean(id) && solvedSource(doc.name)?.incident === id;
+  const shown = visible
+    ?.filter((doc) => shows(filter, doc))
+    .sort((a, b) => Number(solvedHere(b)) - Number(solvedHere(a)));
   const count = (f: Filter) =>
-    visible?.filter(
-      (doc) => f === "all" || (f === "global") === (doc.scope === "global"),
-    ).length ?? 0;
+    visible?.filter((doc) => shows(f, doc)).length ?? 0;
   const error = list.error || matches.error || upload.error || remove.error;
   const page = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -172,6 +185,7 @@ export function KnowledgePanel({
               { value: "all", label: "All", count: count("all") },
               { value: "case", label: id ?? "Incidents", count: count("case") },
               { value: "global", label: "Shared", count: count("global") },
+              { value: "solved", label: "Solved", count: count("solved") },
             ]}
           />
           {id && (
@@ -214,7 +228,7 @@ export function KnowledgePanel({
                         </span>
                       ) : (
                         <>
-                          <bdi className="block">{d.name}</bdi>
+                          <bdi className="block">{titleOf(d)}</bdi>
                           {d.heading && (
                             <span
                               dir={direction(d.heading)}
@@ -256,6 +270,8 @@ export function KnowledgePanel({
           </li>
           {shown?.map((d, i) => {
             const ext = d.name.split(".").pop()?.toLowerCase() ?? "";
+            const title = titleOf(d);
+            const solved = solvedSource(d.name);
             return (
               <li
                 className="lib-card"
@@ -267,7 +283,7 @@ export function KnowledgePanel({
                   <Pressable
                     className="block w-full text-start"
                     aria-haspopup="dialog"
-                    aria-label={"Read " + d.name}
+                    aria-label={"Read " + title}
                     onClick={() => setReading(d)}
                   >
                     <span className="lib-paper" aria-hidden="true">
@@ -277,13 +293,20 @@ export function KnowledgePanel({
                       <i />
                     </span>
                     <span className="lib-meta">
-                      <bdi title={d.name}>{d.name}</bdi>
+                      <bdi title={d.name}>{title}</bdi>
                       <small>
                         {kinds[ext] ?? "Text"} · {d.size.toLocaleString("en")}{" "}
                         chars · {d.sections}{" "}
                         {d.sections === 1 ? "section" : "sections"}
                       </small>
                       <span className="flex flex-wrap gap-1">
+                        {solved && (
+                          <Badge size="md" tone="success">
+                            {solved.incident === id
+                              ? "Solved here"
+                              : "Solved fault"}
+                          </Badge>
+                        )}
                         <Badge size="md">
                           {d.scope === "global" ? "Shared" : d.scope}
                         </Badge>
@@ -303,10 +326,10 @@ export function KnowledgePanel({
                   size="icon-sm"
                   className="absolute right-2 bottom-2.5 hover:bg-destructive-soft hover:text-destructive"
                   disabled={remove.isPending}
-                  aria-label={"Delete " + d.name}
-                  title={"Delete " + d.name}
+                  aria-label={"Delete " + title}
+                  title={"Delete " + title}
                   onClick={() => {
-                    if (confirm("Remove " + d.name + " from context?"))
+                    if (confirm("Remove " + title + " from context?"))
                       remove.mutate(d);
                   }}
                 >
@@ -338,7 +361,7 @@ export function KnowledgePanel({
             <DialogContent className="flex max-h-3/4 w-11/12 max-w-2xl flex-col duration-200">
               <DialogHeader>
                 <DialogTitle>
-                  <bdi>{reading.name}</bdi>
+                  <bdi>{titleOf(reading)}</bdi>
                 </DialogTitle>
                 <DialogDescription>
                   {reading.sections}{" "}
@@ -354,7 +377,11 @@ export function KnowledgePanel({
         </Dialog>
         {shown?.length === 0 && (
           <p className="lib-empty">
-            {filter === "all" ? "No documents yet." : "Nothing here yet."}
+            {filter === "all"
+              ? "No documents yet."
+              : filter === "solved"
+                ? "No solved faults yet. A report that solved the fault adds one."
+                : "Nothing here yet."}
           </p>
         )}
       </div>

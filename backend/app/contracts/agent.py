@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Callable
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .incidents import Incident, Scenario, StoredAlert
 from .integrations import LogEntry, Snapshot
@@ -28,6 +28,12 @@ class Solved(BaseModel):
     note: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     # The cause the person confirmed, if they know it. Stored as the report's confirmed_cause.
     cause: str | None = Field(default=None, max_length=500)
+
+    @field_validator("cause")
+    @classmethod
+    def _blank_cause_is_none(cls, cause: str | None) -> str | None:
+        # A blank cause would store an empty confirmed_cause and an empty section.
+        return (cause or "").strip() or None
 
 
 class Evidence(BaseModel):

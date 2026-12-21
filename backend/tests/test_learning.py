@@ -1,8 +1,10 @@
 """A report that solved the fault becomes a Knowledge document, so later reviews can find it."""
 
+from fakes import scripted_embeddings
 from fastapi.testclient import TestClient
 
 from app.contracts.knowledge import Search
+from app.core import dependencies
 from app.main import create_app
 
 SOLVED = {"note": "Replaced the SW-01 cable to SRV-01. CRC errors stopped.", "cause": "Bad cable"}
@@ -69,6 +71,43 @@ def test_only_an_investigated_incident_can_be_added(cfg):
         investigated(client)
         blank = client.post("/api/incidents/INC-0043/solved", json={"note": "   "})
         assert blank.status_code == 422
+
+
+def test_a_solved_document_is_embedded_after_the_response(cfg, monkeypatch):
+    embeddings, _ = scripted_embeddings(cfg)
+    monkeypatch.setattr(dependencies, "Embeddings", lambda _cfg: embeddings)
+    with TestClient(create_app(cfg)) as client:
+        client.app.state.embedding.join(timeout=10)
+        investigated(client)
+        added = client.post("/api/incidents/INC-0043/solved", json=SOLVED).json()
+        assert added["embedding"] == "pending"
+        listed = client.get("/api/knowledge/documents").json()
+        assert next(d for d in listed if d["id"] == added["id"])["embedding"] == "ready"
+
+
+def test_a_blank_cause_is_no_cause(cfg):
+    with TestClient(create_app(cfg)) as client:
+        investigated(client)
+        added = client.post("/api/incidents/INC-0043/solved", json={"note": "Fixed", "cause": "  "})
+        assert added.status_code == 201
+        assert client.get("/api/incidents/INC-0043/report").json()["confirmed_cause"] is None
+        content = _content(client.app.state.services, added.json()["id"])
+        assert "Confirmed cause" not in content
+
+
+def test_another_cause_for_an_added_report_is_refused(cfg):
+    with TestClient(create_app(cfg)) as client:
+        investigated(client)
+        client.post("/api/incidents/INC-0043/solved", json=SOLVED)
+        other = client.post("/api/incidents/INC-0043/solved", json={**SOLVED, "cause": "Bad port"})
+        assert other.status_code == 422
+        assert "Delete that document" in other.json()["detail"]
+        report = client.get("/api/incidents/INC-0043/report").json()
+        assert report["confirmed_cause"] == "Bad cable"
+        # The same cause, or none, is a repeat and finds the first document.
+        assert client.post("/api/incidents/INC-0043/solved", json=SOLVED).status_code == 200
+        bare = client.post("/api/incidents/INC-0043/solved", json={"note": SOLVED["note"]})
+        assert bare.status_code == 200
 
 
 def _content(services, document_id):

@@ -9,3 +9,16 @@ export const runNextCheck = (incident_id: string) =>
       params: { path: { incident_id } },
     }),
   );
+export const confirmSolved = ({
+  incident_id,
+  body,
+}: {
+  incident_id: string;
+  body: Schema["Solved"];
+}) =>
+  unwrap(
+    api.POST("/api/incidents/{incident_id}/solved", {
+      params: { path: { incident_id } },
+      body,
+    }),
+  );
