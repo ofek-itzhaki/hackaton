@@ -242,6 +242,10 @@
             "title": "Scope",
             "type": "string"
           },
+          "sections": {
+            "title": "Sections",
+            "type": "integer"
+          },
           "size": {
             "title": "Size",
             "type": "integer"
@@ -251,7 +255,8 @@
           "id",
           "name",
           "scope",
-          "size"
+          "size",
+          "sections"
         ],
         "title": "Document",
         "type": "object"
@@ -674,6 +679,17 @@
             "title": "Excerpt",
             "type": "string"
           },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -686,6 +702,21 @@
             "title": "Scope",
             "type": "string"
           },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "sections": {
+            "title": "Sections",
+            "type": "integer"
+          },
           "size": {
             "title": "Size",
             "type": "integer"
@@ -696,6 +727,7 @@
           "name",
           "scope",
           "size",
+          "sections",
           "excerpt"
         ],
         "title": "Match",

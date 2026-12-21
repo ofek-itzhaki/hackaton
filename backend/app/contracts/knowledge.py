@@ -10,10 +10,14 @@ class Document(BaseModel):
     name: str
     scope: str
     size: int
+    sections: int
 
 
 class Match(Document):
     excerpt: str
+    # The passage the excerpt comes from, so an answer can cite it.
+    section: str | None = None
+    heading: str | None = None
 
 
 class Search(BaseModel):

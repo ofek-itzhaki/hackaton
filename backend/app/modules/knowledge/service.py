@@ -1,20 +1,73 @@
+from __future__ import annotations
+
 import re
+from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import Engine, delete, func, insert, select
+from sqlalchemy import Connection, Engine, delete, func, insert, select
 
 from app.contracts.knowledge import Document, KnowledgeProvider, Match, Search
 from app.core.config import Settings
 from app.core.errors import NotFound
 from app.data import folder
-from app.modules.knowledge.models import documents
+from app.modules.knowledge.models import documents, sections
+
+HEADING = re.compile(r"^#{1,6}\s+(.+?)[\s#]*$")
+FENCE = ("```", "~~~")
+
+
+def split(name: str, text: str) -> list[tuple[str | None, str]]:
+    """Markdown by its headings, other files by paragraphs. Each part is (heading, text)."""
+    if Path(name).suffix.lower() != ".md":
+        return [(None, p.strip()) for p in re.split(r"\n\s*\n", text) if p.strip()]
+    parts: list[tuple[str | None, list[str]]] = [(None, [])]
+    fenced = False
+    for line in text.splitlines():
+        if line.lstrip().startswith(FENCE):
+            fenced = not fenced
+        heading = None if fenced else HEADING.match(line)
+        if heading:
+            parts.append((heading[1][:255], []))
+        else:
+            parts[-1][1].append(line)
+    found = [(h, body) for h, lines in parts if (body := "\n".join(lines).strip())]
+    # A file of headings alone still needs one passage to find.
+    return found or [(None, text.strip())]
+
+
+def _add_sections(conn: Connection, document_id: str, name: str, content: str) -> int:
+    rows = [
+        {
+            "id": f"{document_id}:{position}",
+            "document_id": document_id,
+            "position": position,
+            "heading": heading,
+            "content": body,
+        }
+        for position, (heading, body) in enumerate(split(name, content))
+    ]
+    conn.execute(insert(sections), rows)
+    return len(rows)
+
+
+SECTION_COUNT = (
+    select(func.count())
+    .where(sections.c.document_id == documents.c.id)
+    .correlate_except(sections)
+    .scalar_subquery()
+    .label("sections")
+)
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[\w-]{2,}", text.casefold()))
 
 
 class KnowledgeService:
-    def __init__(self, db):
+    def __init__(self, db: Engine):
         self.db = db
 
-    def seed(self):
+    def seed(self) -> None:
         with self.db.begin() as conn:
             for key, filename in [
                 ("runbook", "runbook.md"),
@@ -30,8 +83,16 @@ class KnowledgeService:
                             content=(folder / filename).read_text(),
                         )
                     )
+            # Documents stored before sections existed are split once.
+            unsplit = conn.execute(
+                select(documents.c.id, documents.c.name, documents.c.content).where(
+                    ~documents.c.id.in_(select(sections.c.document_id))
+                )
+            ).all()
+            for row in unsplit:
+                _add_sections(conn, row.id, row.name, row.content)
 
-    def list(self):
+    def list(self) -> list[Document]:
         with self.db.connect() as c:
             rows = c.execute(
                 select(
@@ -39,42 +100,52 @@ class KnowledgeService:
                     documents.c.name,
                     documents.c.scope,
                     func.length(documents.c.content).label("size"),
+                    SECTION_COUNT,
                 ).order_by(documents.c.name)
             ).mappings()
             return [Document(**r) for r in rows]
 
-    def upload(self, name, scope, content):
+    def upload(self, name: str, scope: str, content: str) -> Document:
         key = uuid4().hex
         with self.db.begin() as c:
             c.execute(insert(documents).values(id=key, name=name, scope=scope, content=content))
-        return Document(id=key, name=name, scope=scope, size=len(content))
+            parts = _add_sections(c, key, name, content)
+        return Document(id=key, name=name, scope=scope, size=len(content), sections=parts)
 
-    def delete(self, document_id):
+    def delete(self, document_id: str) -> None:
         with self.db.begin() as c:
+            c.execute(delete(sections).where(sections.c.document_id == document_id))
             if not c.execute(delete(documents).where(documents.c.id == document_id)).rowcount:
                 raise NotFound(document_id)
 
-    def search(self, query: Search):
-        terms = set(re.findall(r"[\w-]{2,}", query.query.casefold()))
+    def search(self, query: Search) -> list[Match]:
+        terms = _words(query.query)
         if not terms:
             return []
         results = []
         with self.db.connect() as c:
             rows = c.execute(
-                select(documents).where(documents.c.scope.in_(["global", query.scope]))
+                select(
+                    documents.c.id,
+                    documents.c.name,
+                    documents.c.scope,
+                    func.length(documents.c.content).label("size"),
+                    SECTION_COUNT,
+                    sections.c.id.label("section"),
+                    sections.c.heading,
+                    sections.c.content,
+                )
+                .join(sections, sections.c.document_id == documents.c.id)
+                .where(documents.c.scope.in_(["global", query.scope]))
+                .order_by(documents.c.name, sections.c.position)
             ).mappings()
             for r in rows:
+                found = terms & _words(f"{r['heading'] or ''}\n{r['content']}")
+                if not found:
+                    continue
                 body = r["content"]
-                best = None
-                for paragraph in body.split("\n\n"):
-                    words = set(re.findall(r"[\w-]{2,}", paragraph.casefold()))
-                    score = len(terms & words)
-                    if score and (not best or best[0] < score):
-                        term = sorted(terms & words)[0]
-                        start = max(0, paragraph.casefold().find(term) - 70)
-                        best = (score, paragraph[start : start + 480])
-                if best:
-                    results.append((best[0], Match(**r, size=len(body), excerpt=best[1])))
+                start = max(0, body.casefold().find(sorted(found)[0]) - 70)
+                results.append((len(found), Match(**r, excerpt=body[start : start + 480])))
         return [m for _, m in sorted(results, key=lambda item: -item[0])[:5]]
 
 

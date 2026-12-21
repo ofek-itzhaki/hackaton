@@ -7,6 +7,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
 import { knowledgeQueries } from "./queries";
 import { useDocumentActions } from "./mutations";
+import { direction } from "./direction";
 
 type Filter = "all" | "case" | "global";
 
@@ -162,9 +163,17 @@ export function KnowledgePanel({
             {matches.data?.length === 0 && <p>No matches.</p>}
             <div className="lib-match-list">
               {matches.data?.map((d) => (
-                <article key={d.id}>
+                <article key={d.section ?? d.id}>
                   <bdi>{d.name}</bdi>
-                  <p dir="auto">{d.excerpt}</p>
+                  {d.heading && (
+                    <h3
+                      dir={direction(d.heading)}
+                      className="text-sm font-medium"
+                    >
+                      {d.heading}
+                    </h3>
+                  )}
+                  <p dir={direction(d.excerpt)}>{d.excerpt}</p>
                 </article>
               ))}
             </div>

@@ -479,6 +479,8 @@ export interface components {
             name: string;
             /** Scope */
             scope: string;
+            /** Sections */
+            sections: number;
             /** Size */
             size: number;
         };
@@ -626,12 +628,18 @@ export interface components {
         Match: {
             /** Excerpt */
             excerpt: string;
+            /** Heading */
+            heading?: string | null;
             /** Id */
             id: string;
             /** Name */
             name: string;
             /** Scope */
             scope: string;
+            /** Section */
+            section?: string | null;
+            /** Sections */
+            sections: number;
             /** Size */
             size: number;
         };
