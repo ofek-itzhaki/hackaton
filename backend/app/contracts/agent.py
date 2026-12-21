@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Callable
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .incidents import Incident, Scenario, StoredAlert
 from .integrations import LogEntry, Snapshot
@@ -59,6 +59,10 @@ class Finding(BaseModel):
     answer: str
 
 
+# How many recommendations a report carries.
+RECOMMENDATIONS = 3
+
+
 class NextCheck(BaseModel):
     """The check to run after the report. The person starts it, and it only reads."""
 
@@ -84,6 +88,33 @@ class Report(BaseModel):
     # How long the investigation took and how many tools it called. Empty for the rules agent.
     duration_s: float | None = None
     checks: int | None = None
+    # What to do next, most important first. Empty while pending, otherwise exactly three:
+    # the investigation's own, then completed from the rest of the report.
+    recommendations: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def three_recommendations(self) -> "Report":
+        if self.status == "pending":
+            return self
+        # The rules agent has no check count, and its recovery describes instead of advising.
+        candidates = [*self.recommendations, self.recovery if self.checks is not None else ""]
+        if self.next_check:
+            candidates.append(self.next_check.label)
+        candidates += [f"Check by hand: {item.strip().rstrip('.')}." for item in self.missing]
+        candidates += [
+            "Confirm that the service recovered before you close the incident.",
+            "Confirm the cause with the owning team. Until then it is a suspicion.",
+            "Read the findings and their measurements before you act.",
+        ]
+        chosen: list[str] = []
+        for text in candidates:
+            text = text.strip()
+            # A candidate that an earlier one already says, in full or as a part, adds nothing.
+            said = text.casefold().rstrip(".")
+            if said and not any(said in c.casefold() for c in chosen):
+                chosen.append(text)
+        self.recommendations = chosen[:RECOMMENDATIONS]
+        return self
 
 
 class ConclusiveReport(Report):

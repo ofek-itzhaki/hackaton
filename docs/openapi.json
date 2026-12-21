@@ -1523,6 +1523,13 @@
               }
             ]
           },
+          "recommendations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommendations",
+            "type": "array"
+          },
           "recovery": {
             "title": "Recovery",
             "type": "string"

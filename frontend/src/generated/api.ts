@@ -1118,6 +1118,8 @@ export interface components {
             /** Missing */
             missing?: string[];
             next_check?: components["schemas"]["NextCheck"] | null;
+            /** Recommendations */
+            recommendations?: string[];
             /** Recovery */
             recovery: string;
             /** Run Id */

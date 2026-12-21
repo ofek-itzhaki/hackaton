@@ -196,6 +196,10 @@ class RulesAgent:
             next_check=follow(snapshot),
             recovery=recovery(snapshot),
             missing=missing,
+            # The decision is advice only when a measurement pointed at something.
+            recommendations=[findings[-1].text]
+            if ha or local or netapp or fault[0] in ("errors", "port")
+            else [],
         )
         if conclusion:
             return ConclusiveReport(**report.model_dump(), decisive_tool=conclusion[1])

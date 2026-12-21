@@ -32,12 +32,13 @@ pytestmark = pytest.mark.anyio
 REFUSAL = {"content": [], "stop_reason": "refusal"}
 
 
-def draft(*findings, classification="network", decisive_tool=""):
+def draft(*findings, classification="network", decisive_tool="", recommendations=()):
     return answer(
         {
             "classification": classification,
             "decisive_tool": decisive_tool,
             "recommendation": "Inspect the SW-01 link remotely first",
+            "recommendations": list(recommendations),
             "findings": [
                 {
                     "station": station,
@@ -100,6 +101,46 @@ async def investigate(built, incident, snapshot, run_id, news=None):
     steps = [u for u in updates if isinstance(u, Step)]
     assert isinstance(updates[-1], Report)
     return steps, updates[-1]
+
+
+async def test_the_report_recommends_three_things_from_the_investigation(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    advice = [
+        "Inspect the SW-01 link remotely first",
+        "Ask the network team for the optical readings of SW-01 Eth1/7",
+        "Compare the write times of SRV-01 and SRV-02 again in ten minutes",
+    ]
+    turns = [
+        use_tool("servers_compare_writes"),
+        draft((0, "servers_compare_writes", "Only path A is slow"), recommendations=advice),
+    ]
+    built, _ = agent(cfg, deps, turns)
+    _, report = await investigate(built, incident, snapshot, run_id)
+    assert report.recommendations == advice
+
+
+async def test_a_draft_with_one_recommendation_still_gives_three(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    turns = [
+        use_tool("servers_compare_writes"),
+        draft((0, "servers_compare_writes", "Only path A is slow")),
+    ]
+    built, _ = agent(cfg, deps, turns)
+    _, report = await investigate(built, incident, snapshot, run_id)
+    # Its one recommendation leads. The rest is what the review left unchecked, never a repeat.
+    assert report.recommendations[0] == "Inspect the SW-01 link remotely first"
+    assert len(set(report.recommendations)) == 3
+    assert any("not checked" in text for text in report.recommendations[1:])
+
+
+def test_the_rules_recommend_three_things_for_each_recorded_fault(deps):
+    reports = []
+    for incident_id in ("INC-0043", "INC-0044", "INC-0045"):
+        incident = deps.incidents.get(incident_id)
+        reports.append(deps.agent.report(incident, deps.integrations.preview(incident)))
+    assert all(len(set(r.recommendations)) == 3 for r in reports)
+    # Each fault leads with its own advice, not one list for all.
+    assert len({r.recommendations[0] for r in reports}) == 3
 
 
 async def test_each_check_is_shown_as_it_happens(cfg, deps):

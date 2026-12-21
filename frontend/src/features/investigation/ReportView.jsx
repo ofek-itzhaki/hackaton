@@ -11,12 +11,14 @@ import { ago } from "@/lib/time";
 import { ConfirmedCause, SolvedAction } from "./Solved";
 import { Icon } from "./ui";
 
-/** The steps of the review checklist in the report. */
-export const reportSteps = [
-  "Review both gateway states",
-  "Check interface counters",
-  "Confirm service recovery",
-];
+/** The review checklist: the report's recommendations, with the ones a person ticked. */
+export function reportTasks(report, done) {
+  return (report.recommendations ?? []).map((label, i) => ({
+    id: String(i),
+    label,
+    done: done.includes(label),
+  }));
+}
 
 /** The stored report, the review checklist and the shift handoff. */
 export function ReportView({
@@ -74,15 +76,15 @@ export function ReportView({
           }
         />
         {tasks.map((task) => (
-          <label key={task.id} className="flex items-center gap-3 text-base">
+          <label
+            key={task.id}
+            dir="auto"
+            className="flex items-start gap-3 text-base"
+          >
             <Checkbox
               checked={task.done}
               onCheckedChange={(done) =>
-                onCheck(
-                  tasks.map((t) =>
-                    t.id === task.id ? { ...t, done: done === true } : t,
-                  ),
-                )
+                onCheck(task.label, done === true)
               }
             />
             {task.label}
