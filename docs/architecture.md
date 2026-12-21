@@ -45,7 +45,7 @@
 
 **כלים מקומיים** קוראים את המידע של Relay עצמה. הם נרשמים ב־`backend/app/modules/agent/tools/`, קובץ אחד לכל מקור. הרישום בודק שלכל כלי יש שם תקין, תיאור שמסביר מתי להשתמש בו, קלט מתואר ותחנה.
 
-**כלי ספק** קוראים את שרת ה־MCP של רכיב מסוים: שער או שרת ניהול של Check Point, שרת Dell, מערכת NetApp או מתג Cisco. אדם מחבר לרכיב שרת MCP עם כתובת וטוקן קבוע (`modules/connections`). לכל ספק יש קובץ ב־`tools/`, כמו `cisco_switch.py`, ובו רק רשימת הפונקציות. `tools/devices.py` עושה את השאר: המודל נותן רק שם רכיב, נקראים רק כלים שמוצהרים כקריאה בלבד, ורכיב בלי שרת מחזיר `connected=false`, כלומר לא נמדד. **עדיין לא נכתבה אף פונקציה של ספק.**
+**כלי ספק** קוראים את שרת ה־MCP של רכיב מסוים: שער או שרת ניהול של Check Point, שרת Dell, מערכת NetApp או מתג Cisco. אדם מחבר לרכיב שרת MCP עם כתובת וטוקן קבוע (`modules/connections`). לכל ספק יש קובץ ב־`tools/`, כמו `cisco_switch.py`, ובו רק רשימת הפונקציות. `tools/devices.py` עושה את השאר: המודל נותן רק שם רכיב, נקראים רק כלים שמוצהרים כקריאה בלבד, ורכיב בלי שרת מחזיר `connected=false`, כלומר לא נמדד. הפונקציות של שרת Dell נכתבו. שרת ה־MCP שלו, שמדמה את ה־iDRAC, נמצא ב־`mcp-servers/dell`.
 
 כלי חדש כותבים לפי ה־skill [add-agent-tool](../.claude/skills/add-agent-tool/SKILL.md). סוכן קוד טוען אותו לבד כשמבקשים ממנו להוסיף כלי.
 
@@ -66,6 +66,8 @@
 | `list_measurement_sources` | מקורות המדידה | השפעה | אילו רכיבים כל מקור מודד, ואילו מהם לא נמדדו בתקרית | נכתב, `tools/measurements.py` |
 | `neighbors_of_component` | מיפוי השירותים | רשת ושרתים | למה רכיב מחובר, ומה מקור הקישור | נכתב, `tools/mapping.py` |
 | `read_device` | המפה והמדידות השמורות | רשת ושרתים | מה המצב של רכיב ברגע התקלה ומה המקור שלו דיווח, כמו במפה | נכתב, `tools/mapping.py` |
+| `dell_read_system`, ‏`dell_read_thermal`, ‏`dell_read_power`, ‏`dell_read_memory`, ‏`dell_read_storage` | שרת ה־MCP של שרת Dell | רשת ושרתים | האם השרת דלוק, ואיזה חלק בחומרה שלו נפל ברגע התקלה | נכתב, `tools/dell_server.py` |
+| `dell_read_network_ports`, ‏`dell_read_cpu_usage`, ‏`dell_read_lifecycle_log` | שרת ה־MCP של שרת Dell | רשת ושרתים | האם פורט של השרת למטה או קופץ, האם השרת עצמו היה עמוס, ומה השתנה ומתי | נכתב, `tools/dell_server.py` |
 | `path_of_service` | מיפוי השירותים | השפעה | דרך אילו רכיבים עובר שירות | נכתב, `tools/mapping.py` |
 | `search_documents` | Knowledge | החלטה | מה כתוב בנוהל ובמסמכים של התקרית | נכתב, `tools/documents.py` |
 | `read_document_section` | Knowledge | החלטה | סעיף שלם מנוהל, כדי לצטט אותו | נכתב, `tools/documents.py` |

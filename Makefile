@@ -1,4 +1,4 @@
-.PHONY: doctor telemetry telemetry-record alert check setup dev demo seed db-upgrade types lint test build e2e
+.PHONY: dell-mcp doctor telemetry telemetry-record alert check setup dev demo seed db-upgrade types lint test build e2e
 setup:
 	cd backend && uv sync --frozen
 	pnpm --dir frontend install --frozen-lockfile
@@ -15,6 +15,9 @@ telemetry:
 
 telemetry-record:
 	backend/.venv/bin/python scripts/telemetry.py record
+
+dell-mcp:
+	cd mcp-servers/dell && ../../backend/.venv/bin/python -m dell_mcp $(ARGS)
 
 alert:
 	@backend/.venv/bin/python scripts/alert.py $(or $(CASE),network)
@@ -35,7 +38,7 @@ types:
 	pnpm --dir frontend types
 
 lint:
-	cd backend && .venv/bin/ruff check app migrations tests ../scripts && .venv/bin/ruff format --check app migrations tests ../scripts
+	cd backend && .venv/bin/ruff check app migrations tests ../scripts ../mcp-servers && .venv/bin/ruff format --check app migrations tests ../scripts ../mcp-servers
 	pnpm --dir frontend lint
 	pnpm --dir frontend typecheck
 

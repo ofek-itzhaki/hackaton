@@ -1,0 +1,148 @@
+# Grafana alert rules for the servers, rules 8 to 12 of the lab list. Provision this file in
+# Grafana (provisioning/alerting/), with a Prometheus data source whose UID is "prometheus".
+#
+# The metrics come from every server vendor's MCP server under the same names, with a vendor
+# label, so these rules cover Dell and the vendors that follow. The series' component label becomes
+# the alert's component, which must be an ID in backend/app/data/topology.json, such as SRV-01.
+# The flapping numbers, 4 link changes in 5 minutes, match FLAP_CHANGES and FLAP_WINDOW_S in
+# mcp-servers/dell/dell_mcp/api.py.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: relay-servers
+    folder: Relay
+    interval: 15s
+    rules:
+      - uid: relay-server-port-down
+        title: Server port down
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # Only while the server is on, and not while the port is flapping: those have their
+              # own rules.
+              expr: >-
+                (1 - relay_server_port_up) * on(component) group_left() relay_server_up
+                unless on(component, port) increase(relay_server_port_link_changes_total[5m]) >= 4
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 30s
+        noDataState: OK
+        execErrState: Error
+        labels: { project: relay, severity: critical }
+        annotations:
+          summary: "Port {{ $labels.port }} of {{ $labels.component }} is down, path {{ $labels.path }} to {{ $labels.switch }} {{ $labels.switch_port }}"
+
+      - uid: relay-server-port-flapping
+        title: Server port flapping
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                increase(relay_server_port_link_changes_total[5m])
+                * on(component) group_left() relay_server_up
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [3] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { project: relay, severity: critical }
+        annotations:
+          summary: "Port {{ $labels.port }} of {{ $labels.component }} changed its link {{ $values.A.Value | printf \"%.0f\" }} times in 5 minutes"
+
+      - uid: relay-server-cpu-high
+        title: Server CPU usage over 90%
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: relay_server_cpu_usage_percent
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [90] } }]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { project: relay, severity: critical }
+        annotations:
+          summary: "CPU usage of {{ $labels.component }} is {{ $values.A.Value }}%"
+
+      - uid: relay-server-unit-failed
+        title: Server component failed
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 1 - relay_server_unit_healthy
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { project: relay, severity: critical }
+        annotations:
+          summary: "The {{ $labels.unit_type }} {{ $labels.unit }} of {{ $labels.component }} failed"
+
+      - uid: relay-server-down
+        title: Server down
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # Powered off, or its management controller does not answer at all.
+              expr: >-
+                (1 - relay_server_up)
+                or on(component) (1 - up{job="relay-servers"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 30s
+        noDataState: OK
+        execErrState: Error
+        labels: { project: relay, severity: critical }
+        annotations:
+          summary: "{{ $labels.component }} is down"
