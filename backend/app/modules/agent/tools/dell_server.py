@@ -4,8 +4,9 @@ To add a function, copy one below, give it a name that says what it reads, set `
 the tool's name on the MCP server and describe it for the model. The rules are in devices.py.
 Then add the name to the investigator's allow set and to docs/architecture.md.
 
-The MCP server is in mcp-servers/dell. It reads the lab simulator's component API and keeps the
-samples of the current run, so `at_s` can read the time of the fault.
+The MCP server lives in the simulator repository, hackaton-simulations, as `dell_mcp`. It reads
+the simulator's component API and keeps the samples of the current run, so `at_s` can read the
+time of the fault.
 """
 
 from pydantic import Field

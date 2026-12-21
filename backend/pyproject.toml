@@ -15,7 +15,7 @@ dev = [
     "ruff>=0.12",
 ]
 [tool.pytest.ini_options]
-pythonpath = [".", "tests", "../mcp-servers/dell"]
+pythonpath = [".", "tests"]
 testpaths = ["tests"]
 [tool.ruff]
 line-length = 100

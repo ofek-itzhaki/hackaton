@@ -15,7 +15,6 @@ One FastAPI server (`backend/`), one Next.js app (`frontend/`), SQLite by defaul
 | `make telemetry` | Live telemetry on this computer. Type `start network` in it |
 | `make alert CASE=network` | Send the alerts of one fault. Also `server`, `ha`, `port`. Add `RESOLVED=1` to resolve |
 | `make types` | Regenerate the API types after a contract change |
-| `make dell-mcp ARGS="--component dellesx01"` | The MCP server of one Dell server. It reads the simulator's component API. See `mcp-servers/dell/README.md` |
 | `make check` | Lint, tests and build. Must pass before you push and before you merge |
 
 Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Live measurements cover servers and switches. Gateways and storage are not connected yet and show as not measured. `llm` is not written yet, and the server refuses to start with it and names the file to write.
