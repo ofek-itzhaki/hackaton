@@ -1,4 +1,11 @@
+import { useState } from "react";
+import { ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import type { Schema } from "@/lib/api";
 import { links } from "@/lib/route";
 import { ago } from "@/lib/time";
@@ -63,10 +70,27 @@ export function Sidebar({
   const simulate = useSimulateCall();
   // The incident that has been quiet the longest calls next.
   const next = incidents?.findLast((i) => i.latest_run?.status !== "running");
-  const groups: [string, Schema["Incident"][]][] = [
-    ["Incidents", incidents?.filter((i) => i.status === "open") ?? []],
-    ["Resolved", incidents?.filter((i) => i.status === "resolved") ?? []],
-  ];
+  const active = incidents?.filter((i) => i.status === "open") ?? [];
+  const resolved = incidents?.filter((i) => i.status === "resolved") ?? [];
+  // Resolved incidents stay folded, unless the one on screen is among them.
+  const [showResolved, setShowResolved] = useState<boolean>();
+  const resolvedOpen = showResolved ?? resolved.some((i) => i.id === openId);
+  const rows = (list: Schema["Incident"][]) => (
+    <ul>
+      {list.map((incident) => {
+        const key = callKey(incident);
+        return (
+          // Reopening an incident is a new row, so it enters again.
+          <Row
+            key={key}
+            incident={incident}
+            call={calls.find((c) => c.key === key)}
+            current={incident.id === openId}
+          />
+        );
+      })}
+    </ul>
+  );
   return (
     <>
       <nav
@@ -110,32 +134,40 @@ export function Sidebar({
           {(error ?? simulate.error?.message) && (
             <p role="alert">{error ?? simulate.error?.message}</p>
           )}
-          {groups.map(
-            ([title, list]) =>
-              list.length > 0 && (
-                <section key={title} data-group={title}>
-                  <h2>
-                    {title}
-                    {title === "Incidents" && (
-                      <span className="side-count">{list.length} open</span>
-                    )}
-                  </h2>
-                  <ul>
-                    {list.map((incident) => {
-                      const key = callKey(incident);
-                      return (
-                        // Reopening an incident is a new row, so it enters again.
-                        <Row
-                          key={key}
-                          incident={incident}
-                          call={calls.find((c) => c.key === key)}
-                          current={incident.id === openId}
-                        />
-                      );
-                    })}
-                  </ul>
-                </section>
-              ),
+          {active.length > 0 && (
+            <section data-group="Incidents">
+              <h2>
+                Incidents
+                <span className="side-count">{active.length} open</span>
+              </h2>
+              {rows(active)}
+            </section>
+          )}
+          {resolved.length > 0 && (
+            <Collapsible
+              asChild
+              open={resolvedOpen}
+              onOpenChange={setShowResolved}
+            >
+              <section data-group="Resolved">
+                <h2>
+                  <CollapsibleTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="group -mx-1.5 w-full justify-start px-1.5 text-xs font-medium text-muted-foreground"
+                    >
+                      <ChevronRightIcon className="transition-transform group-data-[state=open]:rotate-90" />
+                      Resolved
+                      <span className="ml-auto tabular-nums">
+                        {resolved.length}
+                      </span>
+                    </Button>
+                  </CollapsibleTrigger>
+                </h2>
+                <CollapsibleContent>{rows(resolved)}</CollapsibleContent>
+              </section>
+            </Collapsible>
           )}
           {chats.length > 0 && (
             <section data-group="Questions">

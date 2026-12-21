@@ -36,6 +36,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { EmptyState } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import {
@@ -377,6 +382,16 @@ export default function Gallery() {
                 Earlier runs.
               </TabsContent>
             </Tabs>
+            <Collapsible className="w-72">
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  Resolved · 3
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="text-sm text-muted-foreground">
+                <p className="px-2.5 py-2">Folded rows slide open.</p>
+              </CollapsibleContent>
+            </Collapsible>
           </Section>
 
           <Section title="Waiting and empty">
