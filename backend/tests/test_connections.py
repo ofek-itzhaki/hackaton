@@ -26,6 +26,20 @@ def test_discovered_components_of_every_vendor_start_without_a_server(cfg):
     assert {"SW-01", "NA-01", "SRV-01", "CP-01"} <= {c["id"] for c in found}
 
 
+def test_every_discovered_component_is_a_device_of_the_lab_design_of_its_vendor(cfg):
+    with TestClient(create_app(cfg)) as client:
+        found = client.get("/api/components").json()
+        design = client.get("/api/topology/architecture").json()
+    models = {d["id"]: d["model"] for d in design["devices"]}
+    # The Topology tab marks a connected component on the device with the same ID.
+    assert {c["id"] for c in found} <= set(models)
+    servers = {c["id"]: c["kind"] for c in found if c["kind"].endswith("_server")}
+    assert servers and all(
+        models[component].lower().startswith(kind.removesuffix("_server"))
+        for component, kind in servers.items()
+    )
+
+
 def test_a_person_connects_replaces_and_removes_a_server_without_seeing_the_token(cfg):
     with TestClient(create_app(cfg)) as client:
         added = connect(client)

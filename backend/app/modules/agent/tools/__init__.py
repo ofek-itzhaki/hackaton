@@ -144,6 +144,7 @@ TOOL_FILES = (
     "reports",
     "checkpoint_firewall",
     "checkpoint_management",
+    "cisco_server",
     "cisco_switch",
     "dell_server",
     "netapp_storage",

@@ -32,6 +32,7 @@ from .tools import (
     ToolContext,
     checkpoint_firewall,
     checkpoint_management,
+    cisco_server,
     cisco_switch,
     dell_server,
     registry,
@@ -65,6 +66,7 @@ NETWORK_TOOLS = {
 # Server vendors read each server's management controller. They replace no telemetry tool.
 SERVER_TOOLS = {
     "dell_server": dell_server.TOOLS,
+    "cisco_server": cisco_server.TOOLS,
 }
 
 # The local read tools of modules/agent/tools. A name joins once its tool is registered.
@@ -74,6 +76,7 @@ LOCAL_TOOLS = frozenset(
         *checkpoint_firewall.TOOLS,
         *checkpoint_management.TOOLS,
         *dell_server.TOOLS,
+        *cisco_server.TOOLS,
         "read_incident_logs",
         "read_service_metrics",
         "search_error_traces",

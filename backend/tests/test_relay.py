@@ -145,7 +145,7 @@ def test_one_provider_can_be_replaced(client, monkeypatch):
 def test_the_lab_design_draws_every_device_on_three_planes(client):
     design = client.get("/api/topology/architecture").json()
     ids = {d["id"] for d in design["devices"]}
-    assert {"UPSTREAM", "CP-MGMT-01", "SW-MGMT", "MGMT-CORE", "CISCOWIN-02", "PDU-04"} <= ids
+    assert {"UPSTREAM", "CP-MGMT-01", "SW-MGMT", "MGMT-CORE", "dellesx02", "PDU-04"} <= ids
     assert {"CP-01", "SW-01", "NA-01", "SRV-01"} <= ids
     assert {x["plane"] for x in design["links"]} == {"data", "san", "management"}
     managed = {x["target"] for x in design["links"] if x["source"] == "SW-MGMT"}

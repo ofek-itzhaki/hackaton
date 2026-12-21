@@ -18,7 +18,7 @@ from app.core.telemetry import Telemetry
 from app.main import create_app
 from app.modules.agent import service as agent_service
 from app.modules.agent.investigator import LOCAL_TOOLS, TELEMETRY_TOOLS, LLMAgent
-from app.modules.agent.tools import dell_server, registry
+from app.modules.agent.tools import cisco_server, dell_server, registry
 from app.modules.integrations.logs import read_logs
 
 pytestmark = pytest.mark.anyio
@@ -477,7 +477,7 @@ async def test_every_registered_tool_runs_through_the_agent(cfg, deps, network):
     # This site has no monitoring server. The configured case runs in test_tools_grafana.
     monitoring = {"read_incident_logs", "read_service_metrics", "search_error_traces"}
     # Vendor functions join only when a component of their kind is connected.
-    vendors = set(network) | set(dell_server.TOOLS)
+    vendors = set(network) | set(dell_server.TOOLS) | set(cisco_server.TOOLS)
     assert set(calls) | vendors | monitoring == set(registry.tools) == LOCAL_TOOLS
     blocks = [
         {"type": "tool_use", "id": "toolu_" + name, "name": name, "input": arguments}
@@ -605,7 +605,7 @@ async def test_network_tools_reject_a_different_simulation_run(cfg, deps, monkey
 
 async def test_a_connected_dell_server_is_read_at_the_time_of_the_fault(cfg, deps, monkeypatch):
     deps.connections.connect(
-        "SRV-01", NewConnection(kind="dell_server", url="http://lab.test/mcp", token="lab")
+        "dellesx01", NewConnection(kind="dell_server", url="http://lab.test/mcp", token="lab")
     )
     seen = []
 
@@ -620,8 +620,8 @@ async def test_a_connected_dell_server_is_read_at_the_time_of_the_fault(cfg, dep
         cfg,
         deps,
         [
-            use_tool("dell_server_read_system", component="SRV-01"),
-            use_tool("dell_server_read_changes", component="SRV-01", limit=5),
+            use_tool("dell_server_read_system", component="dellesx01"),
+            use_tool("dell_server_read_changes", component="dellesx01", limit=5),
             draft(),
         ],
     )
@@ -631,8 +631,38 @@ async def test_a_connected_dell_server_is_read_at_the_time_of_the_fault(cfg, dep
     assert set(dell_server.TOOLS) <= {t["name"] for t in requests[0]["tools"]}
     # Relay names the server and the second of the fault. The model chooses neither.
     assert seen == [
-        ("SRV-01", "get_system", {"server_id": "SRV-01", "at_s": 120}),
-        ("SRV-01", "get_changes", {"limit": 5, "server_id": "SRV-01", "at_s": 120}),
+        ("dellesx01", "get_system", {"server_id": "dellesx01", "at_s": 120}),
+        ("dellesx01", "get_changes", {"limit": 5, "server_id": "dellesx01", "at_s": 120}),
     ]
     assert all(c.result["connected"] for c in deps.archive.tool_calls(run_id))
+    await built.llm.close()
+
+
+async def test_a_connected_cisco_server_is_read_at_the_time_of_the_fault(cfg, deps, monkeypatch):
+    deps.connections.connect(
+        "SRV-02", NewConnection(kind="cisco_server", url="http://lab.test/mcp", token="lab")
+    )
+    seen = []
+
+    async def read(
+        component: str, kind: str, tool: str, arguments: dict, trust_unannotated: bool
+    ) -> DeviceResult:
+        seen.append((component, kind, tool, arguments))
+        return DeviceResult(data={"Id": "ciscowin02", "run_id": NETWORK_RUN, "as_of_s": 120})
+
+    monkeypatch.setattr(deps.connections, "read", read)
+    built, requests = agent(
+        cfg,
+        deps,
+        [use_tool("cisco_server_read_hardware", component="SRV-02"), draft()],
+    )
+    built.connections = deps.connections
+    incident, snapshot, run_id = case(deps)
+    await investigate(built, incident, snapshot, run_id)
+    offered = {t["name"] for t in requests[0]["tools"]}
+    # Only the vendor that is connected is offered.
+    assert set(cisco_server.TOOLS) <= offered and not set(dell_server.TOOLS) & offered
+    assert seen == [
+        ("SRV-02", "cisco_server", "get_hardware", {"server_id": "SRV-02", "at_s": 120})
+    ]
     await built.llm.close()
