@@ -150,6 +150,20 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
 
 /* ---------- overlays ---------- */
 #caption{position:absolute;inset:0;pointer-events:none;z-index:50}
+#stamp{position:absolute;left:745px;top:470px;z-index:20;direction:rtl;text-align:center;font-family:Heebo;color:#fff;padding:26px 70px 34px;border-radius:30px;background:rgba(14,16,22,.94);border:3px solid #2bbf7f;box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 80px rgba(43,191,127,.35);opacity:0}
+#stamp .s1{font:700 38px Heebo;color:#cfe9dc}
+#stamp .s2{font:900 150px/1 Heebo;color:#2bbf7f;letter-spacing:-2px;margin-top:6px}
+#sv{background:radial-gradient(ellipse at 50% 35%,#1d1236 0,#07060b 62%)}
+#sv .vt{position:absolute;left:0;right:0;top:120px;text-align:center;direction:rtl;font:800 66px Heebo;color:#fff}
+#sv .row{position:absolute;left:210px;width:1500px;direction:rtl;display:flex;align-items:center;gap:36px}
+#sv .lab{width:250px;flex:none;font:700 44px Heebo;color:#b9bec8}
+#sv .track{position:relative;flex:1;height:70px;border-radius:16px;background:rgba(255,255,255,.06)}
+#sv .bar{position:absolute;right:0;top:0;height:100%;margin:0;border-radius:16px}
+#sv .val{position:absolute;right:496px;font:800 50px Heebo;direction:rtl}
+#sv .big{position:absolute;left:0;right:0;top:700px;text-align:center;direction:rtl}
+#sv .big .n{font:900 170px/1 Heebo;background:linear-gradient(90deg,#8f7bff,#ff6a4d);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-3px}
+#sv .big .m{font:700 46px Heebo;color:#fff;margin-top:8px}
+#sv .big .k{font:400 32px Heebo;color:#b9bec8;margin-top:16px}
 #caption .c.big{padding:26px 52px 30px;background:rgba(6,8,12,.55)}
 #caption .c.big .ti{font-size:74px}
 #caption .c.sm{padding:12px 30px 14px}
@@ -196,7 +210,7 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
       <div class="hdr"><svg width="30" height="24" viewBox="0 0 150 120"><g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g></svg>
         <b style="font-size:21px;font-family:'Inter Display',Inter">Relay</b><span style="color:#c5c7cd">|</span><span style="color:#696d76">DC-01</span>
         <span id="h3inc" style="display:flex;align-items:center;gap:10px;font-weight:600;opacity:0"><span style="color:#c5c7cd">›</span><span style="width:9px;height:9px;border-radius:50%;background:#cf4638"></span>INC-0043 · Port down · CP-01 ↔ SW-01</span>
-        <span style="margin-left:auto" class="chip c-atl" id="h3state">● Atlas · listening</span></div>
+        <span style="margin-left:auto" class="chip c-grey" id="h3time">Time to root cause · 0:00</span><span class="chip c-atl" id="h3state">● Atlas · listening</span></div>
       <div class="body">
 
         <div class="pn" id="p1"><div class="lab">STEP 1 · ALERTS</div><h3>Alerts arrive from Grafana. Every one is stored.</h3>
@@ -268,6 +282,7 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
 
       </div>
     </div>
+    <div id="stamp"><div class="s1">מקור התקלה נמצא תוך</div><div class="s2">47 שניות</div></div>
   </section>
 
   <!-- 4 · step 7: the DC team replaces the fiber -->
@@ -279,7 +294,7 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
       <div class="rrow" id="v3"><span class="ck">✓</span>Rx −2.6 dBm on both ends</div>
       <div class="rrow" id="v4"><span class="ck">✓</span>CRC 0/min · CP-HA redundant again</div>
     </div>
-  </section>
+</section>
 
   <!-- 6 · step 8: the report -->
   <section class="scene" id="s6"><div class="rbg"></div>
@@ -287,18 +302,18 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
       <div class="hdr"><svg width="30" height="24" viewBox="0 0 150 120"><g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g></svg>
         <b style="font-size:21px;font-family:'Inter Display',Inter">Relay</b><span style="color:#c5c7cd">|</span><span style="color:#696d76">DC-01</span><span style="color:#c5c7cd">›</span>
         <span style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:9px;height:9px;border-radius:50%;background:#2bbf7f"></span>INC-0043 · Port down · CP-01 ↔ SW-01</span>
-        <span style="margin-left:auto" class="chip c-ok">✓ Resolved · 18 min</span></div>
+        <span style="margin-left:auto" class="chip c-ok">✓ Resolved · 7 min</span></div>
       <div class="body">
         <div class="paper" id="paper">
           <div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:13px;color:#696d76">INCIDENT REPORT · INC-0043</span><span class="chip c-ok">Resolved</span></div>
           <div style="font-size:28px;font-weight:700;line-height:1.2;margin:10px 0 4px">Port down between firewall CP-01 and core switch SW-01</div>
-          <div style="color:#696d76">DC-01 · Rack C01 · 02:14 – 02:32 · 18 minutes</div>
+          <div style="color:#696d76">DC-01 · Rack C01 · 02:14 – 02:21 · 7 minutes · <b style="color:#137055">root cause in 47 s</b></div>
           <h4>ROOT CAUSE · CONFIRMED BY DC TEAM</h4>
           <div>A damaged patch fiber between <b>CP-01 eth1-3</b> and <b>SW-01 Eth1/7</b> (panel P-C01-07). Both SFPs were healthy.</div>
           <h4>IMPACT</h4>
-          <div>CP-01 lost path A. The cluster failed over to CP-02 and ran without redundancy for 17 minutes. No user outage.</div>
+          <div>CP-01 lost path A. The cluster failed over to CP-02 and ran without redundancy for 7 minutes. No user outage.</div>
           <h4>TIMELINE</h4>
-          <div class="tl"><b>02:08</b><span>CRC errors rise on SW-01 Eth1/7</span><b>02:14</b><span>Port down · Grafana alerts · Relay opens INC-0043</span><b>02:15</b><span>Relay: fiber suspected (0.91), fix proposed</span><b>02:31</b><span>DC team replaces the fiber</span><b>02:32</b><span>Link up, Rx −2.6 dBm, CRC 0 · resolved</span></div>
+          <div class="tl"><b>02:08</b><span>CRC errors rise on SW-01 Eth1/7</span><b>02:14</b><span>Port down · Grafana alerts · Relay opens INC-0043</span><b>02:14:54</b><span>Relay: fiber suspected (0.91), fix proposed · 47 s</span><b>02:19</b><span>DC team replaces the fiber</span><b>02:21</b><span>Link up, Rx −2.6 dBm, CRC 0 · resolved</span></div>
           <h4>FOLLOW-UP</h4>
           <div>Inspect the other patch cords in panel P-C01.</div>
         </div>
@@ -314,6 +329,16 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
     </div>
   </section>
 
+  <!-- 7 · the value: minutes or hours become seconds -->
+  <section class="scene" id="sv">
+    <div class="vt" id="vt">כמה זמן לוקח להבין מה התקלה?</div>
+    <div class="row" id="vr1" style="top:310px"><div class="lab">בלי Relay</div><div class="track"><div class="bar" id="vb1" style="background:linear-gradient(270deg,#cf4638,#ff7a5c);-webkit-mask-image:linear-gradient(270deg,#000 80%,transparent);mask-image:linear-gradient(270deg,#000 80%,transparent)"></div></div></div>
+    <div class="val" id="vv1" style="top:392px;color:#ff8a70">30 דקות עד כמה שעות</div>
+    <div class="row" id="vr2" style="top:500px"><div class="lab" style="color:#fff">עם Relay</div><div class="track"><div class="bar" id="vb2" style="background:#2bbf7f;box-shadow:0 0 30px rgba(43,191,127,.8)"></div></div></div>
+    <div class="val" id="vv2" style="top:582px;color:#2bbf7f;font-size:60px">47 שניות</div>
+    <div class="big" id="vbig"><div class="n" id="vn">פי 38</div><div class="m">מהר יותר להבין מה התקלה</div><div class="k" id="vk">פחות זמן השבתה · פחות לחץ בלילה · יותר זמינות</div></div>
+  </section>
+
   <!-- 5 · end card -->
   <section class="scene" id="s5">
     <div id="endc" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
@@ -321,8 +346,8 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
         <svg width="150" height="120" viewBox="0 0 150 120" id="mark"></svg>
         <div style="font:700 150px 'Inter Display',Inter;letter-spacing:-4px">Relay</div>
       </div>
-      <div id="tag1" style="direction:rtl;font:800 64px Heebo;margin-top:28px">מההתראה ועד הדוח. Relay חוקר בשבילכם.</div>
-      <div id="tag2" style="direction:rtl;font:400 32px Heebo;color:#b9bec8;margin-top:14px">התראות · Incident · ידע · חקירה · פתרון · דוח</div>
+      <div id="tag1" style="direction:rtl;font:800 64px Heebo;margin-top:28px">מהתראה לפתרון. בשניות, לא בשעות.</div>
+      <div id="tag2" style="direction:rtl;font:400 32px Heebo;color:#b9bec8;margin-top:14px">Relay חוקר את התקלה בשבילכם, מההתראה ועד הדוח</div>
     </div>
   </section>
 
@@ -347,11 +372,12 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 function el(tag, cls, css, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css; if (html) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
 const blinkCss = (R, slow) => `animation:blink ${(slow ? 1.2 : .18) + R() * (slow ? 1.6 : .9)}s steps(1) ${-R() * 3}s infinite`;
 
-// Content runs on a 30-second clock. HOLDS slow it down inside each step, away from the
-// push transitions, so the film lasts 38 seconds: [content from, content to, seconds added].
+// Content runs on its own clock, up to CONTENT_END. HOLDS slow it down inside each step, away from the
+// push transitions, so the film lasts about 44 seconds: [content from, content to, seconds added].
 const HOLDS = [[9.0, 10.45, 1.0], [11.15, 12.55, 1.0], [13.25, 14.65, 1.2], [15.35, 16.65, 1.0],
-  [17.35, 19.4, 1.6], [20.1, 21.2, .8], [23.4, 24.5, .6], [25.0, 27.7, .8]];
-const DUR = 30 + HOLDS.reduce((s, h) => s + h[2], 0);
+  [17.35, 19.0, 1.4], [19.3, 20.0, 1.0], [20.1, 21.2, .8], [23.4, 24.5, .6], [25.0, 27.7, .8]];
+const CONTENT_END = 35.05;
+const DUR = CONTENT_END + HOLDS.reduce((s, h) => s + h[2], 0);
 function contentAt(T) {
   let shift = 0;
   for (const [a, b, x] of HOLDS) {
@@ -365,7 +391,7 @@ function contentAt(T) {
 // Scene windows. Neighbours overlap by TR: that overlap is the push-forward transition.
 const TR = .45;
 const SCENES = [
-  ['s1', 0, 3.1], ['s1b', 2.65, 5.6], ['s2', 5.15, 8.9], ['s3', 8.45, 21.7], ['s4', 21.25, 25.0], ['s6', 24.55, 28.2], ['s5', 27.75, 30.01]
+  ['s1', 0, 3.1], ['s1b', 2.65, 5.6], ['s2', 5.15, 8.9], ['s3', 8.45, 21.7], ['s4', 21.25, 25.0], ['s6', 24.55, 28.2], ['sv', 27.75, 33.25], ['s5', 32.8, 35.06]
 ];
 
 // ---------- scene 1: the aisle in CSS 3D ----------
@@ -752,6 +778,13 @@ function renderS3(t) {
   if (t < 9.4) { hs.textContent = '● Atlas · listening'; hs.className = 'chip c-grey'; }
   else if (t < 20.0) { hs.textContent = '● Atlas · investigating'; hs.className = 'chip c-atl'; }
   else { hs.textContent = '✓ Fix proposed'; hs.className = 'chip c-ok'; }
+  // the investigation clock: 47 seconds from the first alert to the cause
+  const ht = $('#h3time');
+  if (t < 19.05) { const sec = Math.round(47 * lin(t, 8.6, 19.05)); ht.textContent = `Time to root cause · 0:${String(sec).padStart(2, '0')}`; ht.className = 'chip c-atl'; }
+  else { ht.textContent = '✓ Root cause in 0:47'; ht.className = 'chip c-ok'; }
+  const si = eOut(lin(t, 19.2, 19.45)), so = ease(lin(t, 20.05, 20.3));
+  $('#stamp').style.opacity = si * (1 - so);
+  $('#stamp').style.transform = `translate(-50%,-50%) rotate(-4deg) scale(${mix(1.8, 1, si) * (1 - .1 * so)})`;
   // 1
   let n = 0;
   aRows.forEach((r, k) => { const o = ease(lin(t, ALERTS[k][0], ALERTS[k][0] + .3)); if (o > 0) n++; r.style.opacity = o; r.style.transform = `translateY(${(1 - o) * -24}px)`; r.style.boxShadow = ALERTS[k][2] === 'crit' && o > 0 ? '0 0 0 2px #f6c3bd' : ''; });
@@ -853,10 +886,24 @@ function renderRail(t) {
   });
 }
 
+// ---------- scene 7: the value ----------
+function renderSV(t) {
+  const L = t - 27.75;
+  const fade = (id, a) => { const o = ease(lin(L, a, a + .35)); $(id).style.opacity = o; $(id).style.transform = `translateY(${(1 - o) * 24}px)`; };
+  fade('#vt', .35); fade('#vr1', .8); fade('#vr2', 2.3);
+  $('#vb1').style.width = ease(lin(L, 1.0, 2.1)) * 100 + '%';
+  $('#vv1').style.opacity = ease(lin(L, 1.8, 2.1));
+  $('#vb2').style.width = ease(lin(L, 2.5, 2.75)) * 2.6 + '%';
+  const v2 = eOut(lin(L, 2.65, 2.95)); $('#vv2').style.opacity = v2; $('#vv2').style.transform = `scale(${mix(1.5, 1, v2)})`;
+  const b = eOut(lin(L, 3.15, 3.5)); $('#vbig').style.opacity = b; $('#vbig').style.transform = `scale(${mix(1.4, 1, b)})`;
+  $('#vn').textContent = `פי ${Math.max(1, Math.round(38 * ease(lin(L, 3.15, 3.9))))}`;
+  $('#vk').style.opacity = ease(lin(L, 3.9, 4.2));
+}
+
 // ---------- scene 5 ----------
 $('#mark').innerHTML = '<g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g>';
 function renderS5(t) {
-  const L = t - 27.75;
+  const L = t - 32.8;
   const a = ease(lin(L, .3, .9)), b = ease(lin(L, .7, 1.2)), c = ease(lin(L, 1.0, 1.5));
   $('#logo').style.opacity = a; $('#logo').style.transform = `scale(${mix(1.12, 1, a)})`;
   $('#tag1').style.opacity = b; $('#tag1').style.transform = `translateY(${(1 - b) * 20}px)`;
@@ -870,10 +917,14 @@ const CAPS = [
   [0.25, 2.85, 'big', '', 'התגלה פורט תקול ב־Firewall של הרשת', ''],
   [3.05, 5.35, 'big2', '', 'מה בדיוק גורם לבעיה? מה עושים?', ''],
   [5.75, 8.55, 'low', 'NOC · Grafana', 'ה־Grafana של ה־NOC עלה על התקלה', 'והודיע לגורמים הרלוונטיים'],
-  [8.7, 10.7, 'app', '', 'Relay קיבל את ההתראה מ־Grafana', ''],
-  [17.2, 21.5, 'app', '', 'Relay הבין את מקור התקלה, ומסר את דרך הפתרון', ''],
-  [21.6, 24.5, 'app', '', 'צוות DC מחליף את הסיב, לפי ההמלצה של Relay', ''],
-  [24.9, 27.8, 'app', '', 'ובסיום האירוע, Relay מוציא דוח', '']
+  [8.7, 10.75, 'app', 'שלב 1 · קבלת התראות', 'Relay מקבל את ההתראות מ־Grafana, ושומר כל אחת מהן', ''],
+  [10.85, 12.9, 'app', 'שלב 2 · Incident', 'מחבר את ההתראות של אותה תקלה לאירוע אחד, ומסנן את מה שלא קשור', ''],
+  [12.95, 15.0, 'app', 'שלב 3 · מאגר ידע', 'מחפש תקלות דומות מהעבר ואת הנהלים של הצוות', ''],
+  [15.05, 16.95, 'app', 'שלב 4 · גישה לרכיבי הרשת', 'מתחבר לרכיבי הרשת, רק לקריאה, בלי לשנות כלום', ''],
+  [17.05, 19.2, 'app', 'שלב 5 · חקירה', 'בודק את כל הנתיב, ומוצא: הבעיה בסיב, לא בציוד', ''],
+  [19.85, 21.6, 'app', 'שלב 6 · הצעת פתרון', 'ממליץ להחליף את הסיב, ושולח את המשימה לצוות DC', ''],
+  [21.7, 24.5, 'app', 'שלב 7 · התיקון', 'צוות DC מחליף את הסיב, ו־Relay מוודא שהכל חזר לעבוד', ''],
+  [24.9, 27.7, 'app', 'שלב 8 · דוח', 'בסיום האירוע, Relay שולח דוח מלא לכל הצוותים', '']
 ];
 const POS = { big: 'left:0;right:0;top:440px', big2: 'left:0;right:0;top:770px', low: 'left:0;right:0;bottom:78px', app: 'left:40px;width:1410px;bottom:34px' };
 const capWrap = $('#caption');
@@ -904,7 +955,7 @@ function renderStreaks(k, seed) {
 }
 
 // ---------- the timeline ----------
-const RENDER = { s1: renderS1, s1b: renderS1b, s2: renderS2, s3: renderS3, s4: renderS4, s6: renderS6, s5: renderS5 };
+const RENDER = { s1: renderS1, s1b: renderS1b, s2: renderS2, s3: renderS3, s4: renderS4, s6: renderS6, sv: renderSV, s5: renderS5 };
 let fiberDone = false;
 // seek(T) takes film time. seek(t, true) takes content time, for the screen inserts.
 function seek(T, content) {
