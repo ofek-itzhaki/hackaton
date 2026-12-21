@@ -16,6 +16,7 @@ A file registers its tools when it is imported. Import it at the bottom of this 
 How to write one: .claude/skills/add-agent-tool/SKILL.md
 """
 
+import importlib
 import inspect
 import re
 from collections.abc import Awaitable, Callable
@@ -123,4 +124,7 @@ class Registry:
 registry = Registry()
 tool = registry.tool
 
-# Import the tool files here, so that they register. None is written yet.
+# Import the tool files here, so that they register. They import `tool` from this file, so they
+# are loaded after it exists.
+for _source in ("history",):
+    importlib.import_module(f"{__name__}.{_source}")
