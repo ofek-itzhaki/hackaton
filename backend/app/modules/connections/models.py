@@ -10,7 +10,7 @@ connections = Table(
     # A DeviceKind.
     Column("kind", String(40), nullable=False),
     Column("url", String(2000), nullable=False),
-    # Stored as entered, in the local database. Never returned, logged or shown.
+    # Encrypted with CONNECTION_KEY. Never returned, logged or shown.
     Column("token", Text, nullable=False),
     Column("added_at", String(40), nullable=False),
 )

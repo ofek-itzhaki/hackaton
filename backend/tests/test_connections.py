@@ -4,6 +4,7 @@ from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
 
 from app.contracts.connections import DeviceKind
 from app.main import create_app
@@ -89,3 +90,23 @@ def test_an_unknown_component_cannot_be_connected(cfg):
     with TestClient(create_app(cfg)) as client:
         assert connect(client, component="SW-99").status_code == 404
         assert client.delete("/api/components/SW-99/connection").status_code == 404
+
+
+def stored_tokens(cfg) -> list[str]:
+    with create_engine(cfg.database_url).connect() as c:
+        return [row.token for row in c.execute(text("select token from connections"))]
+
+
+def test_the_token_is_encrypted_in_the_database(cfg):
+    with TestClient(create_app(cfg)) as client:
+        connect(client)
+    (stored,) = stored_tokens(cfg)
+    assert TOKEN not in stored
+
+
+def test_without_a_key_no_token_is_stored(cfg):
+    with TestClient(create_app(cfg.model_copy(update={"connection_key": None}))) as client:
+        response = connect(client)
+    assert response.status_code == 503
+    assert "CONNECTION_KEY" in response.json()["detail"] and TOKEN not in response.text
+    assert stored_tokens(cfg) == []

@@ -4,6 +4,7 @@ import re
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
+from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import Engine, delete, insert, select
 
 from app.contracts.connections import (
@@ -18,7 +19,7 @@ from app.contracts.connections import (
 )
 from app.core.config import Settings
 from app.core.devices import Devices
-from app.core.errors import InvalidInput, NotFound
+from app.core.errors import InvalidInput, NotFound, Unavailable
 from app.modules.connections.discovery import LabDiscovery
 from app.modules.connections.models import connections
 
@@ -28,8 +29,9 @@ MAX_URL = 2000
 
 
 class ConnectionService:
-    def __init__(self, db: Engine, discovery: Discovery, devices: Devices):
+    def __init__(self, db: Engine, discovery: Discovery, devices: Devices, key: Fernet | None):
         self.db = db
+        self.key = key
         self.discovery = discovery
         self.devices = devices
 
@@ -56,11 +58,13 @@ class ConnectionService:
         token = new.token.get_secret_value()
         if not TOKEN.fullmatch(token):
             raise InvalidInput("The token is 1 to 4096 visible characters, without spaces")
+        if self.key is None:
+            raise Unavailable("Set CONNECTION_KEY in .env to store a token, then start again")
         row = {
             "component_id": component_id,
             "kind": new.kind,
             "url": url,
-            "token": token,
+            "token": self.key.encrypt(token.encode()).decode(),
             "added_at": datetime.now(UTC).isoformat(),
         }
         with self.db.begin() as c:
@@ -93,7 +97,17 @@ class ConnectionService:
             return None
         if row.kind != kind:
             raise InvalidInput(f"{component_id} is connected as {row.kind}, not {kind}")
-        return await self.devices.call(row.url, row.token, tool, arguments, trust_unannotated)
+        try:
+            if self.key is None:
+                raise InvalidToken
+            token = self.key.decrypt(row.token.encode()).decode()
+        except InvalidToken as exc:
+            # The key changed or is missing. The component reads again once it is reconnected.
+            raise Unavailable(
+                f"The stored token of {component_id} cannot be read with the current "
+                "CONNECTION_KEY. Connect it again"
+            ) from exc
+        return await self.devices.call(row.url, token, tool, arguments, trust_unannotated)
 
 
 def _connection(row) -> Connection | None:
@@ -119,5 +133,10 @@ def _checked_url(value: str) -> str:
 
 
 def build(*, settings: Settings, db: Engine, devices: Devices) -> ConnectionProvider:
+    secret = settings.connection_key
+    try:
+        key = Fernet(secret.get_secret_value()) if secret else None
+    except ValueError as exc:
+        raise RuntimeError("CONNECTION_KEY is not a Fernet key. See .env.example") from exc
     # LLDP discovery plugs in here, in place of the lab list.
-    return ConnectionService(db, LabDiscovery(), devices)
+    return ConnectionService(db, LabDiscovery(), devices, key)

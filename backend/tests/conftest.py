@@ -1,4 +1,5 @@
 import pytest
+from cryptography.fernet import Fernet
 
 from app.core.config import Settings
 
@@ -14,7 +15,8 @@ def isolated(monkeypatch):
 @pytest.fixture
 def cfg(tmp_path):
     url = "sqlite:///" + str(tmp_path / "test.db")
-    return Settings(_env_file=None, database_url=url, agent_step_seconds=0)
+    key = Fernet.generate_key().decode()
+    return Settings(_env_file=None, database_url=url, agent_step_seconds=0, connection_key=key)
 
 
 @pytest.fixture

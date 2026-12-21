@@ -50,5 +50,9 @@ class Settings(BaseSettings):
     grafana_token: SecretStr | None = None
     grafana_poll_seconds: int = Field(default=10, ge=1, le=300)
 
+    # Encrypts the tokens of the components' MCP servers in the database. Without it, no
+    # token is stored. A Fernet key: 32 random bytes in URL-safe base64.
+    connection_key: SecretStr | None = None
+
     # Optional authentication for manual demo notifications.
     webhook_token: SecretStr | None = None
