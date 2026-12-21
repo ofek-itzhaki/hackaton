@@ -47,7 +47,7 @@ Grafana ─alerts─▶ match ─incident─▶ investigation ─▶ one report
 | Deliver classified simulator log events as alerts | Works with a Grafana and Loki UID in Devices → Monitoring, and classification set | `LogEventFeed` → `incidents/log_delivery.py`, started in `incidents/polling.py` |
 | The agent loop over the read tools | Works with `AGENT_ENGINE=llm`. The report is temporary until `reporting.py` | `agent/investigator.py` |
 | Register a read tool for the model | Works | `agent/tools/`, `read_tool` in `core/llm.py` |
-| Connect a component to its vendor's MCP server, read it from a vendor tool | Works for Cisco switches, Check Point gateways and management, Dell and Cisco servers and NetApp storage, in a live investigation. Discovery is a lab list | `modules/connections/`, `core/devices.py`, `agent/tools/devices.py` |
+| Connect a component to its vendor's MCP server, read it from a vendor tool | Works for Cisco switches, Check Point gateways and management, Dell and Cisco servers, Linux servers from inside their system and NetApp storage, in a live investigation. Discovery is a lab list | `modules/connections/`, `core/devices.py`, `agent/tools/devices.py` |
 | Steer a running investigation | Works: alerts that join reach the model between checks as one note | `incidents/investigation.py`, `agent/investigator.py` |
 
 Until the matcher is written, an alert without an `incident_id` label lands on INC-0043.

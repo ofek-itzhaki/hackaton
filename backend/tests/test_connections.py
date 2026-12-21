@@ -21,7 +21,9 @@ def connect(client, component="SW-01", **change):
 def test_discovered_components_of_every_vendor_start_without_a_server(cfg):
     with TestClient(create_app(cfg)) as client:
         found = client.get("/api/components").json()
-    assert {c["kind"] for c in found} == set(get_args(DeviceKind))
+    # Discovery names a server by its maker. Reading it from inside its system is a kind that
+    # a person chooses when connecting it.
+    assert {c["kind"] for c in found} == set(get_args(DeviceKind)) - {"linux_server"}
     assert all(c["connection"] is None for c in found)
     assert {"SW-01", "NA-01", "SRV-01", "CP-01"} <= {c["id"] for c in found}
 

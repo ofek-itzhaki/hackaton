@@ -18,7 +18,13 @@ from app.core.telemetry import Telemetry
 from app.main import create_app
 from app.modules.agent import service as agent_service
 from app.modules.agent.investigator import LOCAL_TOOLS, TELEMETRY_TOOLS, LLMAgent
-from app.modules.agent.tools import cisco_server, dell_server, netapp_storage, registry
+from app.modules.agent.tools import (
+    cisco_server,
+    dell_server,
+    linux_server,
+    netapp_storage,
+    registry,
+)
 from app.modules.integrations.logs import read_logs
 
 pytestmark = pytest.mark.anyio
@@ -478,7 +484,7 @@ async def test_every_registered_tool_runs_through_the_agent(cfg, deps, network):
     monitoring = {"read_incident_logs", "read_service_metrics", "search_error_traces"}
     # Vendor functions join only when a component of their kind is connected.
     vendors = set(network) | set(dell_server.TOOLS) | set(cisco_server.TOOLS)
-    vendors |= set(netapp_storage.TOOLS)
+    vendors |= set(netapp_storage.TOOLS) | set(linux_server.TOOLS)
     assert set(calls) | vendors | monitoring == set(registry.tools) == LOCAL_TOOLS
     blocks = [
         {"type": "tool_use", "id": "toolu_" + name, "name": name, "input": arguments}
@@ -720,4 +726,47 @@ async def test_storage_without_a_server_offers_no_storage_tool(cfg, deps):
     await investigate(built, incident, snapshot, run_id)
     offered = {t["name"] for t in requests[0]["tools"]}
     assert not set(netapp_storage.TOOLS) & offered and "get_volume_performance" in offered
+    await built.llm.close()
+
+
+async def test_a_server_connected_from_inside_its_system_is_read_at_the_fault(
+    cfg, deps, monkeypatch
+):
+    deps.connections.connect(
+        "SRV-01", NewConnection(kind="linux_server", url="http://lab.test/mcp", token="lab")
+    )
+    seen = []
+
+    async def read(
+        component: str, kind: str, tool: str, arguments: dict, trust_unannotated: bool
+    ) -> DeviceResult:
+        seen.append((component, kind, tool, arguments))
+        return DeviceResult(data={"run_id": NETWORK_RUN, "as_of_s": 120, "items": []})
+
+    monkeypatch.setattr(deps.connections, "read", read)
+    built, requests = agent(
+        cfg,
+        deps,
+        [
+            use_tool("host_compare_writes", component="SRV-01"),
+            use_tool("host_write_log", component="SRV-01", window_s=60),
+            draft(),
+        ],
+    )
+    built.connections = deps.connections
+    incident, snapshot, run_id = case(deps)
+    await investigate(built, incident, snapshot, run_id)
+    offered = {t["name"] for t in requests[0]["tools"]}
+    # The management controller of the same machine is another server, and is not connected.
+    assert set(linux_server.TOOLS) <= offered and not set(cisco_server.TOOLS) & offered
+    assert not {"servers_compare_writes", "get_cpu_information"} & offered
+    assert seen == [
+        ("SRV-01", "linux_server", "servers_compare_writes", {"at_s": 120}),
+        (
+            "SRV-01",
+            "linux_server",
+            "get_service_logs",
+            {"window_s": 60, "server_id": "SRV-01", "at_s": 120},
+        ),
+    ]
     await built.llm.close()
