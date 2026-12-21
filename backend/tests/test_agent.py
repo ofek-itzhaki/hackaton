@@ -431,7 +431,7 @@ def network() -> dict[str, dict[str, str]]:
     return {
         "switch_fabric": {"component": "SW-01"},
         "switch_details": {"component": "SW-01"},
-        "switch_crc": {"component": "SW-01"},
+        "switch_crc": {"component": "SW-01", "port": "Eth1/7"},
         "switch_topology": {"component": "SW-01"},
         "switch_anomalies": {"component": "SW-01"},
         "switch_anomaly": {"component": "SW-01", "anomaly_id": "A-0001"},
@@ -585,8 +585,8 @@ async def test_network_tools_reject_a_different_simulation_run(cfg, deps, monkey
         cfg,
         deps,
         [
-            use_tool("switch_crc", component="SW-01"),
-            use_tool("switch_crc", component="SW-02"),
+            use_tool("switch_crc", component="SW-01", port="Eth1/7"),
+            use_tool("switch_crc", component="SW-02", port="Eth1/7"),
             draft(),
         ],
     )

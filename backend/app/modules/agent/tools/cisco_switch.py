@@ -18,9 +18,8 @@ class SwitchWindow(Switch, Window):
 
 
 class Port(SwitchSamples):
-    port: str = Field(
-        default="Eth1/7", min_length=1, max_length=40, description="Switch port, e.g. Eth1/7"
-    )
+    # No default: a default port would point the model at one link before it looked.
+    port: str = Field(min_length=1, max_length=40, description="Switch port, e.g. Eth1/1")
 
 
 class Anomaly(Window):
