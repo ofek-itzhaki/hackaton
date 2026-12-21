@@ -77,6 +77,7 @@ class Settings(BaseSettings):
         Literal["network", "server", "ha", "storage"],
         Annotated[str, Field(pattern=r"^[a-fA-F0-9]{32}$")],
     ] = Field(default_factory=dict)
+
     @model_validator(mode="after")
     def offline_only_in_demo(self) -> "Settings":
         if not self.demo:
@@ -89,4 +90,3 @@ class Settings(BaseSettings):
         if self.agent_engine is None:
             self.agent_engine = "rules" if self.demo else "llm"
         return self
-

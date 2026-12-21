@@ -188,6 +188,10 @@ def supports_conclusion(domain: Scenario, tool: str, result: BaseModel | None) -
     if isinstance(result, DeviceReading) and result.connected and result.data:
         if domain == "network":
             return tool in cisco_switch.TOOLS
+        if domain == "storage":
+            return tool in netapp_storage.TOOLS
+        if domain == "server":
+            return any(tool in vendor.TOOLS for vendor in (cisco_server, dell_server, linux_server))
         if domain == "ha":
             return tool in checkpoint_firewall.TOOLS or tool in checkpoint_management.TOOLS
     return False

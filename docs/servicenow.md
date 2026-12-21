@@ -30,6 +30,7 @@ git check-ignore .env
 החליפו את הסימונים בסוגריים משולשים בערכים מהסביבה שלכם. אין להדביק את הדוגמה מעל קובץ פעיל. את `SNOW_GROUPS` כתבו בשורה אחת.
 
 ```dotenv
+DEMO=true
 AGENT_ENGINE=rules
 MEASUREMENTS=recorded
 GRAFANA_POLLING=false
@@ -76,7 +77,7 @@ $incidents = Invoke-RestMethod "$api/incidents"
 $incidents | Format-Table id, status, title
 ```
 
-**הבדיקה הבאה יכולה ליצור כרטיס אמיתי גם עם מדידות מוקלטות.** השתמשו רק בסביבת בדיקה. `make demo` משבית את השליחה. במסד מעבדה חדש עם `MEASUREMENTS=recorded` בחרו ב־`INC-0043` לתרחיש רשת או ב־`INC-0044` לתרחיש HA. ודאו שהאירוע פתוח. `INC-0045` מתחיל כאירוע סגור.
+**הבדיקה הבאה יכולה ליצור כרטיס אמיתי גם עם מדידות מוקלטות.** השתמשו רק בסביבת בדיקה. עבור `rules` או `recorded` נדרש `DEMO=true`. מצב זה מאפשר גם להתראות לקבוע תקרית באמצעות התווית `incident_id`. כבו את השליחה באמצעות `SNOW_ENABLED=false` אם אינכם רוצים לפתוח כרטיס. במסד מעבדה חדש עם `MEASUREMENTS=recorded` בחרו ב־`INC-0043` לתרחיש רשת או ב־`INC-0044` לתרחיש HA. ודאו שהאירוע פתוח. `INC-0045` מתחיל כאירוע סגור.
 
 ```powershell
 $caseId = "INC-0043"
