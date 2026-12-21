@@ -1,0 +1,49 @@
+# Runs what a developer runs before a push: make setup, make check.
+# On every pull request to main, and on main after a merge.
+name: check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UV_VERSION: "0.12.7"
+      UV_LINK_MODE: copy
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install uv
+        run: |
+          curl -LsSf "https://astral.sh/uv/$UV_VERSION/install.sh" | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The pnpm version comes from packageManager in frontend/package.json.
+      - name: Activate pnpm
+        run: |
+          corepack enable
+          corepack prepare "$(node -p "require('./frontend/package.json').packageManager")" --activate
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/uv
+            ~/.local/share/pnpm/store
+          key: deps-${{ runner.os }}-${{ hashFiles('backend/uv.lock', 'frontend/pnpm-lock.yaml') }}
+      - run: make setup
+      - run: make check
+      # The generated API files must match the contracts. Fix with: make types
+      - name: Generated API files match the contracts
+        run: |
+          make types
+          git diff --exit-code -- docs/openapi.json frontend/src/generated/api.ts
