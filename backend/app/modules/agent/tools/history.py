@@ -13,7 +13,6 @@ from app.core.errors import InvalidInput, NotFound
 from app.modules.agent.tools import ToolContext, tool
 
 NOTE = "History suggests what to check. It does not prove the cause of this incident."
-NO_ALERTS = "The alerts of past incidents are not stored yet."
 
 
 class ListInput(BaseModel):
@@ -33,8 +32,8 @@ class PastIncidentSummary(BaseModel):
     resolved_at: str | None
     component: str | None
     service: str | None
-    # The components its alerts named. None when alerts are not stored.
-    alert_components: list[str] | None
+    # The components its alerts named. Empty when no alert of it was stored.
+    alert_components: list[str]
     has_report: bool
     # None when no person confirmed a cause.
     confirmed_cause: str | None
@@ -43,7 +42,6 @@ class PastIncidentSummary(BaseModel):
 class ListOutput(BaseModel):
     note: str = NOTE
     incidents: list[PastIncidentSummary]
-    missing: list[str]
 
 
 class ReadInput(BaseModel):
@@ -74,8 +72,8 @@ class PastIncident(BaseModel):
     resolved_by: str | None
     component: str | None
     service: str | None
-    # None when alerts are not stored.
-    alerts: list[PastAlert] | None
+    # Empty when no alert of it was stored.
+    alerts: list[PastAlert]
     report_status: str | None
     findings: list[PastFinding]
     # What that investigation could not check.
@@ -101,11 +99,9 @@ def _past(context: ToolContext) -> list[Incident]:
     return sorted(found, key=_opened, reverse=True)
 
 
-def _alert_components(context: ToolContext, incident_id: str) -> list[str] | None:
-    if context.alerts is None:
-        return None
-    found = {a.component for a in context.alerts.of_incident(incident_id) if a.component}
-    return sorted(found)
+def _alert_components(context: ToolContext, incident_id: str) -> list[str]:
+    found = {a.labels.get("component") for a in context.incidents.alerts(incident_id)}
+    return sorted(c for c in found if c)
 
 
 @tool(name="list_past_incidents", station=4, input=ListInput)
@@ -117,7 +113,7 @@ async def list_past_incidents(context: ToolContext, input: ListInput) -> ListOut
     found = []
     for incident in _past(context):
         components = _alert_components(context, incident.id)
-        if input.component and input.component not in {incident.component, *(components or [])}:
+        if input.component and input.component not in {incident.component, *components}:
             continue
         if input.service and input.service != incident.service:
             continue
@@ -138,7 +134,7 @@ async def list_past_incidents(context: ToolContext, input: ListInput) -> ListOut
         )
         if len(found) == input.limit:
             break
-    return ListOutput(incidents=found, missing=[NO_ALERTS] if context.alerts is None else [])
+    return ListOutput(incidents=found)
 
 
 @tool(name="read_past_incident", station=4, input=ReadInput)
@@ -154,20 +150,16 @@ async def read_past_incident(context: ToolContext, input: ReadInput) -> PastInci
         raise NotFound(f"No earlier incident {input.incident_id} in this datacenter")
     case = context.archive.latest(incident.id)
     report = case.report if case else None
-    alerts = None
-    if context.alerts is not None:
-        alerts = [
-            PastAlert(
-                name=a.labels.get("alertname"),
-                component=a.component,
-                severity=a.severity,
-                starts_at=a.starts_at,
-            )
-            for a in context.alerts.of_incident(incident.id)
-        ]
+    alerts = [
+        PastAlert(
+            name=a.labels.get("alertname"),
+            component=a.labels.get("component"),
+            severity=a.labels.get("severity"),
+            starts_at=a.startsAt,
+        )
+        for a in context.incidents.alerts(incident.id)
+    ]
     missing = [] if report else ["No investigation of this incident stored a report."]
-    if alerts is None:
-        missing.append(NO_ALERTS)
     return PastIncident(
         id=incident.id,
         opened_at=incident.opened_at,

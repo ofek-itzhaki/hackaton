@@ -28,6 +28,24 @@ class Neighbors(BaseModel):
     note: str = "A link that nobody reported is not listed. That is missing data, not no cable."
 
 
+class DeviceInput(BaseModel):
+    component: str = Field(min_length=2, max_length=40, description="A device ID, such as SW-01")
+
+
+class DeviceState(BaseModel):
+    component: str
+    vendor: str
+    # The path it serves: a, b or shared.
+    path: str
+    # healthy, slow, errors or down, as measured at the fault. "unknown" was not measured.
+    status: str
+    # False when no valid measurement of it was stored. Then the facts are empty.
+    measured: bool
+    # What its source reported at the fault, such as the port, the CRC delta or the write time.
+    facts: dict
+    note: str = "A status of unknown is missing data. It is neither healthy nor faulty."
+
+
 class PathInput(BaseModel):
     service: str = Field(min_length=1, max_length=40, description="A service, such as files-a")
 
@@ -70,6 +88,27 @@ async def neighbors_of_component(context: ToolContext, input: NeighborsInput) ->
         if input.component in (link.source, link.target)
     ]
     return Neighbors(component=input.component, neighbors=found)
+
+
+@tool(name="read_device", station=2, input=DeviceInput)
+async def read_device(context: ToolContext, input: DeviceInput) -> DeviceState:
+    """Returns one device as the map shows it at the time of the fault: vendor, path, status and
+    the facts its source reported, such as port state, CRC delta or write time. Use it to compare
+    a suspect device with its parallel on the other path. It does not explain why a status is bad."""
+    if context.topology is None:
+        raise Unavailable("The map of the site is not connected")
+    site = context.topology.build(context.snapshot)
+    device = next((d for d in site.devices if d.id == input.component), None)
+    if device is None:
+        raise NotFound(f"No device {input.component} on the map of this site")
+    return DeviceState(
+        component=device.id,
+        vendor=device.vendor,
+        path=device.path,
+        status=device.status,
+        measured=device.id not in context.snapshot.missing,
+        facts=device.facts,
+    )
 
 
 @tool(name="path_of_service", station=0, input=PathInput)

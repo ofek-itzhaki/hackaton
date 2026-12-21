@@ -14,7 +14,8 @@ Read [the shared rules](../../../../AGENTS.md) first.
 - Telemetry, through `telemetry_tools(...)`.
 - The documents of this incident and the global ones, through `knowledge.search`.
 - Past incidents: their alerts, the findings of their last report and the confirmed cause, if a person confirmed one. They suggest what to check and prove nothing. Never pass their `scenario`.
-- Alerts that opened no incident, through `AlertLog.recent`. A warning on a neighbor is often the first sign.
+- Alerts that opened no incident, through `incidents.recent(since, unassigned=True)`. A warning on a neighbor is often the first sign.
+- What the screens show from the stored snapshot: one device of the map, the lines of the log panel and the connected sources.
 - Each of these is a read tool the model chooses. Do not put them all in the first prompt.
 
 **Tools**

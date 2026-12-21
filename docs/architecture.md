@@ -60,7 +60,10 @@
 | `list_incident_alerts` | אירועים | השפעה | אילו אירועים שויכו לתקרית, ובאיזה ביטחון | נכתב, `tools/alerts.py` |
 | `list_recent_alerts` | אירועים | השפעה | אילו אירועים בחומרה נמוכה הגיעו בשעה האחרונה ולא פתחו תקרית | נכתב, `tools/alerts.py` |
 | `read_samples` | המדידות השמורות | השפעה | מה נמדד לפני התקלה, בזמן התקלה ואחריה | נכתב, `tools/measurements.py` |
+| `list_measured_changes` | המדידות השמורות | השפעה | מה השתנה בין דגימה לדגימה, ובאיזה רכיב קודם, כמו בלוח הלוגים | נכתב, `tools/measurements.py` |
+| `list_measurement_sources` | מקורות המדידה | השפעה | אילו רכיבים כל מקור מודד, ואילו מהם לא נמדדו בתקרית | נכתב, `tools/measurements.py` |
 | `neighbors_of_component` | מיפוי השירותים | רשת ושרתים | למה רכיב מחובר, ומה מקור הקישור | נכתב, `tools/mapping.py` |
+| `read_device` | המפה והמדידות השמורות | רשת ושרתים | מה המצב של רכיב ברגע התקלה ומה המקור שלו דיווח, כמו במפה | נכתב, `tools/mapping.py` |
 | `path_of_service` | מיפוי השירותים | השפעה | דרך אילו רכיבים עובר שירות | נכתב, `tools/mapping.py` |
 | `search_documents` | Knowledge | החלטה | מה כתוב בנוהל ובמסמכים של התקרית | נכתב, `tools/documents.py` |
 | `read_document_section` | Knowledge | החלטה | סעיף שלם מנוהל, כדי לצטט אותו | נכתב, `tools/documents.py` |

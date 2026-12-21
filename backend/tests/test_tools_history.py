@@ -58,9 +58,8 @@ async def test_missing_data_is_said_and_not_invented(cfg):
         context = await context_of(client, "INC-0043")
 
         past = await call(context, "read_past_incident", incident_id="INC-0045")
-        assert past.findings == [] and past.report_status is None and past.alerts is None
+        assert past.findings == [] and past.report_status is None and past.alerts == []
         assert any("report" in m for m in past.missing)
-        assert any("alerts" in m for m in past.missing)
 
         with pytest.raises(NotFound):
             await call(context, "read_past_incident", incident_id="INC-9999")
@@ -105,3 +104,26 @@ async def test_compares_opening_times_as_times_not_as_text(cfg):
         later = await context_of(client, "INC-0045")
         listed = await call(later, "list_past_incidents")
         assert [i.id for i in listed.incidents] == ["INC-0043"]
+
+
+async def test_a_past_incident_brings_the_alerts_that_joined_it(cfg):
+    with TestClient(create_app(cfg)) as client:
+        crc = {
+            "fingerprint": "crc",
+            "startsAt": "2026-12-20T10:00:00Z",
+            "labels": {
+                "alertname": "Rising CRC",
+                "component": "SW-01",
+                "severity": "warning",
+                "incident_id": "INC-0045",
+            },
+        }
+        assert client.post("/api/webhooks/grafana", json={"alerts": [crc]}).status_code == 202
+        context = await context_of(client, "INC-0043")
+
+        listed = await call(context, "list_past_incidents", component="SW-01")
+        assert [(i.id, i.alert_components) for i in listed.incidents] == [("INC-0045", ["SW-01"])]
+        past = await call(context, "read_past_incident", incident_id="INC-0045")
+        assert [(a.name, a.component, a.severity) for a in past.alerts] == [
+            ("Rising CRC", "SW-01", "warning")
+        ]
