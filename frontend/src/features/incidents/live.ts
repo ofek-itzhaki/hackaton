@@ -14,6 +14,8 @@ export type Check = {
   detail?: string;
   done: boolean;
   failed?: boolean;
+  /** A note about alerts that joined meanwhile. It stays, and no tool joins it. */
+  note?: boolean;
 };
 export type LiveState = "idle" | "running" | "completed" | "failed";
 
@@ -46,6 +48,9 @@ const TOOL_NAMES: Record<string, string> = {
   read_current_report: "Reading the earlier report",
 };
 
+// How the server starts the note it writes for alerts that joined meanwhile.
+const ALERT_NOTE = "New alert";
+
 /** A readable name for a tool. A tool added later reads as its own name. */
 export function toolName(tool: string) {
   const known = TOOL_NAMES[tool];
@@ -64,9 +69,13 @@ export function readChecks(events: Schema["Event"][] = []): Check[] {
     if (step == null) continue;
     const last = checks.at(-1);
     // A thought that no tool has followed yet is still waiting for one.
-    const open = last && !last.tool && !last.done ? last : undefined;
+    const open =
+      last && !last.tool && !last.done && !last.note ? last : undefined;
     if (type === "agent.thinking") {
-      if (open) Object.assign(open, { step, thought: label });
+      // Every alert note stays, in order. Another thought replaces an open one.
+      if (label.startsWith(ALERT_NOTE))
+        checks.push({ step, thought: label, done: false, note: true });
+      else if (open) Object.assign(open, { step, thought: label });
       else checks.push({ step, thought: label, done: false });
     }
     if (type === "tool.started") {

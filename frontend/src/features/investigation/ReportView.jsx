@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
 import { ago } from "@/lib/time";
+import { ConfirmedCause, SolvedAction } from "./Solved";
 import { Icon } from "./ui";
 
 /** The steps of the review checklist in the report. */
@@ -39,17 +40,23 @@ export function ReportView({
         </span>
         <h2>{incident.title}</h2>
         <div className="report-flags">
-          <span>Cause unconfirmed</span>
+          <span>
+            {report.confirmed_cause
+              ? "Cause confirmed by a person"
+              : "Cause unconfirmed"}
+          </span>
           <span>No configuration changes</span>
         </div>
       </div>
       <p>{report.findings.at(-1)?.text}</p>
+      <ConfirmedCause cause={report.confirmed_cause} />
       <p className="report-recovery">{report.recovery}</p>
       {nextCheck && (
         <p className="report-chosen">
           Next check · {nextCheck.label} · {checked ? "Done" : "Not run"}
         </p>
       )}
+      <SolvedAction report={report} />
       <section
         className="grid gap-3 rounded-md border border-border p-5"
         aria-label="Review checklist"
@@ -139,7 +146,9 @@ export function downloadReport({
     handoff.note.trim() || "No handoff note",
     ...tasks.map((t) => (t.done ? "[x] " : "[ ] ") + t.label),
     report.recovery,
-    "Cause unconfirmed. No changes made by the agent.",
+    (report.confirmed_cause
+      ? "Cause confirmed by a person: " + report.confirmed_cause
+      : "Cause unconfirmed") + ". No changes made by the agent.",
   ].join("\n\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));

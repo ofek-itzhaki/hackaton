@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from fastapi.responses import StreamingResponse
 from pydantic import AwareDatetime
 
-from app.contracts.agent import Report
+from app.contracts.agent import Report, ToolCall
 from app.contracts.incidents import (
     Datacenter,
     Event,
@@ -160,6 +160,13 @@ async def alert_stream(
 def events(request: Request, run_id: str) -> list[Event]:
     repo = services(request).incidents
     return repo.events(repo.get_run(run_id).id, 0)
+
+
+@router.get("/investigations/{run_id}/tool-calls")
+def tool_calls(request: Request, run_id: str) -> list[ToolCall]:
+    """Every tool the model called in this investigation, in order, as stored. Reads nothing new."""
+    deps = services(request)
+    return deps.archive.tool_calls(deps.incidents.get_run(run_id).id)
 
 
 @router.get(

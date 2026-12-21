@@ -76,6 +76,38 @@ it("keeps every check of a station, in the order they happened", () => {
   ]);
 });
 
+it("keeps every alert note in order, also when the station changes", () => {
+  const model: Schema["Event"][] = [
+    { seq: 1, type: "agent.thinking", label: "Comparing", step: 0 },
+    { seq: 2, type: "tool.started", label: "probe", step: 0 },
+    { seq: 3, type: "tool.completed", label: "240 ms", step: 0 },
+    {
+      seq: 4,
+      type: "agent.thinking",
+      label: "New alert · Flap · SW-01",
+      step: 0,
+    },
+    {
+      seq: 5,
+      type: "agent.thinking",
+      label: "New alert · Loss · SW-02",
+      step: 0,
+    },
+    { seq: 6, type: "agent.thinking", label: "Checking the network", step: 2 },
+    { seq: 7, type: "tool.started", label: "get_nd_fabric", step: 2 },
+  ];
+  const checks = readChecks(model);
+  expect(checks.map((c) => c.thought)).toEqual([
+    "Comparing",
+    "New alert · Flap · SW-01",
+    "New alert · Loss · SW-02",
+    "Checking the network",
+  ]);
+  expect(checks.filter((c) => c.note)).toHaveLength(2);
+  // The tool joins the thought of its station, not a note.
+  expect(checks.at(-1)).toMatchObject({ step: 2, tool: "get_nd_fabric" });
+});
+
 it("names tools in words, also ones added later", () => {
   expect(toolName("get_cpu_information")).toBe("Checking server load");
   expect(toolName("read_new_source")).toBe("Read new source");

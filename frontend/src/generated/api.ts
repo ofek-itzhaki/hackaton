@@ -281,6 +281,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/solved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solved
+         * @description A person confirms the report solved the fault. Later reviews find it in Knowledge.
+         */
+        post: operations["solved_api_incidents__incident_id__solved_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations": {
         parameters: {
             query?: never;
@@ -316,23 +336,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/investigations/{run_id}/checks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Checks */
-        get: operations["checks_api_investigations__run_id__checks_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/investigations/{run_id}/events": {
         parameters: {
             query?: never;
@@ -359,6 +362,26 @@ export interface paths {
         };
         /** Stream */
         get: operations["stream_api_investigations__run_id__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigations/{run_id}/tool-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tool Calls
+         * @description Every tool the model called in this investigation, in order, as stored. Reads nothing new.
+         */
+        get: operations["tool_calls_api_investigations__run_id__tool_calls_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1168,6 +1191,16 @@ export interface components {
             /** Telemetry Run Id */
             telemetry_run_id: string;
         };
+        /**
+         * Solved
+         * @description A person confirms that the report solved the fault. It becomes a Knowledge document.
+         */
+        Solved: {
+            /** Cause */
+            cause?: string | null;
+            /** Note */
+            note: string;
+        };
         /** Source */
         Source: {
             /** Devices */
@@ -1828,6 +1861,41 @@ export interface operations {
             };
         };
     };
+    solved_api_incidents__incident_id__solved_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Solved"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     integrations_api_integrations_get: {
         parameters: {
             query?: never;
@@ -1901,37 +1969,6 @@ export interface operations {
             };
         };
     };
-    checks_api_investigations__run_id__checks_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ToolCall"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     events_api_investigations__run_id__events_get: {
         parameters: {
             query?: never;
@@ -1985,6 +2022,37 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tool_calls_api_investigations__run_id__tool_calls_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolCall"][];
                 };
             };
             /** @description Validation Error */

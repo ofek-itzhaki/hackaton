@@ -1,6 +1,6 @@
 """What each investigation took: time, checks, model calls and tokens. Reads stored results."""
 
-from app.contracts.agent import Investigation, ToolCall
+from app.contracts.agent import Investigation
 from app.contracts.incidents import IncidentProvider
 from app.core.archive import Archive
 
@@ -31,9 +31,3 @@ def investigations(incidents: IncidentProvider, archive: Archive) -> list[Invest
                 )
             )
     return sorted(found, key=lambda i: i.started_at, reverse=True)
-
-
-def checks(incidents: IncidentProvider, archive: Archive, run_id: str) -> list[ToolCall]:
-    """The tools one investigation called, in order. NotFound for an unknown investigation."""
-    incidents.get_run(run_id)
-    return archive.tool_calls(run_id)
