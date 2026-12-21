@@ -27,4 +27,4 @@ async def logs(request: Request) -> list[LogEntry]:
 def log_events(
     request: Request, telemetry_run_id: str | None = None, limit: int = Query(100, ge=1, le=500)
 ) -> list[LogEvent]:
-    return recent(request.app.state.db, telemetry_run_id, limit)
+    return recent(request.app.state.db, telemetry_run_id, limit, feed=services(request).log_feed)

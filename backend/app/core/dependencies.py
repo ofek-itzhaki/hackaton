@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from sqlalchemy import Select, select
 from starlette.requests import Request
 
 from app.contracts.agent import AgentProvider, Report
@@ -16,14 +17,17 @@ from app.core.telemetry import Telemetry
 from app.modules.agent import service as agent
 from app.modules.connections import service as connections
 from app.modules.incidents import service as incidents
+from app.modules.incidents.models import alerts
 from app.modules.integrations import service as integrations
 from app.modules.integrations.logs import read_logs
+from app.modules.integrations.models import log_events
 from app.modules.knowledge import service as knowledge
 from app.modules.topology import service as topology
 
 
 @dataclass
 class Services:
+    log_feed: Select
     knowledge: KnowledgeProvider
     incidents: IncidentProvider
     integrations: IntegrationProvider
@@ -41,6 +45,11 @@ def build_services(cfg, db) -> Services:
     known = knowledge.build(settings=cfg, db=db, embeddings=Embeddings(cfg))
     network = topology.build(settings=cfg)
     return Services(
+        # A classified delivery uses its log id as the alert primary key. Read the
+        # current assignment here so a warning linked later never goes stale.
+        log_feed=select(
+            log_events, alerts.c.incident_id, alerts.c.id.label("delivery_id")
+        ).select_from(log_events.outerjoin(alerts, log_events.c.id == alerts.c.id)),
         knowledge=known,
         incidents=incidents.build(settings=cfg, db=db, topology=network, llm=llm),
         integrations=integrations.build(settings=cfg, telemetry=telemetry),

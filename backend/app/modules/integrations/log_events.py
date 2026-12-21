@@ -10,7 +10,7 @@ from datetime import datetime
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import Engine, insert, select, update
+from sqlalchemy import Engine, Select, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.contracts.log_events import LogEvent
@@ -68,6 +68,9 @@ def normalize(ns: int, line: str) -> dict | None:
         "sync",
         "port",
         "member",
+        "unit",
+        "disk",
+        "lif",
         "value",
         "current",
         "limit",
@@ -148,8 +151,10 @@ async def collect(client: httpx.AsyncClient, db: Engine, uid: str, now: int):
         )
 
 
-def recent(db: Engine, telemetry_run_id: str | None, limit: int) -> list[LogEvent]:
-    query = select(log_events)
+def recent(
+    db: Engine, telemetry_run_id: str | None, limit: int, *, feed: Select | None = None
+) -> list[LogEvent]:
+    query = feed if feed is not None else select(log_events)
     if telemetry_run_id:
         query = query.where(log_events.c.telemetry_run_id == telemetry_run_id)
     with db.connect() as c:
@@ -185,6 +190,10 @@ def classify_next(db: Engine, llm: LLM, now: int) -> bool:
         if not claimed.rowcount:
             return False
     evidence = {k: row[k] for k in ("source", "component", "kind", "details")}
+    # Local signal identifiers distinguish simultaneous faults on one device.
+    evidence["details"] = {
+        k: v for k, v in row["details"].items() if k not in ("unit", "disk", "lif")
+    }
     attempts = row["attempts"] + 1
     try:
         answer = llm.classify(

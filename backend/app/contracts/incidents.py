@@ -77,6 +77,12 @@ class IncidentAlert(Alert):
     reason: str | None = None
 
 
+class ClassifiedAlert(Alert):
+    """Internal Loki delivery. The webhook cannot supply its storage identity."""
+
+    log_event_id: str
+
+
 class PolledAlert(Alert):
     """An observed state change, with a stable source identity."""
 

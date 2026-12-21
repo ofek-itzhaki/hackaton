@@ -15,3 +15,4 @@ class LogEvent(BaseModel):
     category: str | None
     confidence: float | None
     attempts: int
+    incident_id: str | None = None
