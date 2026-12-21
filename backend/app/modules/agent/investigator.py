@@ -7,6 +7,7 @@ the tool starting and its result. Alerts that join meanwhile reach the model thr
 """
 
 import asyncio
+import dataclasses
 import logging
 import time
 from collections.abc import Callable
@@ -24,9 +25,11 @@ from app.contracts.telemetry import ToolResult
 from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
 from app.core.config import Settings
+from app.core.errors import InvalidInput
 from app.core.llm import LLM, LLMError, telemetry_tools
 from app.core.telemetry import Telemetry, TelemetryError, TelemetrySession
 
+from . import conversation
 from .rules import RulesAgent, follow
 from .tools import (
     ToolContext,
@@ -40,6 +43,7 @@ from .tools import (
     registry,
 )
 from .tools.devices import DeviceReading
+from .tools.fleet import FleetContext
 from .tools.measurements import Samples
 
 log = logging.getLogger(__name__)
@@ -105,6 +109,11 @@ LOCAL_TOOLS = frozenset(
     }
 )
 
+# Read through Grafana. Offered only where a datacenter names its monitoring.
+MONITORING_TOOLS = frozenset({"read_incident_logs", "read_service_metrics", "search_error_traces"})
+# Tools that look back from one incident. A question about every datacenter lists them all.
+PAST_TOOLS = frozenset({"list_past_incidents", "read_past_incident", "list_recent_alerts"})
+
 # What the person on call reads before the first check of each station.
 THOUGHTS = (
     "Comparing the two paths: is one server slow, or both?",
@@ -160,7 +169,13 @@ direct measurement. Explain the conclusion in that finding.
 first, one short sentence each. Start with the recommendation. Name the component and what to \
 read or whom to ask, from what you measured. Each one only reads or asks, and none repeats another.
 - findings: one for each thing you checked, with the tool whose result supports it. \
-Use the tool's exact name. Leave out stations you did not check."""
+Use the tool's exact name. Leave out stations you did not check.
+
+Write every text the person on call reads in Hebrew: recommendation and each finding's title, \
+text, question and answer, whatever the language of the alerts and the tool results. Keep \
+component names, tool names, metric names, incident ids and quoted log lines exactly as the \
+tools gave them, so that they can be searched. classification, decisive_tool and tool are \
+identifiers and stay as they are."""
 
 
 class DraftFinding(BaseModel):
@@ -254,13 +269,74 @@ class LLMAgent:
         return Report(incident_id=incident.id, status="pending", findings=[], recovery="")
 
     async def chat(self, question, report, snapshot, topology):
-        return await self.rules.chat(question, report, snapshot, topology)
+        if not report.findings:
+            # Nothing was investigated, so there is nothing for the model to check.
+            return await self.rules.chat(question, report, snapshot, topology)
+        if question.at_s is not None and all(s.t_s != question.at_s for s in snapshot.samples):
+            raise InvalidInput("Unknown sample")
+        context = dataclasses.replace(self.case(question.incident_id), snapshot=snapshot)
+        allow = self.readable(context.incident.datacenter_id) | (PAST_TOOLS & set(registry.tools))
+        return await conversation.answer_incident(
+            question, llm=self.llm, context=context, allow=allow
+        )
 
     async def run_next_check(self, check, snapshot):
         return await self.rules.run_next_check(check, snapshot)
 
     async def ask_infrastructure(self, question, logs):
-        return await self.rules.ask_infrastructure(question, logs)
+        fleet = FleetContext(
+            self.incidents, self.archive, logs, datetime.now(UTC), self.connections
+        )
+        return await conversation.answer(
+            question, llm=self.llm, fleet=fleet, case=self.case, allow=self.readable()
+        )
+
+    def case(self, incident_id: str) -> ToolContext:
+        """What the tools may read of one stored incident. Never measures it again."""
+        incident = self.incidents.get(incident_id)
+        stored = self.archive.latest(incident_id)
+        if stored:
+            snapshot = stored.snapshot
+        elif self.integrations:
+            snapshot = self.integrations.preview(incident)
+        else:
+            snapshot = Snapshot.empty("live")
+        return ToolContext(
+            incident=incident,
+            snapshot=snapshot,
+            knowledge=self.knowledge,
+            incidents=self.incidents,
+            archive=self.archive,
+            topology=self.topology,
+            sources=self.integrations.list() if self.integrations else [],
+            logs=self.logs,
+            connections=self.connections,
+        )
+
+    def readable(self, datacenter_id: str | None = None) -> set[str]:
+        """The local tools a question may use, by what is connected in the datacenter, or in any."""
+
+        def here(site: str) -> bool:
+            return datacenter_id in (None, site)
+
+        local = (LOCAL_TOOLS & set(registry.tools)) - PAST_TOOLS
+        kinds = (
+            {
+                c.connection.kind
+                for c in self.connections.list()
+                if c.connection and here(c.datacenter_id)
+            }
+            if self.connections
+            else set()
+        )
+        for kind, vendor in (NETWORK_TOOLS | SERVER_TOOLS).items():
+            if kind not in kinds:
+                local -= vendor.keys()
+        if not self.connections or not any(
+            here(m.datacenter_id) for m in self.connections.monitoring()
+        ):
+            local -= MONITORING_TOOLS
+        return local
 
 
 class Review:

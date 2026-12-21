@@ -5,7 +5,8 @@ export default {
   async redirects() {
     return [{ source: "/devices", destination: "/#devices", permanent: false }];
   },
-  experimental: { agentUpgrade: false },
+  // A chat answer waits for the model to finish its checks. The default cuts it at 30 seconds.
+  experimental: { agentUpgrade: false, proxyTimeout: 300_000 },
   async rewrites() {
     return [{ source: "/api/:path*", destination: backend + "/api/:path*" }];
   },
