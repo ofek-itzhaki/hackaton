@@ -24,6 +24,14 @@ class Match(Document):
     heading: str | None = None
 
 
+class Section(BaseModel):
+    """One passage of a document, as search and the model read it."""
+
+    id: str
+    heading: str | None = None
+    content: str
+
+
 class Search(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     scope: str = Field(default="global", max_length=60)
@@ -35,6 +43,7 @@ class KnowledgeProvider(Protocol):
         ...
 
     def list(self) -> list[Document]: ...
+    def sections(self, document_id: str) -> list[Section]: ...
     def search(self, query: Search) -> list[Match]: ...
     def upload(self, name: str, scope: str, content: str) -> Document: ...
     def delete(self, document_id: str) -> None: ...

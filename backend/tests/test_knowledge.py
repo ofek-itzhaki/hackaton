@@ -77,6 +77,29 @@ def test_search_returns_the_section_under_its_heading(client):
     assert left == 0
 
 
+def test_a_document_shows_its_sections_in_order(client):
+    docs = "/api/knowledge/documents"
+    added = client.post(docs, files={"file": ("handoff.md", HANDOFF)}).json()
+
+    parts = client.get(f"{docs}/{added['id']}/sections").json()
+    assert [(p["heading"], p["content"]) for p in parts] == [
+        ("Handoff", "Night shift notes for files-a."),
+        ("Optics", "Check the transceiver on SW-01 Eth1/7 before anyone travels."),
+    ]
+
+    client.delete(f"{docs}/{added['id']}")
+    assert client.get(f"{docs}/{added['id']}/sections").status_code == 404
+
+
+def test_an_excerpt_opens_at_the_start_of_a_sentence(knowledge):
+    padding = "The gateways report their state every minute and it is stored. "
+    text = padding * 3 + "When CP-02 reports Down, tell the NOC about the redundancy."
+    knowledge.upload("ha.txt", "global", text)
+
+    [match] = knowledge.search(Search(query="redundancy"))
+    assert match.excerpt == "When CP-02 reports Down, tell the NOC about the redundancy."
+
+
 def test_other_files_split_by_paragraph(knowledge):
     added = knowledge.upload("notes.txt", "global", "first zebra line\n\nsecond okapi line")
     assert added.sections == 2

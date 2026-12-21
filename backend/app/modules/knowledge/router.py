@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Request, UploadFile
 
-from app.contracts.knowledge import Document, Match, Search
+from app.contracts.knowledge import Document, Match, Search, Section
 from app.core.dependencies import services
 from app.modules.knowledge.embedding import embed
 
@@ -41,6 +41,11 @@ async def add(
     if document.embedding == "pending":
         bg.add_task(embed, knowledge, [document.id])
     return document
+
+
+@router.get("/documents/{document_id}/sections")
+def sections(request: Request, document_id: str) -> list[Section]:
+    return services(request).knowledge.sections(document_id)
 
 
 @router.delete("/documents/{document_id}", status_code=204)

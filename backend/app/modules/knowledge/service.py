@@ -9,7 +9,7 @@ from uuid import uuid4
 import sqlite_vec
 from sqlalchemy import Connection, Engine, case, delete, func, insert, select, update
 
-from app.contracts.knowledge import Document, KnowledgeProvider, Match, Search
+from app.contracts.knowledge import Document, KnowledgeProvider, Match, Search, Section
 from app.core.config import Settings
 from app.core.embeddings import EmbeddingError, Embeddings
 from app.core.errors import NotFound
@@ -22,6 +22,7 @@ FENCE = ("```", "~~~")
 EMBEDDED_CHARS = 6000
 # How much closeness in meaning counts next to the words. A rare word is worth about 2 to 4.
 VECTOR_WEIGHT = 2.0
+EXCERPT_CHARS = 480
 
 
 def split(name: str, text: str) -> list[tuple[str | None, str]]:
@@ -69,6 +70,17 @@ SECTION_COUNT = (
 
 def _words(text: str) -> set[str]:
     return set(re.findall(r"[\w-]{2,}", text.casefold()))
+
+
+def _excerpt(body: str, word: str | None) -> str:
+    """The passage from the sentence that holds the word, so it never opens mid-sentence."""
+    at = max(0, body.casefold().find(word)) if word else 0
+    sentence = body.rfind(". ", 0, at)
+    start = max(body.rfind("\n", 0, at) + 1, sentence + 2 if sentence >= 0 else 0)
+    if at - start > EXCERPT_CHARS // 2:
+        # A very long sentence. Stay near the word.
+        start = at - 70
+    return body[start : start + EXCERPT_CHARS]
 
 
 class KnowledgeService:
@@ -135,6 +147,17 @@ class KnowledgeService:
             c.execute(delete(sections).where(sections.c.document_id == document_id))
             if not c.execute(delete(documents).where(documents.c.id == document_id)).rowcount:
                 raise NotFound(document_id)
+
+    def sections(self, document_id: str) -> list[Section]:
+        with self.db.connect() as c:
+            if not c.scalar(select(documents.c.id).where(documents.c.id == document_id)):
+                raise NotFound(document_id)
+            rows = c.execute(
+                select(sections.c.id, sections.c.heading, sections.c.content)
+                .where(sections.c.document_id == document_id)
+                .order_by(sections.c.position)
+            ).mappings()
+            return [Section(**r) for r in rows]
 
     def waiting(self) -> list[str]:
         unready = documents.c.embedding != "ready"
@@ -218,9 +241,8 @@ class KnowledgeService:
                 score += VECTOR_WEIGHT * (1 - distance)
             if not score:
                 continue
-            body = r["content"]
-            start = max(0, body.casefold().find(sorted(found)[0]) - 70) if found else 0
-            results.append((score, Match(**r, excerpt=body[start : start + 480])))
+            excerpt = _excerpt(r["content"], sorted(found)[0] if found else None)
+            results.append((score, Match(**r, excerpt=excerpt)))
         return [m for _, m in sorted(results, key=lambda item: -item[0])[:5]]
 
     def _query_vector(self, text: str) -> bytes | None:
