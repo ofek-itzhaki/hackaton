@@ -9,6 +9,8 @@ from app.contracts.agent import Step
 from app.contracts.incidents import Event, Run
 from app.core.dependencies import Services
 
+from .replay import replayable
+
 
 async def investigate(deps: Services, run: Run):
     seq = 0
@@ -31,7 +33,10 @@ async def investigate(deps: Services, run: Run):
             if isinstance(update, Step):
                 emit(update.type, update.label, update.step, update.detail, update.failed)
             else:
-                report = update.model_copy(update={"run_id": run.id})
+                # The scenario stays on the server: it decides the replay, never the review.
+                report = update.model_copy(
+                    update={"run_id": run.id, "replayable": replayable(case.scenario, snapshot)}
+                )
         if report is None:
             raise RuntimeError("The agent ended without a report")
         # Store it before the last event, which makes the screen read it again.
