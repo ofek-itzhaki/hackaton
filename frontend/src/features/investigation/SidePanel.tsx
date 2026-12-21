@@ -83,7 +83,14 @@ export type AtlasNote = {
  * Conclusions Atlas has reached, pinned on the map next to the device they are
  * about. Each anchor shows its latest note; older ones are counted.
  */
-export function MapNotes({ notes }: { notes: AtlasNote[] }) {
+export function MapNotes({
+  notes,
+  columns = [14, 50, 86],
+}: {
+  notes: AtlasNote[];
+  /** Left edge of each column of devices, in percent of the map. */
+  columns?: number[];
+}) {
   // Notes that were there when the map opened stay put. Only new ones land.
   const [before] = useState(() => new Set(notes.map((n) => n.key)));
   const groups = new Map<number | "path", AtlasNote[]>();
@@ -104,11 +111,11 @@ export function MapNotes({ notes }: { notes: AtlasNote[] }) {
             style={{
               left:
                 anchor === "path"
-                  ? "68%"
+                  ? (columns[1] + columns[2]) / 2 + "%"
                   : row
-                    ? 14 + col * 36 + "%"
+                    ? columns[col] + "%"
                     : // Keeps the first note inside a narrow map.
-                      `max(${14 + col * 36}%, 100px)`,
+                      `max(${columns[col]}%, 100px)`,
               top: row ? "76.19%" : "20%",
             }}
           >

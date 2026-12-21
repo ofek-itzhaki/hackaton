@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LabTopology } from "./LabTopology";
 import { Monitoring } from "./Monitoring";
 import type { Schema } from "@/lib/api";
 import { useConnectionActions } from "./mutations";
@@ -35,17 +37,28 @@ const kinds: Record<Kind, string> = {
 
 /** The components discovery found, and the MCP server Atlas reads each one through. */
 export function DevicesPage() {
+  const [tab, setTab] = useState("components");
   return (
     <div className="h-(--page) overflow-y-auto bg-canvas">
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12">
+      {/* The drawing needs the width of four columns. */}
+      <div
+        className={cn(
+          "mx-auto flex flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12",
+          tab === "topology" ? "max-w-6xl" : "max-w-4xl",
+        )}
+      >
         <h1 className="font-display text-xl font-semibold">Devices</h1>
-        <Tabs defaultValue="components" className="gap-6">
+        <Tabs value={tab} onValueChange={setTab} className="gap-6">
           <TabsList variant="line" aria-label="Connections">
             <TabsTrigger value="components">Components</TabsTrigger>
+            <TabsTrigger value="topology">Topology</TabsTrigger>
             <TabsTrigger value="monitoring">Monitoring</TabsTrigger>
           </TabsList>
           <TabsContent value="components">
             <Components />
+          </TabsContent>
+          <TabsContent value="topology">
+            <LabTopology />
           </TabsContent>
           <TabsContent value="monitoring">
             <Monitoring />

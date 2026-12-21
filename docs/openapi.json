@@ -61,6 +61,35 @@
         "title": "Answer",
         "type": "object"
       },
+      "Architecture": {
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/LabDevice"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LabLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "site": {
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "devices",
+          "links"
+        ],
+        "title": "Architecture",
+        "type": "object"
+      },
       "Body_add_api_knowledge_documents_post": {
         "properties": {
           "file": {
@@ -729,6 +758,176 @@
           "question"
         ],
         "title": "InfrastructureQuestion",
+        "type": "object"
+      },
+      "LabDevice": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mgmt_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mgmt Ip"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rack": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rack"
+          },
+          "role": {
+            "enum": [
+              "upstream",
+              "gateway",
+              "switch",
+              "storage",
+              "server",
+              "management",
+              "oob_switch",
+              "core",
+              "power"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "a",
+              "b",
+              "shared"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "model",
+          "side"
+        ],
+        "title": "LabDevice",
+        "type": "object"
+      },
+      "LabLink": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "ethernet",
+              "standby",
+              "vpc_peer",
+              "ha_sync",
+              "cluster",
+              "fc_a",
+              "fc_b",
+              "oob",
+              "uplink"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "plane": {
+            "enum": [
+              "data",
+              "san",
+              "management"
+            ],
+            "title": "Plane",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_port": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Port"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "target_port": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Port"
+          }
+        },
+        "required": [
+          "plane",
+          "source",
+          "target",
+          "kind"
+        ],
+        "title": "LabLink",
         "type": "object"
       },
       "Link": {
@@ -3547,6 +3746,28 @@
           }
         },
         "summary": "Topology",
+        "tags": [
+          "topology"
+        ]
+      }
+    },
+    "/api/topology/architecture": {
+      "get": {
+        "description": "The lab as designed: devices, cables and ports. Drawn from the design, not measured.",
+        "operationId": "architecture_api_topology_architecture_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Architecture"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Architecture",
         "tags": [
           "topology"
         ]

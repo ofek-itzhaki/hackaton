@@ -1,10 +1,16 @@
 from fastapi import APIRouter, Request
 
-from app.contracts.topology import Device, Topology
+from app.contracts.topology import Architecture, Device, Topology
 from app.core.dependencies import case_file, services
 from app.core.errors import NotFound
 
 router = APIRouter(tags=["topology"])
+
+
+@router.get("/topology/architecture")
+def architecture(request: Request) -> Architecture:
+    """The lab as designed: devices, cables and ports. Drawn from the design, not measured."""
+    return services(request).topology.architecture()
 
 
 @router.get("/topology")

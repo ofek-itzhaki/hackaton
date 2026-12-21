@@ -72,7 +72,7 @@ class ServicePath(BaseModel):
 @tool(name="neighbors_of_component", station=2, input=NeighborsInput)
 async def neighbors_of_component(context: ToolContext, input: NeighborsInput) -> Neighbors:
     """Lists the devices a component connects to, and where each link comes from: reported by a
-    device over LLDP, or taken from the service mapping. Use it to find the parallel or upstream
+    device over LLDP, taken from the service mapping, or drawn in the lab design. Use it to find the parallel or upstream
     device to compare with. It does not say whether a link is healthy."""
     if context.topology is None:
         raise Unavailable("The map of the site is not connected")
@@ -106,7 +106,9 @@ async def read_device(context: ToolContext, input: DeviceInput) -> DeviceState:
         vendor=device.vendor,
         path=device.path,
         status=device.status,
-        measured=device.id not in context.snapshot.missing,
+        # A device only the lab design knows has no status and no facts: it was not measured.
+        measured=device.id not in context.snapshot.missing
+        and (device.status != "unknown" or bool(device.facts)),
         facts=device.facts,
     )
 
