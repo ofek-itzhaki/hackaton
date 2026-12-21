@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -10,10 +10,15 @@ ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT.parent / ".env", extra="ignore")
     database_url: str = f"sqlite:///{ROOT / 'relay.db'}"
-    # recorded replays app/data. live reads the telemetry service.
-    measurements: Literal["recorded", "live"] = "recorded"
-    # rules explains with fixed rules, offline. llm asks the language model.
-    agent_engine: Literal["rules", "llm"] = "rules"
+    # The offline demo: example incidents, recorded measurements, the rules engine and alerts
+    # that name their incident. Off, Relay works only against live systems.
+    demo: bool = False
+    # recorded replays app/data. live reads the telemetry service. Unset: recorded in the
+    # demo, live otherwise. recorded needs DEMO=true.
+    measurements: Literal["recorded", "live"] | None = None
+    # rules explains with fixed rules, offline. llm asks the language model. Unset: rules in
+    # the demo, llm otherwise. rules needs DEMO=true.
+    agent_engine: Literal["rules", "llm"] | None = None
     # How long the rules agent shows each check on screen.
     agent_step_seconds: float = Field(default=3, ge=0, le=30)
 
@@ -60,3 +65,16 @@ class Settings(BaseSettings):
 
     # Optional authentication for alerts sent to the webhook.
     webhook_token: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def offline_only_in_demo(self) -> "Settings":
+        if not self.demo:
+            if self.measurements == "recorded":
+                raise ValueError("MEASUREMENTS=recorded is part of the demo. Set DEMO=true.")
+            if self.agent_engine == "rules":
+                raise ValueError("AGENT_ENGINE=rules is part of the demo. Set DEMO=true.")
+        if self.measurements is None:
+            self.measurements = "recorded" if self.demo else "live"
+        if self.agent_engine is None:
+            self.agent_engine = "rules" if self.demo else "llm"
+        return self

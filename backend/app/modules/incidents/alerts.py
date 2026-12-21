@@ -13,14 +13,15 @@ from app.modules.incidents.models import alerts, incidents
 RECOVERY = "Recovery of the same signal"
 
 
-def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | None, bool]:
+def store_alert(
+    c: Connection, alert: Alert, now: datetime, *, explicit: bool
+) -> tuple[str, str | None, bool]:
+    """explicit: the alert joins the incident its incident_id label names, as in the demo."""
     source = alert if isinstance(alert, PolledAlert) else None
-    explicit = alert.labels.get("incident_id")
-    if explicit is not None and not c.scalar(
-        select(incidents.c.id).where(incidents.c.id == explicit)
-    ):
-        raise NotFound(explicit)
-    identity = (explicit, alert.fingerprint, alert.startsAt)
+    named = alert.labels.get("incident_id") if explicit else None
+    if named is not None and not c.scalar(select(incidents.c.id).where(incidents.c.id == named)):
+        raise NotFound(named)
+    identity = (named, alert.fingerprint, alert.startsAt)
     # Keep the existing demo's run key for firing notifications.
     key = hashlib.sha256(
         str(identity if alert.status == "firing" else (*identity, alert.status)).encode()
@@ -35,7 +36,7 @@ def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | 
     previous = c.execute(select(alerts.c.incident_id).where(alerts.c.id == key)).first()
     if previous:
         return key, previous.incident_id, False
-    incident_id = explicit
+    incident_id = named
     starts_at = alert.startsAt
     changed_at = source.changed_at if source else alert.startsAt if log else None
     if changed_at and alert.status == "resolved":
@@ -50,7 +51,7 @@ def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | 
         ).first()
         if opening:
             incident_id, starts_at = opening
-    elif alert.status == "resolved" and explicit is None:
+    elif alert.status == "resolved" and named is None:
         incident_id = c.scalar(
             select(alerts.c.incident_id).where(
                 alerts.c.fingerprint == alert.fingerprint,

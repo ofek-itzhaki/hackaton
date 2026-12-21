@@ -29,7 +29,7 @@ This integration reads annotations only. A Grafana installation that stores its 
 1. Run `uv run alembic upgrade head` from `backend/` against the target database, then `make dev` at the repository root. Use one polling worker per database.
 2. In **Devices → Monitoring**, choose **Connect** for the datacenter and enter its Grafana URL, for example `http://10.0.70.34:3000`. Relay reads it from the next poll, without a restart. Datacenters that share one Grafana poll it once. Disconnect every datacenter to stop polling.
 3. Use HTTPS and a read-only `GRAFANA_TOKEN` in `.env` when Grafana requires authentication. The token in the form is for MCP only. The default `GRAFANA_POLL_SECONDS=10` sets the wait between reads. `GRAFANA_POLLING=false` disables polling; the offline demo sets it. Use `make demo` for synthetic `make alert` scenarios without incident IDs.
-4. Inspect `GET /api/alerts` and select **Investigation menu → Alerts** in a case. While polling is enabled the manual webhook accepts only demo deliveries with explicit incident IDs.
+4. Inspect `GET /api/alerts` and select **Investigation menu → Alerts** in a case. While polling is enabled the manual webhook refuses every delivery. With `DEMO=true` it accepts demo deliveries with explicit incident IDs.
 
 ## What is stored
 
@@ -76,4 +76,4 @@ with httpx.Client(base_url="http://127.0.0.1:8010") as client:
 
 Use a fixed receipt-time window for each scan. The lower bound is inclusive and the upper bound exclusive. Include a timezone. The default window is the last hour. All assignments are returned by default. Add `unassigned=true` for only unmatched rows.
 
-Deduplicate by `id`. Use `changed_at` and `annotation_id` for Grafana chronology, since many changes can share one `received_at`. Group by `fingerprint` and `starts_at` to pair firing with recovery. The latest state per alert is available from `GET /api/incidents/{id}/alerts`. Real alert ingestion is independent of the investigation's `MEASUREMENTS` setting, which defaults to recorded data.
+Deduplicate by `id`. Use `changed_at` and `annotation_id` for Grafana chronology, since many changes can share one `received_at`. Group by `fingerprint` and `starts_at` to pair firing with recovery. The latest state per alert is available from `GET /api/incidents/{id}/alerts`. Real alert ingestion is independent of the investigation's `MEASUREMENTS` setting, which defaults to live data and to recorded data with `DEMO=true`.

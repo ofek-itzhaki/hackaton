@@ -2,7 +2,7 @@
 
 Relay עוזרת לצוותי NOC ותשתיות להבין מה גרם לתקלה בדאטה סנטר ומה כדאי לבדוק עכשיו. אפשר לפתוח תקרית במפה, לשאול את Atlas על הממצאים ולהוריד דוח למסירת משמרת.
 
-**כל חמשת חברי הצוות מתחילים באותה הרצה מקומית.** האתר והשרת עובדים עם שלוש תקלות מוקלטות. אין צורך ב־Docker, במפתח API, בקובץ `.env` או בחיבור לציוד ול־Grafana.
+**כל חמשת חברי הצוות מתחילים באותה הרצה מקומית.** בלי הגדרות, Relay עובדת מול מערכות חיות: מדידות מהמעבדה ו־Grafana וחקירה עם המודל. עם `DEMO=true` האתר והשרת עובדים עם שלוש תקלות מוקלטות. אז אין צורך ב־Docker, במפתח API או בחיבור לציוד ול־Grafana.
 
 ## איך זה עובד
 
@@ -25,7 +25,7 @@ flowchart LR
 
 ### שיוך התראות עם Jev
 
-כדי להפעיל את [TypeSafe Jev](https://api.typesafe.ai/docs), מגדירים `JEV_API_KEY` בקובץ `.env` ומפעילים מחדש את השרת. אפשר להשאיר `AGENT_ENGINE=rules`. בלי מפתח או כשהשירות לא זמין, השיוך משתמש בכללים מקומיים בלבד.
+כדי להפעיל את [TypeSafe Jev](https://api.typesafe.ai/docs), מגדירים `JEV_API_KEY` בקובץ `.env` ומפעילים מחדש את השרת. עם `DEMO=true` אפשר להשאיר `AGENT_ENGINE=rules`. בלי מפתח או כשהשירות לא זמין, השיוך משתמש בכללים מקומיים בלבד.
 
 כשיש תקריות בטווח הזמן ואין התאמה ברורה לפי טביעת אצבע או רכיב, Relay שולחת ל־Jev את שם ההתראה, הזמן, הרכיב, השירות, הפורט והחומרה, ואת שמונה ההתראות האחרונות לכל מועמדת לכל היותר. Jev בוחר מזהה תקרית או `new`. אם הביטחון נמוך מהסף המתאים לגיל התקרית, ההתראה לא מצטרפת. רק התראה פעילה בחומרה `INCIDENT_SEVERITY` על רכיב מוכר יכולה לפתוח תקרית.
 
@@ -50,13 +50,13 @@ Explain each step to me in plain Hebrew, in one or two lines.
 3. Read README.md and AGENTS.md before you run anything.
 4. Run `make setup`. It installs the dependencies and creates the database tables in backend/relay.db.
    If it fails, show me the error, fix the cause and run it again. Do not skip a step.
-5. Run `make dev` in the background. Wait until http://127.0.0.1:8010/api/health answers with "status": "ok"
-   and http://127.0.0.1:3000 loads. If a port is taken, use `API_PORT=8011 WEB_PORT=3011 make dev`.
+5. Run `DEMO=true make dev` in the background. Wait until http://127.0.0.1:8010/api/health answers with "status": "ok"
+   and http://127.0.0.1:3000 loads. If a port is taken, use `DEMO=true API_PORT=8011 WEB_PORT=3011 make dev`.
 6. Run `make doctor` and tell me what it reports.
 7. Open the incident "Slow writes on path A" in the browser, or tell me to open it, and confirm that the map shows six devices.
 
 Rules:
-- The product runs offline. Do not create .env, do not ask me for keys, and do not connect to anything outside this computer except to download the tools and the project.
+- With DEMO=true the product runs offline. Do not create .env, do not ask me for keys, and do not connect to anything outside this computer except to download the tools and the project.
 - Do not change the code and do not commit anything.
 - If a step fails twice, stop and tell me what you tried.
 
@@ -88,12 +88,14 @@ pnpm --version
 
 ```sh
 make setup
-make dev
+DEMO=true make dev
 ```
 
-השאירו את הטרמינל פתוח. כשהשרתים מוכנים, פתחו את **[Relay בדפדפן](http://127.0.0.1:3000)**. בהפעלה הראשונה המערכת מכניסה למסד שלוש תקריות ומסמכי דוגמה.
+`DEMO=true` מפעיל את ההדגמה: מדידות מוקלטות, הסבר לפי כללים קבועים ושלוש תקריות לדוגמה, בלי רשת. בלי ההגדרה Relay עובדת מול המעבדה והמודל, כמו שמתואר ב[מחברים מדידות חיות ומודל](#מחברים-מדידות-חיות-ומודל).
 
-**בפעמים הבאות** מספיק להריץ `make dev`. לעצירה לחצו `Ctrl+C` בטרמינל שבו הפעלתם את המערכת.
+השאירו את הטרמינל פתוח. כשהשרתים מוכנים, פתחו את **[Relay בדפדפן](http://127.0.0.1:3000)**. בהפעלה הראשונה המערכת מכניסה למסד מסמכי דוגמה, ועם `DEMO=true` גם שלוש תקריות.
+
+**בפעמים הבאות** מספיק להריץ `DEMO=true make dev`, או לכתוב `DEMO=true` בקובץ `.env` ולהריץ `make dev`. לעצירה לחצו `Ctrl+C` בטרמינל שבו הפעלתם את המערכת.
 
 ## 2. מוודאים שהכול עובד
 
@@ -147,6 +149,8 @@ make alert CASE=network
 
 ### שלושה תרחישים להשוואה
 
+שלוש התקריות האלה קיימות רק עם `DEMO=true`.
+
 | תקרית | מה רואים | מה בודקים בהמשך |
 |---|---|---|
 | INC-0043 · רשת | כתיבה של 240 מול 5 מילישניות, 180 שגיאות CRC חדשות ועיבוד של 3 מילישניות באחסון | את הקישור של SW-01. הגורם הפיזי עדיין לא ידוע |
@@ -159,12 +163,14 @@ make alert CASE=network
 
 ## מחברים מדידות חיות ומודל
 
-האתר מבוסס על Next.js ו־TanStack Query. שרת FastAPI מקבל את ההתראה, חוקר ברקע ומשדר את השלבים לאתר. שתי הגדרות ב־`.env` קובעות מה חי:
+האתר מבוסס על Next.js ו־TanStack Query. שרת FastAPI מקבל את ההתראה, חוקר ברקע ומשדר את השלבים לאתר. שתי הגדרות ב־`.env` קובעות מה חי. בלי `DEMO=true` ברירת המחדל היא `live` ו־`llm`, והשרת מסרב לעלות עם `recorded` או `rules`. עם `DEMO=true` ברירת המחדל היא `recorded` ו־`rules`, וכל צירוף מותר:
 
 | הגדרה | עובד עכשיו | עדיין לפיתוח |
 |---|---|---|
-| `MEASUREMENTS` | `recorded` — מדידות מוקלטות, בלי רשת. ‏`live` — שרתים ומתגים מהמעבדה | `live` — שערים ואחסון |
-| `AGENT_ENGINE` | `rules` — הסבר לפי כללים קבועים | `llm` — חקירה עם מודל של Anthropic |
+| `MEASUREMENTS` | `recorded` — מדידות מוקלטות, בלי רשת, רק עם `DEMO=true`. ‏`live` — שרתים ומתגים מהמעבדה | `live` — שערים ואחסון |
+| `AGENT_ENGINE` | `rules` — הסבר לפי כללים קבועים, רק עם `DEMO=true` | `llm` — חקירה עם מודל של Anthropic |
+
+עם `DEMO=true` התראה שמכילה את התווית `incident_id` מצטרפת לתקרית הזו ושולטת בסטטוס שלה. בלי ההדגמה התווית לא משפיעה, וההתראה משויכת כמו כל התראה אחרת.
 
 שיוך האירועים לתקרית עדיין לפיתוח. הספים שלו כבר מוגדרים: `INCIDENT_SEVERITY` קובע איזו חומרה פותחת תקרית, ו־`MATCH_NEAR_S`, ‏`MATCH_NEAR_CONFIDENCE`, ‏`MATCH_FAR_S` ו־`MATCH_FAR_CONFIDENCE` קובעים כמה ביטחון נדרש כדי שאירוע יצטרף לתקרית קיימת.
 
@@ -204,7 +210,7 @@ make doctor
 | `make db-upgrade` ו־`make seed` | לעדכון המסד המוגדר ולהוספת מסמכי דוגמה חסרים |
 | `make e2e` | לבדיקות דפדפן מול שרת דמו פעיל. הבדיקות יוצרות הרצות ומסמך זמני |
 
-לבדיקות דפדפן הפעילו `MEASUREMENTS=recorded AGENT_ENGINE=rules GRAFANA_POLLING=false make dev` ובטרמינל שני הריצו את הפקודות הבאות. התקנת Chromium נדרשת פעם אחת לכל גרסה של הדפדפן ש־Playwright מבקש.
+לבדיקות דפדפן הפעילו `DEMO=true GRAFANA_POLLING=false make dev` ובטרמינל שני הריצו את הפקודות הבאות. התקנת Chromium נדרשת פעם אחת לכל גרסה של הדפדפן ש־Playwright מבקש.
 
 ```sh
 pnpm --dir frontend exec playwright install chromium

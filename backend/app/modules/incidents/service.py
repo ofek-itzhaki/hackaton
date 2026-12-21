@@ -52,7 +52,8 @@ class IncidentService:
         self.matcher = Matcher(settings, topology, llm or LLM(settings))
         seed_datacenters(db)
         self.settings = settings
-        if settings.measurements == "recorded":
+        # The example incidents replay recorded runs, so they exist only in the demo.
+        if settings.demo and settings.measurements == "recorded":
             self.seed()
         self.close_interrupted()
 
@@ -236,7 +237,9 @@ class IncidentService:
                     if alert.status == "firing" or isinstance(alert, ClassifiedAlert)
                     else now
                 )
-                key, incident_id, fresh = store_alert(c, alert, now)
+                # Only the demo lets an alert name its incident.
+                explicit = self.settings.demo and "incident_id" in alert.labels
+                key, incident_id, fresh = store_alert(c, alert, now, explicit=explicit)
                 if fresh and not incident_id and alert.status == "firing":
                     incident_id = self._match_or_open(c, alert, at, key)
                     if isinstance(alert, ClassifiedAlert):
@@ -256,7 +259,7 @@ class IncidentService:
                     )
                     if (
                         alert.status == "firing"
-                        and "incident_id" not in alert.labels
+                        and not explicit
                         and alert.labels.get("severity") == self.settings.incident_severity
                     ):
                         case = (
@@ -267,7 +270,6 @@ class IncidentService:
                         self._attach_recent(c, Incident(**case), at)
                 if not incident_id:
                     continue
-                explicit = "incident_id" in alert.labels
                 target = incidents.c.id == incident_id
                 if alert.status == "resolved":
                     # Only the explicit demo protocol controls the incident status.

@@ -10,8 +10,8 @@ Read [the shared rules](../../../../AGENTS.md) first. The flow is in "How an ale
 **Storing alerts**
 - A real alert has no `incident_id`. It has `alertname`, `severity`, `component`, and sometimes `port` or `svc`. See `scripts/alert.py`.
 - Store every alert in the `alerts` table before deciding anything, of every severity, firing and resolved. The key is the fingerprint, the start time and the status, so a repeated delivery changes nothing.
-- An alert that carries `incident_id` joins that incident. The demo and the browser tests use it.
-- Today an alert without `incident_id` is attached to INC-0043. This is a leftover of the demo and the first thing to replace. Never attach an unknown alert to a default incident.
+- With `DEMO=true`, an alert that carries `incident_id` joins that incident and controls its status. The demo and the browser tests use it. Without the demo the label has no effect: the alert is matched like any other, and while polling is on the webhook refuses every manual alert.
+- The example incidents INC-0043 to INC-0045 are seeded only with `DEMO=true` and recorded measurements. Never attach an unknown alert to a default incident.
 
 **Matching**
 - Candidates are the incidents whose last alert, or resolution, is at most `MATCH_FAR_S` old. With no candidate the matcher is not called, and an alert of `INCIDENT_SEVERITY` opens a new incident.
