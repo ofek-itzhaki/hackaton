@@ -10,6 +10,7 @@ import httpx
 from app.contracts.agent import ConclusiveReport, Report
 from app.contracts.incidents import IncidentProvider
 from app.core.config import Settings
+from app.core.errors import NotFound
 
 log = logging.getLogger(__name__)
 
@@ -141,5 +142,8 @@ class Ticketing:
                     # The server may have saved the incident before the response was lost.
                     if not await exists(client):
                         log.warning("Ticket delivery unconfirmed for %s", case.id)
-        except (httpx.HTTPError, ValueError):
+        except (httpx.HTTPError, ValueError, NotFound) as exc:
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 401:
+                # The token was revoked before it expired. Renew it for the next report.
+                self._token = ""
             log.warning("Ticket delivery failed for %s", report.incident_id)

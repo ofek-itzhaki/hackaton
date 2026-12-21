@@ -144,3 +144,34 @@ def test_unconnected_storage_does_not_hide_a_live_switch_fault(rules, monkeypatc
     (ticket,) = tickets
     assert ticket["assignment_group"] == "a" * 32
     assert "NA-01 was not measured" in ticket["description"]
+
+
+def test_a_rejected_token_is_renewed_for_the_next_report(cfg, monkeypatch) -> None:
+    cfg.snow_enabled = True
+    cfg.snow_instance = "example"
+    cfg.snow_client_id = "lab"
+    cfg.snow_client_secret = SecretStr("test")
+    cfg.snow_groups = {"network": "a" * 32}
+    issued, tickets = [], []
+
+    async def send(self, request: httpx.Request, **kwargs) -> httpx.Response:
+        if request.url.path == "/oauth_token.do":
+            issued.append(f"token-{len(issued) + 1}")
+            return httpx.Response(
+                200, json={"access_token": issued[-1], "expires_in": 1800}, request=request
+            )
+        # ServiceNow revoked the first token long before it expires.
+        if request.headers["Authorization"] == "Bearer token-1":
+            return httpx.Response(401, request=request)
+        if request.method == "GET":
+            return httpx.Response(200, json={"result": tickets}, request=request)
+        tickets.append(json.loads(request.content))
+        return httpx.Response(201, json={"result": {"sys_id": "test"}}, request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    with TestClient(create_app(cfg)) as client:
+        client.post("/api/investigations", json={"incident_id": "INC-0043"})
+        assert not tickets
+        client.post("/api/investigations", json={"incident_id": "INC-0043"})
+        assert len(tickets) == 1
+        assert issued == ["token-1", "token-2"]
