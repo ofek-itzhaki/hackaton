@@ -1,4 +1,3 @@
-import re
 from collections.abc import AsyncIterator, Callable
 from typing import Literal, Protocol
 
@@ -7,8 +6,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from .incidents import Incident, Scenario, StoredAlert
 from .integrations import LogEntry, Snapshot
 from .topology import Topology
-
-HEBREW = re.compile("[\u0590-\u05ff]")
 
 
 class ChatRequest(BaseModel):
@@ -64,6 +61,21 @@ class Finding(BaseModel):
 
 # How many recommendations a report carries.
 RECOMMENDATIONS = 3
+# General steps that complete a report with fewer, in English and in Hebrew.
+COMPLETIONS = [
+    "Confirm that the service recovered before you close the incident.",
+    "Confirm the cause with the owning team. Until then it is a suspicion.",
+    "Read the findings and their measurements before you act.",
+]
+COMPLETIONS_HE = [
+    "לוודא שהשירות חזר לפעול לפני סגירת האירוע.",
+    "לאמת את הסיבה מול הצוות האחראי. עד אז זו רק השערה.",
+    "לקרוא את הממצאים ואת המדידות שלהם לפני שפועלים.",
+]
+
+
+def hebrew(text: str) -> bool:
+    return any("\u05d0" <= letter <= "\u05ea" for letter in text)
 
 
 class NextCheck(BaseModel):
@@ -103,17 +115,11 @@ class Report(BaseModel):
         candidates = [*self.recommendations, self.recovery if self.checks is not None else ""]
         if self.next_check:
             candidates.append(self.next_check.label)
-        # An item written in Hebrew gets a Hebrew lead, so the line reads in one direction.
-        candidates += [
-            f"{'לבדוק ידנית' if HEBREW.search(item) else 'Check by hand'}: "
-            f"{item.strip().rstrip('.')}."
-            for item in self.missing
-        ]
-        candidates += [
-            "Confirm that the service recovered before you close the incident.",
-            "Confirm the cause with the owning team. Until then it is a suspicion.",
-            "Read the findings and their measurements before you act.",
-        ]
+        # What completes them is written in the language of the report, so the list reads as one.
+        for item in self.missing:
+            prefix = "לבדוק ידנית" if hebrew(item) else "Check by hand"
+            candidates.append(f"{prefix}: {item.strip().rstrip('.')}.")
+        candidates += COMPLETIONS_HE if hebrew(" ".join(candidates)) else COMPLETIONS
         chosen: list[str] = []
         for text in candidates:
             text = text.strip()

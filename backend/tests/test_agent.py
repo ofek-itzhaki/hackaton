@@ -130,9 +130,22 @@ async def test_a_draft_with_one_recommendation_still_gives_three(cfg, deps):
     # Its one recommendation leads. The rest is what the review left unchecked, never a repeat.
     assert report.recommendations[0] == "Inspect the SW-01 link remotely first"
     assert len(set(report.recommendations)) == 3
-    # A Hebrew line has a Hebrew lead, so it reads in one direction.
-    unchecked = [text for text in report.recommendations[1:] if "לא נבד" in text]
-    assert unchecked and all(text.startswith("לבדוק ידנית: ") for text in unchecked)
+    assert any(gap.rstrip(".") in text for gap in report.missing for text in report.recommendations)
+
+
+def test_a_hebrew_report_is_completed_in_hebrew():
+    report = Report(
+        incident_id="INC-0043",
+        findings=[],
+        recovery="פתחו קריאה לצוות Storage כדי לבדוק את הדיסק ב-NA-01.",
+        missing=["ה-gateways לא נבדקו"],
+        checks=2,
+    )
+    assert report.recommendations == [
+        "פתחו קריאה לצוות Storage כדי לבדוק את הדיסק ב-NA-01.",
+        "לבדוק ידנית: ה-gateways לא נבדקו.",
+        "לוודא שהשירות חזר לפעול לפני סגירת האירוע.",
+    ]
 
 
 def test_the_rules_recommend_three_things_for_each_recorded_fault(deps):
