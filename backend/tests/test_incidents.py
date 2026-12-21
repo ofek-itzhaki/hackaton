@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app.contracts.incidents import Alert, Event
 from app.core.database import database
 from app.main import create_app
-from app.modules.incidents import models, service
+from app.modules.incidents import models, router, service
 from app.modules.topology import service as topology
 
 # One start time for every send, and newer than the incidents the server opens at start.
@@ -137,6 +137,37 @@ def test_network_alerts_share_one_run_and_recover_independently(cfg):
         assert send([write])[0]["id"] == run["id"]
         new = send([{**write, "startsAt": "2026-12-20T11:00:00Z"}])
         assert new[0]["incident_id"] != case["id"]
+
+
+def test_stream_every_delivery_that_joins_an_incident(cfg, monkeypatch):
+    monkeypatch.setattr(router, "ALERT_STREAM_S", 0)
+
+    def item(fingerprint, component, severity):
+        labels = {"component": component, "severity": severity, "alertname": fingerprint}
+        return {"fingerprint": fingerprint, "startsAt": "2026-12-20T10:00:00Z", "labels": labels}
+
+    with TestClient(create_app(cfg)) as client:
+        hook = "/api/webhooks/grafana"
+        (run,) = client.post(hook, json={"alerts": [item("write", "SRV-01", "critical")]}).json()
+        other = item("elsewhere", "edge", "info")
+        client.post(hook, json={"alerts": [item("crc", "SW-01", "warning"), other]})
+        incident = run["incident_id"]
+        params = {"incident_id": incident}
+        rows = client.get("/api/alerts", params=params).json()
+        assert [r["fingerprint"] for r in rows] == ["write", "crc"]
+        assert {r["incident_id"] for r in rows} == {incident}
+
+        stream = "/api/incidents/" + incident + "/alerts/stream"
+        body = client.get(stream).text
+        assert [line for line in body.splitlines() if line.startswith("id: ")] == [
+            "id: " + r["id"] for r in rows
+        ]
+        resumed = client.get(stream, headers={"Last-Event-ID": rows[0]["id"]}).text
+        assert "id: " + rows[0]["id"] not in resumed and "id: " + rows[1]["id"] in resumed
+        assert "data: " not in client.get(stream, params={"after": rows[1]["id"]}).text
+        assert client.get(stream, params={"after": "unknown"}).status_code == 422
+        assert client.get("/api/incidents/missing/alerts/stream").status_code == 404
+        assert client.get("/api/alerts", params={"incident_id": "missing"}).status_code == 404
 
 
 def test_parallel_deliveries_on_same_path_keep_highest_severity(cfg):

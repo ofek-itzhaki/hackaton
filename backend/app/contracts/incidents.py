@@ -153,12 +153,13 @@ class AlertLog(Protocol):
 class IncidentProvider(Protocol):
     def recent(
         self,
-        since: str,
+        since: str | None,
         *,
         until: str | None = None,
         unassigned: bool = False,
         after: str | None = None,
         limit: int | None = None,
+        incident_id: str | None = None,
     ) -> list[StoredAlert]: ...
     def receive(self, batch: list[Alert]) -> list[tuple[Run, bool]]: ...
     def alerts(self, incident_id: str) -> list[IncidentAlert]: ...

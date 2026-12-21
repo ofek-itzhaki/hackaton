@@ -10,6 +10,7 @@ export interface paths {
         /**
          * Recent Alerts
          * @description Deliveries received in [since, until), defaulting to the last hour.
+         *     With incident_id and no since, every delivery that joined the incident.
          *     Pass the last alert id as after to continue reading the same interval.
          */
         get: operations["recent_alerts_api_alerts_get"];
@@ -184,6 +185,26 @@ export interface paths {
         };
         /** Incident Alerts */
         get: operations["incident_alerts_api_incidents__incident_id__alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/incidents/{incident_id}/alerts/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alert Stream
+         * @description Every delivery that joins the incident, as it is stored. Each message is a StoredAlert.
+         */
+        get: operations["alert_stream_api_incidents__incident_id__alerts_stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1043,6 +1064,7 @@ export interface operations {
                 since?: string | null;
                 until?: string | null;
                 unassigned?: boolean;
+                incident_id?: string | null;
                 after?: string | null;
                 limit?: number;
             };
@@ -1377,6 +1399,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentAlert"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    alert_stream_api_incidents__incident_id__alerts_stream_get: {
+        parameters: {
+            query?: {
+                after?: string | null;
+            };
+            header?: {
+                "last-event-id"?: string | null;
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

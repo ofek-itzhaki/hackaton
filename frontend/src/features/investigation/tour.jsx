@@ -1,4 +1,5 @@
 import { AlertList } from "../incidents/AlertList";
+import { IncidentEvents } from "../incidents/IncidentEvents";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty";
@@ -51,7 +52,8 @@ import { Icon, labels } from "./ui";
 // Long enough for Atlas to fly home and the finale to play.
 const REPORT_DELAY_MS = 1900;
 // These stay open while the reader moves around the map.
-const lasting = (panel) => panel === "report" || panel === "knowledge";
+const lasting = (panel) =>
+  panel === "report" || panel === "knowledge" || panel === "events";
 
 export default function Tour({
   incident,
@@ -81,7 +83,7 @@ export default function Tour({
   const { messages, draft, asking, pending } = thread;
   const patch = (change) => patchThread(incident.id, change);
   const edit = (text) => patch(() => ({ draft: text }));
-  // The side panel: "report", "knowledge" or closed. `shown` lags while it closes.
+  // The side panel: "report", "knowledge", "events" or closed. `shown` lags while it closes.
   // A finished investigation opens with its report, unless it was closed.
   const opensReport = (id) =>
     !!id &&
@@ -489,6 +491,8 @@ export default function Tour({
         >
           {shown === "alerts" ? (
             <AlertList id={incident.id} />
+          ) : shown === "events" ? (
+            <IncidentEvents id={incident.id} />
           ) : shown === "sources" ? (
             <SourcePanel id={incident.id} />
           ) : shown === "devices" ? (

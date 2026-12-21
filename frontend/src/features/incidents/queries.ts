@@ -6,7 +6,10 @@ export const incidentKeys = {
   list: () => [...incidentKeys.all, "list"] as const,
   report: (id: string) =>
     [...incidentKeys.all, "detail", id, "report"] as const,
-  alerts: (id: string) => [...incidentKeys.all, "detail", id, "alerts"] as const,
+  alerts: (id: string) =>
+    [...incidentKeys.all, "detail", id, "alerts"] as const,
+  deliveries: (id: string) =>
+    [...incidentKeys.all, "detail", id, "deliveries"] as const,
   events: (run: string) => ["investigations", run, "events"] as const,
 };
 export const incidentQueries = {
@@ -24,6 +27,14 @@ export const incidentQueries = {
       queryKey: incidentKeys.alerts(id),
       queryFn: ({ signal }) => requests.getAlerts(id, signal),
       refetchInterval: 4000,
+    }),
+  // Read once. useAlertStream keeps it current while the tab is open.
+  deliveries: (id: string) =>
+    queryOptions({
+      queryKey: incidentKeys.deliveries(id),
+      queryFn: ({ signal }) => requests.getDeliveries(id, signal),
+      staleTime: Infinity,
+      refetchOnWindowFocus: false,
     }),
   report: (id: string) =>
     queryOptions({
