@@ -17,7 +17,7 @@ const glyphs: Partial<Record<Status, string>> = {
 
 function Brand() {
   return (
-    <a className="brand" href={links.home} aria-label="Relay, newest incident">
+    <a className="brand" href={links.home} aria-label="Relay home">
       <svg
         width="26"
         height="24"
