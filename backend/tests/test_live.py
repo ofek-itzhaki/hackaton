@@ -4,6 +4,7 @@ import pytest
 from fakes import recorded_telemetry
 from fastapi.testclient import TestClient
 
+from app.contracts.incidents import Incident
 from app.contracts.integrations import Sample
 from app.core.errors import Unavailable
 from app.core.samples import new_errors
@@ -12,6 +13,38 @@ from app.main import create_app
 from app.modules.integrations.live import CONNECTORS, LiveIntegrations, find_marks
 
 pytestmark = pytest.mark.anyio
+
+
+@pytest.mark.parametrize("component", ["CP-02", "NA-01"])
+async def test_targeted_live_measurements(component: str) -> None:
+    from copy import deepcopy
+
+    reader = recorded_telemetry("ha")
+    reader.answers = deepcopy(reader.answers)
+    if component == "NA-01":
+        for (tool, _), result in reader.answers.items():
+            if tool == "get_volume_performance" and result["as_of_s"] == 30:
+                for item in result["items"]:
+                    if item["kind"] == "volume":
+                        item["data"]["write_latency_ms"] = 125
+    incident = Incident(
+        id="INC-1000",
+        datacenter_id="DC-01",
+        scenario="unknown",
+        title="Alert",
+        severity="critical",
+        status="open",
+        opened_at="2026-01-01T00:00:00Z",
+        component=component,
+    )
+    snapshot = await LiveIntegrations(reader).snapshot(incident)
+    assert snapshot.marks.impact_s == 30
+    assert component not in snapshot.missing
+    if component == "NA-01":
+        assert snapshot.samples[1].volume_ms == 125
+        assert snapshot.interfaces[0]["lif"] == "lif-a"
+    else:
+        assert snapshot.gateway["CP-02"] == "down"
 
 
 class Broken:

@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -65,6 +65,18 @@ class Settings(BaseSettings):
 
     # Optional authentication for alerts sent to the webhook.
     webhook_token: SecretStr | None = None
+
+    snow_enabled: bool = False
+    snow_instance: str = Field(default="", pattern=r"^[a-zA-Z0-9-]*$")
+    snow_token: SecretStr | None = None
+    snow_client_id: str = ""
+    snow_client_secret: SecretStr | None = None
+    snow_scope: str = "relay_incidents"
+    snow_source: str = Field(default="relay", pattern=r"^[a-zA-Z0-9_-]{1,40}$")
+    snow_groups: dict[
+        Literal["network", "server", "ha", "storage"],
+        Annotated[str, Field(pattern=r"^[a-fA-F0-9]{32}$")],
+    ] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def offline_only_in_demo(self) -> "Settings":

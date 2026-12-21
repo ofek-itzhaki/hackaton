@@ -841,7 +841,7 @@ export interface components {
              * Scenario
              * @enum {string}
              */
-            scenario: "network" | "ha" | "server" | "unknown";
+            scenario: "network" | "ha" | "server" | "storage" | "unknown";
             /** Service */
             service?: string | null;
             /**
@@ -1116,7 +1116,7 @@ export interface components {
              * @default unknown
              * @enum {string}
              */
-            scenario: "network" | "ha" | "server" | "unknown";
+            scenario: "network" | "ha" | "server" | "storage" | "unknown";
             /**
              * Status
              * @default complete

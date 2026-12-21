@@ -86,6 +86,12 @@ class Report(BaseModel):
     checks: int | None = None
 
 
+class ConclusiveReport(Report):
+    """Internal signal for a decision supported by a measured finding."""
+
+    decisive_tool: str = Field(exclude=True)
+
+
 class Step(BaseModel):
     """One live update. The incidents module numbers it and stores it as an Event."""
 
