@@ -14,3 +14,5 @@ export const getDevice = (
       signal,
     }),
   );
+export const getArchitecture = (signal?: AbortSignal) =>
+  unwrap(api.GET("/api/topology/architecture", { signal }));

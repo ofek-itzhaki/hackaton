@@ -150,12 +150,13 @@ class ConnectionService:
     def connect(self, component_id: str, new: NewConnection) -> Component:
         found = self._component(component_id)
         url = _checked_url(new.url)
-        token = new.token.get_secret_value()
+        # A server without a token keeps an empty column, so no key is needed to store it.
+        token = new.token.get_secret_value() if new.token is not None else None
         row = {
             "component_id": component_id,
             "kind": new.kind,
             "url": url,
-            "token": self._encrypt(token),
+            "token": self._encrypt(token) if token is not None else "",
             "added_at": datetime.now(UTC).isoformat(),
         }
         with self.db.begin() as c:
@@ -163,7 +164,9 @@ class ConnectionService:
             c.execute(insert(connections).values(**row))
         return Component(
             **found.model_dump(),
-            connection=Connection(kind=new.kind, url=url, token_set=True, added_at=row["added_at"]),
+            connection=Connection(
+                kind=new.kind, url=url, token_set=token is not None, added_at=row["added_at"]
+            ),
         )
 
     def disconnect(self, component_id: str) -> None:
@@ -188,7 +191,7 @@ class ConnectionService:
             return None
         if row.kind != kind:
             raise InvalidInput(f"{component_id} is connected as {row.kind}, not {kind}")
-        token = self._decrypt(component_id, row.token)
+        token = self._decrypt(component_id, row.token) if row.token else ""
         return await self.devices.call(row.url, token, tool, arguments, trust_unannotated)
 
     def _encrypt(self, token: str) -> str:

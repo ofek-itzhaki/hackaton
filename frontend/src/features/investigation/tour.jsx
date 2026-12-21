@@ -461,6 +461,7 @@ export default function Tour({
               devices,
               inspect,
               go,
+              topology,
             }}
             tick={replaying ? tick : 0}
             notes={notes}

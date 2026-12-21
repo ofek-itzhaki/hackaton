@@ -108,6 +108,10 @@ async def test_neighbors_and_the_path_of_a_service(cfg):
         near = await call(context, "neighbors_of_component", component="SW-01")
         origins = {n.component: n.origin for n in near.neighbors}
         assert origins["CP-01"] == "mapping" and origins["SRV-01"] == "service mapping"
+        assert origins["SW-MGMT"] == "lab design" and origins["SW-02"] == "lab design"
+
+        pdu = await call(context, "read_device", component="PDU-01")
+        assert pdu.status == "unknown" and pdu.measured is False
 
         path = await call(context, "path_of_service", service="files-a")
         assert path.criticality == "critical" and path.probe == "probe-a"

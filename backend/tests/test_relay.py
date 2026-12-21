@@ -34,7 +34,10 @@ def test_diagnosis(client, case, result, status):
     snapshot = client.get(root + "/snapshot").json()
     assert snapshot["telemetry_run_id"] == client.get(root).json()["telemetry_run_id"]
     topo = client.get("/api/topology", params={"incident_id": case}).json()
-    assert len(topo["devices"]) == 8
+    assert len(topo["devices"]) == 18
+    unmeasured = next(d for d in topo["devices"] if d["id"] == "PDU-01")
+    assert unmeasured["status"] == "unknown"
+    assert any(x["origin"] == "lab design" for x in topo["links"])
     device = client.get("/api/devices/SW-01", params={"incident_id": case}).json()
     assert device["status"] == status
     report = client.get(root + "/report").json()
@@ -137,3 +140,14 @@ def test_one_provider_can_be_replaced(client, monkeypatch):
             "links": [],
         }
         assert mixed.get("/api/incidents/INC-0043/report").status_code == 200
+
+
+def test_the_lab_design_draws_every_device_on_three_planes(client):
+    design = client.get("/api/topology/architecture").json()
+    ids = {d["id"] for d in design["devices"]}
+    assert {"UPSTREAM", "CP-MGMT-01", "SW-MGMT", "MGMT-CORE", "CISCOWIN-02", "PDU-04"} <= ids
+    assert {"CP-01", "SW-01", "NA-01", "SRV-01"} <= ids
+    assert {x["plane"] for x in design["links"]} == {"data", "san", "management"}
+    managed = {x["target"] for x in design["links"] if x["source"] == "SW-MGMT"}
+    assert len(managed) == 11
+    assert all({x["source"], x["target"]} <= ids for x in design["links"])

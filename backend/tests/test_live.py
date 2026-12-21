@@ -85,7 +85,7 @@ def test_a_live_fault_reaches_the_screens(live, case, network, decision, status)
     assert client.get(root + "/snapshot").json()["mode"] == "live"
     devices = client.get("/api/topology?incident_id=INC-0043").json()["devices"]
     states = {d["id"]: d["status"] for d in devices}
-    assert len(states) == 8 and states["SW-01"] == status
+    assert len(states) == 18 and states["SW-01"] == status
     assert states["CP-01"] == states["NA-01"] == "unknown"
     ask = {"incident_id": "INC-0043", "question": "Is the storage slow?", "at_s": 120}
     assert client.post("/api/chat", json=ask).status_code == 200
