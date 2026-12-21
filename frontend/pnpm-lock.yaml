@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/heebo':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@tanstack/react-query':
         specifier: ^5
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -285,6 +288,9 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource-variable/heebo@5.3.1':
+    resolution: {integrity: sha512-3c+S43gd/ch0cxBO731g7Dcs2BDdlSpfT6845HdGrEMYngHtoHQx8frbAmaxT8NjNK02jM3U5b72sWMolg9Uzw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3403,6 +3409,8 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource-variable/heebo@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

@@ -8,6 +8,7 @@ from app.contracts.integrations import IntegrationProvider, LogEntry, Snapshot
 from app.contracts.knowledge import KnowledgeProvider
 from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
+from app.core.embeddings import Embeddings
 from app.core.llm import LLM
 from app.core.telemetry import Telemetry
 from app.modules.agent import service as agent
@@ -33,7 +34,7 @@ class Services:
 def build_services(cfg, db) -> Services:
     telemetry = Telemetry(cfg.telemetry_url, cfg.telemetry_timeout_s)
     llm = LLM(cfg)
-    known = knowledge.build(settings=cfg, db=db)
+    known = knowledge.build(settings=cfg, db=db, embeddings=Embeddings(cfg))
     network = topology.build(settings=cfg)
     return Services(
         knowledge=known,

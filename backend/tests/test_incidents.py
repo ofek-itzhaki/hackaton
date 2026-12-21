@@ -10,8 +10,11 @@ from app.main import create_app
 from app.modules.incidents import models, service
 from app.modules.topology import service as topology
 
+# One start time for every send, and newer than the incidents the server opens at start.
+STARTS = datetime.now(UTC).isoformat()
 
-def alert(status, starts="2026-12-21T09:00:00Z"):
+
+def alert(status, starts=STARTS):
     labels = {"incident_id": "INC-0045"}
     return {"fingerprint": "srv", "startsAt": starts, "labels": labels, "status": status}
 
