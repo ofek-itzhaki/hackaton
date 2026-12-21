@@ -201,7 +201,10 @@ async def test_a_silent_grafana_is_unavailable_and_never_a_value():
 
 
 def test_a_datacenter_with_grafana_metrics_needs_no_telemetry_service(cfg):
-    live = cfg.model_copy(update={"measurements": "live"})
+    # The lab simulator may already be listening on the default port.
+    live = cfg.model_copy(
+        update={"measurements": "live", "telemetry_url": "http://127.0.0.1:0/mcp"}
+    )
     with TestClient(create_app(live)) as client:
         ready = {c["name"]: c for c in client.get("/api/readiness").json()}
         assert ready["telemetry"]["ok"] is False

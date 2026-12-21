@@ -22,6 +22,15 @@ class Port(SwitchSamples):
     port: str = Field(min_length=1, max_length=40, description="Switch port, e.g. Eth1/1")
 
 
+class Logging(Switch):
+    port: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=40,
+        description="Optional interface from the alert, e.g. Eth1/7",
+    )
+
+
 class Anomaly(Window):
     anomaly_id: str = Field(
         min_length=1, max_length=120, description="ID returned by switch_anomalies, e.g. A-0001"
@@ -85,6 +94,12 @@ TOOLS = {
         "cisco_get_environment",
         Switch,
         "Read fans, power and temperature to investigate a switch hardware warning. Components include SW-01 and SW-02.",
+    ),
+    "switch_show_logging": (
+        "cisco_show_logging",
+        Logging,
+        "Run show logging for a switch port outage. Check the affected interface, shutdown "
+        "command origin and subsequent link recovery. A down link alone cannot identify who disabled it.",
     ),
     "switch_syslog": (
         "cisco_get_syslog",

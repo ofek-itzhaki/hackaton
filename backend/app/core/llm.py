@@ -112,6 +112,7 @@ class LLM:
         tools: Iterable[BetaAsyncFunctionTool],
         output: type[BaseModel],
         steer: Callable[[], str | None] | None = None,
+        initial_read: tuple[str, dict] | None = None,
     ) -> AsyncIterator:
         """Lets the model choose tools until it returns an `output`.
 
@@ -121,9 +122,27 @@ class LLM:
         `steer()` is asked after each round of tools. Text it returns reaches the model with
         the results, before its next decision. Use it for alerts that arrive meanwhile.
         """
+        tools = list(tools)
+        request = self._request(system, prompt)
+        if initial_read:
+            name, arguments = initial_read
+            tool = next(t for t in tools if t.name == name)
+            # Keep device output in a tool result, separate from the investigation instructions.
+            use = {"type": "tool_use", "id": "toolu_initial", "name": name, "input": arguments}
+            result = {"type": "tool_result", "tool_use_id": use["id"]}
+            try:
+                result["content"] = await tool.call(arguments)
+            except ToolError as exc:
+                result.update(is_error=True, content=str(exc))
+            request["messages"].extend(
+                [
+                    {"role": "assistant", "content": [use]},
+                    {"role": "user", "content": [result]},
+                ]
+            )
         runner = self.client.beta.messages.tool_runner(
-            **self._request(system, prompt),
-            tools=list(tools),
+            **request,
+            tools=tools,
             output_format=output,
             max_iterations=self.settings.agent_max_turns,
         )
