@@ -1,4 +1,24 @@
 import { api, unwrap, type Schema } from "@/lib/api";
+export const listMonitoring = (signal?: AbortSignal) =>
+  unwrap(api.GET("/api/monitoring", { signal }));
+export const listSites = (signal?: AbortSignal) =>
+  unwrap(api.GET("/api/datacenters", { signal }));
+export const saveMonitoring = ({
+  site,
+  body,
+}: {
+  site: string;
+  body: Schema["NewMonitoringServer"];
+}) =>
+  unwrap(
+    api.PUT("/api/monitoring/{site}", { params: { path: { site } }, body }),
+  );
+export const removeMonitoring = (site: string) =>
+  unwrap(api.DELETE("/api/monitoring/{site}", { params: { path: { site } } }));
+export const checkMonitoring = (site: string) =>
+  unwrap(
+    api.POST("/api/monitoring/{site}/check", { params: { path: { site } } }),
+  );
 export const listComponents = (signal?: AbortSignal) =>
   unwrap(api.GET("/api/components", { signal }));
 export const connectComponent = ({

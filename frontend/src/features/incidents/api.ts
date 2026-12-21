@@ -31,6 +31,14 @@ export const getEvents = (run_id: string, signal?: AbortSignal) =>
       signal,
     }),
   );
+/** The tools the model called in one investigation, as stored. */
+export const getToolCalls = (run_id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.GET("/api/investigations/{run_id}/tool-calls", {
+      params: { path: { run_id } },
+      signal,
+    }),
+  );
 export const startRun = (incident_id: string) =>
   unwrap(api.POST("/api/investigations", { body: { incident_id } }));
 /** Sends the same webhook Grafana would. A new start time makes it a new call. */

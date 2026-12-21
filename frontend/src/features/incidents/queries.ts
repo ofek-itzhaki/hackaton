@@ -11,6 +11,7 @@ export const incidentKeys = {
   deliveries: (id: string) =>
     [...incidentKeys.all, "detail", id, "deliveries"] as const,
   events: (run: string) => ["investigations", run, "events"] as const,
+  toolCalls: (run: string) => ["investigations", run, "tool-calls"] as const,
 };
 export const incidentQueries = {
   // The one source for the sidebar, the open incident and its latest run.
@@ -54,5 +55,13 @@ export const incidentQueries = {
           : 0,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
+    }),
+  // Asked for a finished run only, whose stored calls no longer change.
+  toolCalls: (run: string) =>
+    queryOptions({
+      queryKey: incidentKeys.toolCalls(run),
+      queryFn: ({ signal }) => requests.getToolCalls(run, signal),
+      enabled: !!run,
+      staleTime: Infinity,
     }),
 };

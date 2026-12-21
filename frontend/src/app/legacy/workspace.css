@@ -454,8 +454,8 @@ aside {
   letter-spacing: -0.25px;
 }
 .agent boop-face {
-  height: 46px;
-  width: 46px;
+  height: 60px;
+  width: 60px;
   flex: none;
 }
 .status {
@@ -1224,8 +1224,8 @@ form:focus-within {
   display: grid;
   place-items: center;
   flex: none;
-  width: 46px;
-  height: 46px;
+  width: 60px;
+  height: 60px;
   pointer-events: none;
 }
 .atlas-away {
@@ -1241,10 +1241,10 @@ form:focus-within {
 }
 .atlas-flyer {
   position: absolute;
-  width: 46px;
-  height: 46px;
-  left: calc(50% - 23px);
-  top: calc(50% - 23px);
+  width: 60px;
+  height: 60px;
+  left: calc(50% - 30px);
+  top: calc(50% - 30px);
   z-index: 9;
   display: grid;
   place-items: center;
@@ -1281,8 +1281,8 @@ form:focus-within {
   position: relative;
 }
 .agent [data-away] boop-face {
-  width: 39px;
-  height: 39px;
+  width: 51px;
+  height: 51px;
 }
 .device[data-inspecting] .unit {
   box-shadow:
@@ -1304,12 +1304,12 @@ form:focus-within {
 }
 @media (max-width: 740px) {
   .atlas-dock {
-    width: 38px;
-    height: 38px;
+    width: 48px;
+    height: 48px;
   }
   .agent [data-away] boop-face {
-    width: 28px;
-    height: 28px;
+    width: 36px;
+    height: 36px;
   }
 }
 

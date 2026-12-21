@@ -6,6 +6,7 @@ async for message in llm.run(SYSTEM, question, tools, Conclusion, steer=new_aler
 conclusion = message.parsed_output       # a Conclusion
 """
 
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import contextmanager
 from functools import cached_property
@@ -22,7 +23,10 @@ from app.core.errors import InvalidInput, NotFound, Unavailable
 from app.core.telemetry import TelemetryError, TelemetrySession
 
 NO_CREDENTIALS = "No working credentials for the language model. Set LLM_API_KEY in .env"
+# What a tool that crashed reports. Its exception can hold private details, so it goes to the log.
+CRASHED = "The tool failed with a defect. Nothing was read"
 T = TypeVar("T", bound=BaseModel)
+log = logging.getLogger(__name__)
 
 
 class LLMError(Unavailable):
@@ -164,6 +168,14 @@ def _finished(message):
     return message
 
 
+def _crashed(name: str, arguments: dict, exc: Exception, on_result) -> ToolError:
+    """A bug in a tool. The runner would hide it from on_result, so record it here."""
+    log.error("Tool %s crashed", name, exc_info=exc)
+    if on_result:
+        on_result(name, arguments, RuntimeError(CRASHED))
+    return ToolError(CRASHED)
+
+
 def telemetry_tools(
     telemetry: TelemetrySession,
     allow: Iterable[str],
@@ -187,6 +199,8 @@ def telemetry_tools(
                 if on_result:
                     on_result(name, arguments, exc)
                 raise ToolError(str(exc)) from exc
+            except Exception as exc:
+                raise _crashed(name, arguments, exc, on_result) from exc
             if on_result:
                 on_result(name, arguments, result)
             return result.model_dump_json()
@@ -211,7 +225,7 @@ def read_tool(
     """Turns a typed read of our own data into a model tool. modules/agent/tools registers them.
 
     An expected failure reaches the model as an error it can react to. Any other exception
-    is a bug and stops the investigation.
+    is a bug: it is logged, recorded as a failed call, and the model hears only that it failed.
     """
 
     async def run(**arguments):
@@ -226,6 +240,8 @@ def read_tool(
                 on_result(name, arguments, exc)
             text = "Unknown identifier" if isinstance(exc, NotFound) else str(exc)
             raise ToolError(text) from exc
+        except Exception as exc:
+            raise _crashed(name, arguments, exc, on_result) from exc
         if on_result:
             on_result(name, arguments, result)
         return result.model_dump_json()

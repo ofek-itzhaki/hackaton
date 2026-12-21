@@ -42,8 +42,10 @@ def create_app(settings: Settings | None = None):
                     target=embed, args=(known, waiting), daemon=True
                 )
                 app.state.embedding.start()
-            async with poll_alerts(cfg, engine, app.state.services, read_changes) as client:
-                async with poll_events(client, cfg, engine, app.state.services.llm):
+            deps = app.state.services
+            async with poll_alerts(cfg, engine, deps, read_changes) as clients:
+                sources = deps.connections.grafana_sources
+                async with poll_events(clients, cfg, engine, deps.llm, sources):
                     yield
         finally:
             if started := getattr(app.state, "services", None):

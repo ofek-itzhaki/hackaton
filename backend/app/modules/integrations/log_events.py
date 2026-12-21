@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import time
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -13,9 +14,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Engine, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.contracts.connections import GrafanaSource
 from app.contracts.log_events import LogEvent
 from app.core.config import Settings
 from app.core.errors import Unavailable
+from app.core.grafana import GrafanaClients
 from app.core.llm import LLM, LLMError
 
 from .models import log_cursors, log_events
@@ -68,6 +71,9 @@ def normalize(ns: int, line: str) -> dict | None:
         "sync",
         "port",
         "member",
+        "unit",
+        "disk",
+        "lif",
         "value",
         "current",
         "limit",
@@ -148,6 +154,26 @@ async def collect(client: httpx.AsyncClient, db: Engine, uid: str, now: int):
         )
 
 
+class StoredLogEvents:
+    """Implements LogEventFeed over the `log_events` table."""
+
+    def __init__(self, db: Engine) -> None:
+        self.db = db
+
+    def recent(self, telemetry_run_id: str | None, limit: int) -> list[LogEvent]:
+        return recent(self.db, telemetry_run_id, limit)
+
+    def classified(self, categories: tuple[str, ...]) -> list[LogEvent]:
+        cols = log_events.c
+        query = (
+            select(log_events)
+            .where(cols.status == "classified", cols.category.in_(categories))
+            .order_by(cols.timestamp_ns, cols.id)
+        )
+        with self.db.connect() as c:
+            return [LogEvent.model_validate(row) for row in c.execute(query).mappings()]
+
+
 def recent(db: Engine, telemetry_run_id: str | None, limit: int) -> list[LogEvent]:
     query = select(log_events)
     if telemetry_run_id:
@@ -185,6 +211,10 @@ def classify_next(db: Engine, llm: LLM, now: int) -> bool:
         if not claimed.rowcount:
             return False
     evidence = {k: row[k] for k in ("source", "component", "kind", "details")}
+    # Local signal identifiers distinguish simultaneous faults on one device.
+    evidence["details"] = {
+        k: v for k, v in row["details"].items() if k not in ("unit", "disk", "lif")
+    }
     attempts = row["attempts"] + 1
     try:
         answer = llm.classify(
@@ -210,25 +240,40 @@ def classify_next(db: Engine, llm: LLM, now: int) -> bool:
 
 
 @asynccontextmanager
-async def poll_events(client: httpx.AsyncClient | None, cfg: Settings, db: Engine, llm: LLM):
-    uid = cfg.loki_datasource_uid
-    if not uid or not client:
+async def poll_events(
+    clients: GrafanaClients | None,
+    cfg: Settings,
+    db: Engine,
+    llm: LLM,
+    sources: Callable[[], list[GrafanaSource]],
+):
+    """Reads the Loki data source of each Grafana in Devices → Monitoring that names one."""
+    if not clients:
         yield
         return
 
     async def ingest():
         while True:
             try:
-                await collect(client, db, uid, time.time_ns() // 1000000)
-            except (
-                httpx.HTTPError,
-                ValueError,
-                KeyError,
-                TypeError,
-                SQLAlchemyError,
-                Unavailable,
-            ) as exc:
-                logging.warning("Loki poll failed (%s), retrying", type(exc).__name__)
+                found = await asyncio.to_thread(sources)
+            except SQLAlchemyError:
+                found = []
+                logging.warning("Monitoring settings unavailable, retrying")
+            for source in found:
+                if not source.loki_uid:
+                    continue
+                try:
+                    now = time.time_ns() // 1000000
+                    await collect(clients.get(source.url), db, source.loki_uid, now)
+                except (
+                    httpx.HTTPError,
+                    ValueError,
+                    KeyError,
+                    TypeError,
+                    SQLAlchemyError,
+                    Unavailable,
+                ) as exc:
+                    logging.warning("Loki poll failed (%s), retrying", type(exc).__name__)
             await asyncio.sleep(cfg.grafana_poll_seconds)
 
     async def classify():

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 
 import httpx
@@ -7,7 +8,7 @@ from sqlalchemy import select
 
 from app.main import create_app
 from app.modules.incidents.models import poll_positions
-from app.modules.incidents.polling import poll_once
+from app.modules.incidents.polling import poll_alerts, poll_once
 from app.modules.integrations.grafana import read_changes
 
 
@@ -122,10 +123,40 @@ async def test_backfill_groups_by_event_time(cfg) -> None:
         changes = await read_changes(client, 0, 4000001)
         with TestClient(create_app(cfg)) as api:
             assert len(api.app.state.services.incidents.receive(list(changes))) == 2
-            api.app.state.settings.grafana_url = "http://grafana"
+            api.put("/api/monitoring/DC-01", json={"url": "http://grafana"}).raise_for_status()
+            api.app.state.settings.grafana_polling = True
             assert (
                 api.post(
                     "/api/webhooks/grafana", json={"alerts": [changes[0].model_dump()]}
                 ).status_code
                 == 409
             )
+
+
+@pytest.mark.anyio
+async def test_polls_the_grafana_saved_in_monitoring(cfg) -> None:
+    """Devices → Monitoring decides which Grafana is read, also after Relay started."""
+    polled = []
+
+    async def read(client, start, end):
+        polled.append(str(client.base_url))
+        return []
+
+    live = cfg.model_copy(update={"grafana_polling": True, "grafana_poll_seconds": 1})
+    with TestClient(create_app(cfg)) as api:
+        deps = api.app.state.services
+        async with poll_alerts(live, api.app.state.db, deps, read):
+            await asyncio.sleep(0.2)
+            assert polled == []
+            server = {"url": "http://grafana.lab:3000", "loki_uid": "loki"}
+            saved = api.put("/api/monitoring/DC-01", json=server)
+            assert saved.status_code == 200 and saved.json()["mcp_url"] is None
+            api.put("/api/monitoring/DC-02", json=server).raise_for_status()
+            for _ in range(30):
+                if polled:
+                    break
+                await asyncio.sleep(0.1)
+        # Two datacenters on one Grafana poll it once.
+        assert set(polled) == {"http://grafana.lab:3000"}
+        assert len(polled) == 1
+        assert [s.model_dump() for s in deps.connections.grafana_sources()] == [server]

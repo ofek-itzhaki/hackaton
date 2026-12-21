@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import "boopface";
+import { play } from "@/lib/sound";
 import { caption, speechLayout, speechRenderer } from "./speech";
 import { playFinale } from "./finale";
 import { itinerary } from "./replay";
@@ -9,8 +10,8 @@ import { WARP_LANDED, WARP_MS, clearWarp, drawWarp, warpFace } from "./warp";
 function measure(dock, canvas, ha, telemetry) {
   const box = dock.getBoundingClientRect();
   const center = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-  const small = box.width < 42;
-  const home = { ...center(box), scale: box.width / 46, key: "home" };
+  const small = box.width < 54;
+  const home = { ...center(box), scale: box.width / 60, key: "home" };
   const layout = speechLayout(canvas);
   const { bounds } = layout;
   const scale = small ? 0.65 : 0.92;
@@ -24,7 +25,7 @@ function measure(dock, canvas, ha, telemetry) {
       y > bounds.bottom
     )
       return;
-    const pad = 24 * scale;
+    const pad = 30 * scale;
     points[key] = {
       key,
       el,
@@ -231,7 +232,11 @@ export function AtlasFlight({
       const away = !reduced.matches && current.away;
       const { target, warp } = current;
       trail.current.last = reduced.matches ? geometry.home : current.spot;
-      if (slot.dataset.target !== target.key) slot.dataset.target = target.key;
+      if (slot.dataset.target !== target.key) {
+        // The first target is where Atlas starts, not a move.
+        if (slot.dataset.target && !reduced.matches) play("move");
+        slot.dataset.target = target.key;
+      }
       if (slot.hasAttribute("data-away") !== away)
         slot.toggleAttribute("data-away", away);
       // Light up the target when Atlas gets there, not while it is in pieces.
@@ -325,7 +330,7 @@ export function AtlasFlight({
       <div className="atlas-flyer">
         <boop-face
           ref={avatar}
-          size="46"
+          size="60"
           auto-sleep="0"
           petting="false"
           press-squeeze="false"
