@@ -560,6 +560,67 @@
         "title": "Incident",
         "type": "object"
       },
+      "IncidentAlert": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "fingerprint": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "startsAt": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Startsat",
+            "type": "string"
+          },
+          "status": {
+            "default": "firing",
+            "enum": [
+              "firing",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "startsAt",
+          "labels"
+        ],
+        "title": "IncidentAlert",
+        "type": "object"
+      },
       "InfrastructureQuestion": {
         "description": "A question about the logs of every datacenter, outside any incident.",
         "properties": {
@@ -1825,7 +1886,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Alert"
+                    "$ref": "#/components/schemas/IncidentAlert"
                   },
                   "title": "Response Incident Alerts Api Incidents  Incident Id  Alerts Get",
                   "type": "array"

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import Connection, insert, select, tuple_
 
-from app.contracts.incidents import Alert, PolledAlert, StoredAlert
+from app.contracts.incidents import Alert, IncidentAlert, PolledAlert, StoredAlert
 from app.core.errors import InvalidInput, NotFound
 from app.modules.incidents.models import alerts, incidents
 
@@ -69,7 +69,7 @@ def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | 
     return key, incident_id, True
 
 
-def current_alerts(c: Connection, incident_id: str) -> list[Alert]:
+def current_alerts(c: Connection, incident_id: str) -> list[IncidentAlert]:
     """Keep both deliveries in storage and show one current state per alert."""
     rows = c.execute(
         select(alerts)
@@ -80,7 +80,9 @@ def current_alerts(c: Connection, incident_id: str) -> list[Alert]:
     for row in rows:
         key = (row.fingerprint, row.starts_at)
         if key not in result or row.status == "resolved":
-            result[key] = Alert(
+            result[key] = IncidentAlert(
+                confidence=result[key].confidence if key in result else row.confidence,
+                reason=result[key].reason if key in result else row.reason,
                 fingerprint=row.fingerprint,
                 startsAt=row.starts_at,
                 labels=row.labels,

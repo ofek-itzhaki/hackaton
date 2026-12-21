@@ -28,6 +28,9 @@ def live(cfg):
     """A client whose measurements come from one fault. Its name never reaches the app."""
 
     def start(case):
+        # These screen tests investigate the recorded example with live measurements.
+        with TestClient(create_app(cfg)):
+            pass
         client = TestClient(create_app(cfg.model_copy(update={"measurements": "live"})))
         client.__enter__()
         started.append(client)

@@ -634,6 +634,27 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** IncidentAlert */
+        IncidentAlert: {
+            /** Confidence */
+            confidence?: number | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+            /** Reason */
+            reason?: string | null;
+            /** Startsat */
+            startsAt: string;
+            /**
+             * Status
+             * @default firing
+             * @enum {string}
+             */
+            status: "firing" | "resolved";
+        };
         /**
          * InfrastructureQuestion
          * @description A question about the logs of every datacenter, outside any incident.
@@ -1192,7 +1213,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Alert"][];
+                    "application/json": components["schemas"]["IncidentAlert"][];
                 };
             };
             /** @description Validation Error */

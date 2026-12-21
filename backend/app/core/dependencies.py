@@ -38,7 +38,7 @@ def build_services(cfg, db) -> Services:
     network = topology.build(settings=cfg)
     return Services(
         knowledge=known,
-        incidents=incidents.build(settings=cfg, db=db, topology=network),
+        incidents=incidents.build(settings=cfg, db=db, topology=network, llm=llm),
         integrations=integrations.build(settings=cfg, telemetry=telemetry),
         topology=network,
         agent=agent.build(settings=cfg, knowledge=known, telemetry=telemetry, llm=llm),

@@ -72,6 +72,11 @@ class Alert(BaseModel):
     status: Literal["firing", "resolved"] = "firing"
 
 
+class IncidentAlert(Alert):
+    confidence: float | None = None
+    reason: str | None = None
+
+
 class PolledAlert(Alert):
     """An observed state change, with a stable source identity."""
 
@@ -116,7 +121,9 @@ class AlertMatch(BaseModel):
 class AlertMatcher(Protocol):
     """Decides whether an alert belongs to an incident. In modules/incidents/matching.py."""
 
-    async def match(self, alert: Alert, candidates: list[Incident]) -> AlertMatch | None:
+    def match(
+        self, alert: Alert, candidates: list[Incident], history: dict[str, list[StoredAlert]]
+    ) -> AlertMatch | None:
         """The most likely candidate, or None when none fits.
 
         `candidates` are the incidents whose last alert, or resolution, is at most
@@ -154,7 +161,8 @@ class IncidentProvider(Protocol):
         limit: int | None = None,
     ) -> list[StoredAlert]: ...
     def receive(self, batch: list[Alert]) -> list[tuple[Run, bool]]: ...
-    def alerts(self, incident_id: str) -> list[Alert]: ...
+    def alerts(self, incident_id: str) -> list[IncidentAlert]: ...
+    def take(self, incident_id: str, run_id: str) -> list[StoredAlert]: ...
     def datacenters(self) -> list[Datacenter]: ...
     def list(self, datacenter_id: str | None = None) -> list[Incident]: ...
     def get(self, incident_id: str) -> Incident: ...
