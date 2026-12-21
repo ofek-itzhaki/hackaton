@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import hmac
 from typing import Annotated
 
@@ -7,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from fastapi.responses import StreamingResponse
 
 from app.contracts.agent import Report
-from app.contracts.incidents import Datacenter, Event, Incident, Run, Start, Webhook
+from app.contracts.incidents import Datacenter, Event, Incident, Run, Start, StoredAlert, Webhook
 from app.core.dependencies import case_file, services
 from app.modules.incidents.investigation import investigate
 
@@ -27,6 +26,12 @@ def incidents(request: Request, datacenter_id: str | None = None) -> list[Incide
 @router.get("/incidents/{incident_id}")
 def incident(request: Request, incident_id: str) -> Incident:
     return services(request).incidents.get(incident_id)
+
+
+@router.get("/incidents/{incident_id}/alerts")
+def incident_alerts(request: Request, incident_id: str) -> list[StoredAlert]:
+    repo = services(request).incidents
+    return repo.alerts.of_incident(repo.get(incident_id).id)
 
 
 @router.get("/incidents/{incident_id}/report")
@@ -60,27 +65,13 @@ def verify_webhook(request: Request, authorization: Annotated[str, Header()] = "
 
 
 @router.post("/webhooks/grafana", status_code=202, dependencies=[Depends(verify_webhook)])
-def grafana(request: Request, body: Webhook, bg: BackgroundTasks) -> list[Run]:
-    alerts = [a for a in body.alerts if a.status == "firing"]
-    resolved = [
-        incident(request, a.labels["incident_id"]).id
-        for a in body.alerts
-        if a.status == "resolved" and "incident_id" in a.labels
-    ]
-    # Resolve the entire batch before persisting anything.
-    pairs = [(a, incident(request, a.labels.get("incident_id", "INC-0043"))) for a in alerts]
-    unique = {}
-    for alert, case in pairs:
-        key = hashlib.sha256(str((case.id, alert.fingerprint, alert.startsAt)).encode()).hexdigest()
-        if key not in unique:
-            run, created = start_run(request, case, bg, key)
-            unique[key] = run
-            # A repeated delivery of the same alert must not reopen a resolved incident.
-            if created:
-                services(request).incidents.reopen(case.id, alert.startsAt)
-    for incident_id in resolved:
-        services(request).incidents.resolve(incident_id)
-    return list(unique.values())
+async def grafana(request: Request, body: Webhook, bg: BackgroundTasks) -> list[Run]:
+    deps = services(request)
+    runs = await deps.incidents.receive(body.alerts)
+    for run, created in runs:
+        if created:
+            bg.add_task(investigate, deps, run)
+    return [run for run, _ in runs]
 
 
 @router.get("/investigations/{run_id}/events")

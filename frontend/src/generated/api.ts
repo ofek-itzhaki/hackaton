@@ -119,6 +119,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Incident Alerts */
+        get: operations["incident_alerts_api_incidents__incident_id__alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/incidents/{incident_id}/next-check": {
         parameters: {
             query?: never;
@@ -777,6 +794,41 @@ export interface components {
             /** Incident Id */
             incident_id: string;
         };
+        /**
+         * StoredAlert
+         * @description An alert as it was received. Every alert is stored, also one that joins no incident.
+         */
+        StoredAlert: {
+            /** Component */
+            component?: string | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Id */
+            id: string;
+            /** Incident Id */
+            incident_id?: string | null;
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+            /** Reason */
+            reason?: string | null;
+            /** Received At */
+            received_at: string;
+            /** Seen By */
+            seen_by?: string | null;
+            /** Severity */
+            severity?: string | null;
+            /** Starts At */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "firing" | "resolved";
+        };
         /** Topology */
         Topology: {
             /** Devices */
@@ -1001,6 +1053,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Incident"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    incident_alerts_api_incidents__incident_id__alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredAlert"][];
                 };
             };
             /** @description Validation Error */

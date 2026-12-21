@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     agent_timeout_s: float = Field(default=90, gt=0, le=600)
 
     # An alert of this severity opens an incident. The others are stored for the agent to read.
+    jev_api_key: SecretStr | None = None
     incident_severity: str = "critical"
     # An alert joins an incident when the match is at least this sure. The age is measured
     # from the last alert of the incident, or from its resolution. After MATCH_FAR_S, never.
