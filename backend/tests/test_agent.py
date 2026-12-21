@@ -11,6 +11,7 @@ from fakes import RECORDING, answer, recorded_telemetry, scripted_llm, use_tool
 from fastapi.testclient import TestClient
 
 from app.contracts.agent import Report, Step
+from app.contracts.connections import DeviceResult, NewConnection
 from app.contracts.incidents import StoredAlert
 from app.core.llm import CRASHED, LLMError
 from app.core.telemetry import Telemetry
@@ -425,7 +426,37 @@ def test_an_investigation_through_the_api(cfg):
         assert client.post("/api/incidents/INC-0043/next-check").status_code == 200
 
 
-async def test_every_registered_tool_runs_through_the_agent(cfg, deps):
+@pytest.fixture
+def network() -> dict[str, dict[str, str]]:
+    return {
+        "switch_fabric": {"component": "SW-01"},
+        "switch_details": {"component": "SW-01"},
+        "switch_crc": {"component": "SW-01"},
+        "switch_topology": {"component": "SW-01"},
+        "switch_anomalies": {"component": "SW-01"},
+        "switch_anomaly": {"component": "SW-01", "anomaly_id": "A-0001"},
+        "switch_rates": {"component": "SW-01"},
+        "switch_queues": {"component": "SW-01"},
+        "switch_optics": {"component": "SW-01"},
+        "switch_resources": {"component": "SW-01"},
+        "switch_environment": {"component": "SW-01"},
+        "switch_syslog": {"component": "SW-01"},
+        "gateway_health": {"component": "CP-01"},
+        "gateway_system_events": {"component": "CP-01"},
+        "gateway_snapshot": {"component": "CP-01"},
+        "gateway_compare": {"component": "CP-01"},
+        "gateway_range": {"component": "CP-01"},
+        "gateway_events": {"component": "CP-01"},
+        "gateway_denies": {"component": "CP-01", "service": "files-a"},
+        "gateway_sync": {"component": "CP-01"},
+        "gateway_policy": {"component": "CP-01"},
+        "gateway_vpn": {"component": "CP-01"},
+        "management_logs": {"component": "CP-MGMT-01"},
+        "management_gateways": {"component": "CP-MGMT-01"},
+    }
+
+
+async def test_every_registered_tool_runs_through_the_agent(cfg, deps, network):
     # Each local tool with arguments a model would send for INC-0043. INC-0045 is an earlier
     # incident of the same datacenter.
     calls = {
@@ -445,7 +476,7 @@ async def test_every_registered_tool_runs_through_the_agent(cfg, deps):
     }
     # This site has no monitoring server. The configured case runs in test_tools_grafana.
     monitoring = {"read_incident_logs", "read_service_metrics", "search_error_traces"}
-    assert set(calls) | monitoring == set(registry.tools) == LOCAL_TOOLS
+    assert set(calls) | set(network) | monitoring == set(registry.tools) == LOCAL_TOOLS
     blocks = [
         {"type": "tool_use", "id": "toolu_" + name, "name": name, "input": arguments}
         for name, arguments in calls.items()
@@ -477,3 +508,94 @@ async def test_every_registered_tool_runs_through_the_agent(cfg, deps):
     assert [(call.tool, call.error) for call in stored if call.error] == []
     assert not [s for s in steps if s.type == "tool.completed" and s.failed]
     assert report.status == "complete" and report.checks == len(calls)
+
+    await llm.close()
+
+
+async def test_connected_simulator_tools_run_at_impact(cfg, deps, network, monkeypatch) -> None:
+
+    for device in deps.connections.list():
+        if device.id in {"SW-01", "CP-01", "CP-MGMT-01"}:
+            deps.connections.connect(
+                device.id, NewConnection(kind=device.kind, url="http://lab.test/mcp", token="lab")
+            )
+    seen = []
+
+    async def read(
+        component: str, kind: str, tool: str, arguments: dict, trust_unannotated: bool
+    ) -> DeviceResult:
+
+        seen.append((component, tool, arguments))
+        assert not trust_unannotated
+        return DeviceResult(
+            data={"run_id": NETWORK_RUN, "as_of_s": 120, "items": [], "missing": []}
+        )
+
+    monkeypatch.setattr(deps.connections, "read", read)
+    blocks = [
+        {"type": "tool_use", "id": "toolu_" + name, "name": name, "input": args}
+        for name, args in network.items()
+    ]
+    llm, requests = scripted_llm(
+        cfg,
+        [
+            {"content": blocks, "stop_reason": "tool_use"},
+            draft((1, "gateway_sync", "Sync"), (2, "switch_crc", "CRC")),
+        ],
+    )
+    built = LLMAgent(
+        cfg,
+        deps.knowledge,
+        recorded_telemetry("network"),
+        llm,
+        deps.incidents,
+        deps.archive,
+        connections=deps.connections,
+    )
+    incident, snapshot, run_id = case(deps)
+    _, report = await investigate(built, incident, snapshot, run_id)
+    assert set(network) <= {t["name"] for t in requests[0]["tools"]}
+    assert not {"health_summary", "get_nd_fabric_network_analytics"} & {
+        t["name"] for t in requests[0]["tools"]
+    }
+    assert len(seen) == len(network) == 24
+    assert all(a["at_s"] == 120 for _, _, a in seen)
+    assert (
+        "SW-01",
+        "get_nd_fabric_network_analytics",
+        {"switch_id": "SW-01", "port": "Eth1/7", "samples": 1, "at_s": 120},
+    ) in seen
+    assert ("CP-01", "snapshot_at", {"member_id": "CP-01", "at_s": 120}) in seen
+    assert report.findings[1].tool == "gateway_sync"
+    assert report.findings[2].tool == "switch_crc"
+    assert all(c.result["connected"] for c in deps.archive.tool_calls(run_id))
+    await llm.close()
+
+
+async def test_network_tools_reject_a_different_simulation_run(cfg, deps, monkeypatch) -> None:
+    deps.connections.connect(
+        "SW-01", NewConnection(kind="cisco_switch", url="http://lab.test/mcp", token="lab")
+    )
+
+    async def changed(*args: object) -> DeviceResult:
+        return DeviceResult(data={"run_id": "other", "as_of_s": 120})
+
+    monkeypatch.setattr(deps.connections.devices, "call", changed)
+    built, requests = agent(
+        cfg,
+        deps,
+        [
+            use_tool("switch_crc", component="SW-01"),
+            use_tool("switch_crc", component="SW-02"),
+            draft(),
+        ],
+    )
+    built.connections = deps.connections
+    incident, snapshot, run_id = case(deps)
+    _, report = await investigate(built, incident, snapshot, run_id)
+    first, second = deps.archive.tool_calls(run_id)
+    assert first.error and "verify" in first.error
+    assert second.result["connected"] is False
+    assert report.findings[2].tool == ""
+    assert "gateway_sync" not in {t["name"] for t in requests[0]["tools"]}
+    await built.llm.close()

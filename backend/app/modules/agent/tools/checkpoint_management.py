@@ -1,23 +1,42 @@
-"""Read tools for Check Point management servers, through the MCP server connected to each management server.
+"""Incident-time reads from the checkpoint management simulator."""
 
-To add a function, copy the template below, give it a name that says what it reads, set
-`mcp_tool` to the tool's name on the MCP server and describe it for the model. The rules are
-in devices.py. Then add the name to the investigator's allow set and to docs/architecture.md.
-"""
+from typing import Literal
 
-from app.modules.agent.tools.devices import Vendor
+from pydantic import Field
+
+from app.modules.agent.tools.devices import SimulatorInput, Vendor
+
+
+class Logs(SimulatorInput):
+    window_s: int = Field(default=30, ge=1, le=300, description="Seconds of traffic logs, e.g. 30")
+    service: str | None = Field(
+        default=None, min_length=1, max_length=80, description="Filter by service, e.g. files-a"
+    )
+    action: Literal["Accept", "Drop"] | None = Field(
+        default=None, description="Traffic decision, e.g. Drop"
+    )
+
+
+class Inventory(SimulatorInput):
+    member_id: str | None = Field(
+        default=None, min_length=1, max_length=40, description="Optional gateway filter, e.g. CP-01"
+    )
+
 
 management = Vendor(kind="checkpoint_management", station=1)
 
-# The read functions of the MCP server. None is listed yet. The template needs
-# `from pydantic import Field` and `DeviceInput` from devices.py.
-#
-# class ExampleInput(DeviceInput):
-#     argument: str = Field(description="What it is, with an example value", max_length=80)
-#
-# management.function(
-#     name="<what_it_reads>",
-#     mcp_tool="<the tool's name on the MCP server>",
-#     input=ExampleInput,
-#     description="Returns ... Use it when ... It does not tell ...",
-# )
+TOOLS = {
+    "management_logs": (
+        "run_logs_query",
+        Logs,
+        "Read firewall traffic logs by service and action to check policy decisions. Use CP-MGMT-01 as a component ID.",
+    ),
+    "management_gateways": (
+        "management-logs__show_gateways_and_servers",
+        Inventory,
+        "List managed gateways and servers to verify inventory or locate a member. Use CP-MGMT-01 as a component ID.",
+    ),
+}
+
+for name, (mcp_tool, model, description) in TOOLS.items():
+    management.function(name=name, mcp_tool=mcp_tool, input=model, description=description)
