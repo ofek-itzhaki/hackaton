@@ -1,10 +1,12 @@
+from datetime import UTC, datetime
+
 from fastapi.testclient import TestClient
 
 from app.contracts.incidents import Event
 from app.main import create_app
 
 
-def alert(status, starts="2026-12-21T09:00:00Z"):
+def alert(status: str, starts: str) -> dict:
     labels = {"incident_id": "INC-0045"}
     return {"fingerprint": "srv", "startsAt": starts, "labels": labels, "status": status}
 
@@ -21,13 +23,14 @@ def test_datacenter_alert_follows_the_webhook(cfg):
 
         assert dc()["open_incidents"] == 1 and dc()["alert"]["id"] == "INC-0043"
         assert dc("DC-03")["alert"] is None
-        send(alert("firing"))
+        starts = datetime.now(UTC).isoformat()
+        send(alert("firing", starts))
         assert dc()["open_incidents"] == 2
         assert dc()["alert"]["id"] == "INC-0045"
         assert dc()["alert"]["latest_run"]["status"] == "completed"
-        send(alert("resolved"))
+        send(alert("resolved", starts))
         assert dc()["open_incidents"] == 1
-        send(alert("firing"))  # The same alert again
+        send(alert("firing", starts))  # The same alert again
         assert dc()["open_incidents"] == 1
         rows = client.get("/api/incidents", params={"datacenter_id": "DC-01"}).json()
         assert [r["id"] for r in rows] == ["INC-0045", "INC-0043"]

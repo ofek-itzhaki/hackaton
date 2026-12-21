@@ -64,6 +64,51 @@ def test_concurrent_repeat(cfg: Settings) -> None:
 
 
 @pytest.mark.parametrize(
+    ("first_labels", "second_labels"),
+    [
+        ({"svc": "build"}, {"svc": "media"}),
+        ({"port": "eth1"}, {"port": "eth2"}),
+        (
+            {"svc": "files", "alertname": "CPU saturation"},
+            {"svc": "files", "alertname": "Disk disconnected"},
+        ),
+        ({"alertname": "Memory exhausted"}, {"alertname": "Network packet loss"}),
+    ],
+)
+def test_distinct_faults_on_one_device(
+    cfg: Settings, first_labels: dict, second_labels: dict
+) -> None:
+    with TestClient(create_app(cfg)) as client:
+        a, b = seed("one", "SRV-01"), seed("two", "SRV-01", 2)
+        a["labels"].update(first_labels)
+        b["labels"].update(second_labels)
+        first, second = send(client, a, b)
+        assert first["incident_id"] != second["incident_id"]
+        send(
+            client,
+            {**a, "fingerprint": "repeat", "startsAt": (START + timedelta(seconds=5)).isoformat()},
+        )
+        repo = client.app.state.services.incidents
+        assert len(repo.alerts.of_incident(first["incident_id"])) == 2
+        assert len(repo.alerts.of_incident(second["incident_id"])) == 1
+
+
+def test_linked_service_does_not_need_jev(cfg: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg.jev_api_key = SecretStr("fixture")
+    with TestClient(create_app(cfg)) as client:
+
+        async def unexpected(*args: object) -> None:
+            pytest.fail("Strong structural evidence should be sufficient")
+
+        monkeypatch.setattr(client.app.state.services.llm, "classify", unexpected)
+        a, b, c = seed("route", "CP-01"), seed("link", "SW-02", 2), seed("timeout", "SRV-02", 3)
+        for e in (a, b, c):
+            e["labels"]["svc"] = "checkout"
+        (run,) = send(client, a, b, c)
+        assert len(client.app.state.services.incidents.alerts.of_incident(run["incident_id"])) == 3
+
+
+@pytest.mark.parametrize(
     ("delay", "choice", "confidence", "joins"),
     [
         (300, "first", 0.8, True),
