@@ -1610,7 +1610,7 @@
         "type": "object"
       },
       "Solved": {
-        "description": "A person confirms that the report solved the fault. It becomes a Knowledge document.",
+        "description": "A person confirms the fault is solved, by the report or another way. It becomes a\nKnowledge document.",
         "properties": {
           "cause": {
             "anyOf": [
@@ -1630,6 +1630,17 @@
             "pattern": "\\S",
             "title": "Note",
             "type": "string"
+          },
+          "report_helped": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Helped"
           }
         },
         "required": [

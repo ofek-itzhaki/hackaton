@@ -1149,13 +1149,16 @@ export interface components {
         };
         /**
          * Solved
-         * @description A person confirms that the report solved the fault. It becomes a Knowledge document.
+         * @description A person confirms the fault is solved, by the report or another way. It becomes a
+         *     Knowledge document.
          */
         Solved: {
             /** Cause */
             cause?: string | null;
             /** Note */
             note: string;
+            /** Report Helped */
+            report_helped?: boolean | null;
         };
         /** Source */
         Source: {
