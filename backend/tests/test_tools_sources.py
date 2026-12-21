@@ -6,10 +6,12 @@ import pytest
 from fakes import call_tool as call
 from fakes import tool_context as context_of
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 
 from app.contracts.incidents import StoredAlert
 from app.core.errors import InvalidInput, NotFound, Unavailable
 from app.main import create_app
+from app.modules.incidents.models import incidents
 
 pytestmark = pytest.mark.anyio
 
@@ -150,3 +152,21 @@ async def test_the_current_report_of_this_incident_without_its_scenario(cfg):
     assert current.run_id == run["id"] and current.status == stored["status"]
     assert [f.tool for f in current.findings] == [f["tool"] for f in stored["findings"]]
     assert "scenario" not in current.model_dump_json()
+
+
+async def test_recent_alerts_are_found_whatever_offset_opened_the_incident(cfg):
+    with TestClient(create_app(cfg)) as client:
+        deps = client.app.state.services
+        with deps.archive.db.begin() as c:
+            # 10:00+02:00 is 08:00 UTC. Alerts are received in UTC.
+            c.execute(
+                update(incidents)
+                .where(incidents.c.id == "INC-0043")
+                .values(opened_at="2026-12-21T10:00:00+02:00")
+            )
+        log = AlertLog(
+            [alert("Cisco rising CRC errors", "SW-01", "warning", "2026-12-21T07:50:00+00:00")]
+        )
+        context = await context_of(client, "INC-0043", alerts=log)
+        recent = await call(context, "list_recent_alerts", minutes=30)
+        assert [a.component for a in recent.alerts] == ["SW-01"]

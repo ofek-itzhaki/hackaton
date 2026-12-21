@@ -1,6 +1,6 @@
 """Alerts as they were received: those of this incident, and milder ones that opened nothing."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, Field
 
@@ -77,7 +77,8 @@ async def list_recent_alerts(context: ToolContext, input: RecentAlertsInput) -> 
     opened, newest first. Use it to find a milder warning on a neighbor, which is often the first
     sign. It does not say whether they are related to this incident."""
     opened = datetime.fromisoformat(context.incident.opened_at)
-    since = (opened - timedelta(minutes=input.minutes)).isoformat()
+    # In UTC, as alerts are received, whatever offset the opening alert carried.
+    since = (opened - timedelta(minutes=input.minutes)).astimezone(UTC).isoformat()
     found = [a for a in _log(context).recent(since) if a.incident_id is None]
     found.sort(key=lambda a: a.received_at, reverse=True)
     return Alerts(alerts=[_seen(a) for a in found[: input.limit]])

@@ -4,6 +4,8 @@ History suggests what to check. It never proves the cause of the incident under 
 and it never carries a past incident's scenario or title, which can name the fault.
 """
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from app.contracts.incidents import Incident
@@ -83,14 +85,20 @@ class PastIncident(BaseModel):
     missing: list[str]
 
 
+def _opened(incident: Incident) -> datetime:
+    # Compared as times: an alert brings Grafana's own offset and precision.
+    return datetime.fromisoformat(incident.opened_at)
+
+
 def _past(context: ToolContext) -> list[Incident]:
     """Incidents of the same datacenter opened before this one, newest first."""
     now = context.incident
-    return [
+    found = [
         incident
         for incident in context.incidents.list(now.datacenter_id)
-        if incident.id != now.id and incident.opened_at < now.opened_at
+        if incident.id != now.id and _opened(incident) < _opened(now)
     ]
+    return sorted(found, key=_opened, reverse=True)
 
 
 def _alert_components(context: ToolContext, incident_id: str) -> list[str] | None:

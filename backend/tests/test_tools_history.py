@@ -84,3 +84,24 @@ async def test_never_gives_away_the_scenario_or_title_of_a_past_incident(cfg):
         text = output.model_dump_json()
         assert "scenario" not in text
         assert "Slow writes on SRV-01" not in text
+
+
+async def test_compares_opening_times_as_times_not_as_text(cfg):
+    with TestClient(create_app(cfg)) as client:
+        deps = client.app.state.services
+        with deps.archive.db.begin() as c:
+            # Grafana sends its own offset. 10:00+02:00 is 08:00 UTC, an hour before 09:00 UTC.
+            for incident_id, opened_at in [
+                ("INC-0043", "2026-12-21T10:00:00+02:00"),
+                ("INC-0045", "2026-12-21T09:00:00.123456789Z"),
+            ]:
+                c.execute(
+                    update(incidents)
+                    .where(incidents.c.id == incident_id)
+                    .values(opened_at=opened_at)
+                )
+        context = await context_of(client, "INC-0043")
+        assert (await call(context, "list_past_incidents")).incidents == []
+        later = await context_of(client, "INC-0045")
+        listed = await call(later, "list_past_incidents")
+        assert [i.id for i in listed.incidents] == ["INC-0043"]
