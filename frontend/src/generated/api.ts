@@ -650,6 +650,8 @@ export interface components {
         Event: {
             /** Detail */
             detail?: string | null;
+            /** Failed */
+            failed?: boolean | null;
             /** Label */
             label: string;
             /** Seq */
@@ -890,8 +892,12 @@ export interface components {
         };
         /** Report */
         Report: {
+            /** Checks */
+            checks?: number | null;
             /** Confirmed Cause */
             confirmed_cause?: string | null;
+            /** Duration S */
+            duration_s?: number | null;
             /** Findings */
             findings: components["schemas"]["Finding"][];
             /** Incident Id */

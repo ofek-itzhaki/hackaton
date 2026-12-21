@@ -367,6 +367,17 @@
             ],
             "title": "Detail"
           },
+          "failed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -1057,6 +1068,17 @@
       },
       "Report": {
         "properties": {
+          "checks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks"
+          },
           "confirmed_cause": {
             "anyOf": [
               {
@@ -1067,6 +1089,17 @@
               }
             ],
             "title": "Confirmed Cause"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
           },
           "findings": {
             "items": {
