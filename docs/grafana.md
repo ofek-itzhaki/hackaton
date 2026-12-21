@@ -1,5 +1,25 @@
 # Grafana alert history in Relay
 
+## Connect Grafana MCP for investigations
+
+1. Run `uv run alembic upgrade head` in `backend/`. Use a stable `CONNECTION_KEY` in the root `.env` when storing a bearer token. Restart the backend after changing settings.
+2. Run the [Grafana MCP server](https://github.com/grafana/mcp-grafana) in Streamable HTTP mode with read-only Grafana permissions. Scope the server credentials and data sources to the intended datacenter. The server itself needs access to Grafana.
+3. In **Devices → Monitoring**, choose **Connect** for the datacenter. Enter the browser URL of Grafana and the MCP endpoint accessible from Relay, for example `https://mcp.example.org/mcp`. The optional token authenticates Relay to MCP. It is distinct from the Grafana polling token. Use TLS for remote connections. Only give trusted operators access to the connection settings.
+4. Supply the Loki, Prometheus-compatible Mimir and Tempo data source UIDs if the server cannot choose a default. Save, then use **Test connection** to list supported read-only tools. This checks the MCP catalog. It does not test individual data source permissions.
+5. With `AGENT_ENGINE=llm` and the investigation model configured, open an incident with a component or service and start a review. Atlas may choose any available signal. The offline rules engine does not call MCP.
+
+Each datacenter has one Grafana endpoint. The browser URL is a link for the operator. Only the MCP endpoint receives tool requests. The three fixed queries use the ten minutes ending at the live impact sample or the incident opening when that sample is unavailable. The model can request 1–30 minutes.
+
+| Signal | Read-only MCP tool | Expected instrumentation |
+|---|---|---|
+| Logs | `query_loki_logs` | Loki label `service_name` matching the incident service, or `relay-simulations` JSON logs with a `component` field |
+| Metrics | `query_prometheus` | Mimir `up` or `http_requests_total` with a `job` label matching the service and a `code` label for HTTP errors |
+| Traces | `search_tempo_traces` | Tempo spans with `resource.service.name` matching the incident service and error status |
+
+Results may be stored with the investigation and sent to its model. Use sanitized telemetry. No matching series, traces or logs is not evidence of recovery.
+
+## Alert ingestion
+
 Relay reads Grafana from the backend. No contact point or notification policy is needed.
 Grafana must expose alert state history at `GET /api/annotations?type=alert&tags=project%3Arelay`.
 This integration reads annotations only. A Grafana installation that stores its history exclusively in Loki needs a different reader.
@@ -28,7 +48,15 @@ Set the rule labels `project=relay`, `component` and `severity`. The component m
 
 The backend queries the Grafana datasource proxy for the simulator dashboard's six event kinds (`anomaly`, `syslog`, `journal`, `pressure`, `ha_event`, `ems`). Only simulated `relay.v1` records from the four lab sources qualify. The first poll covers the last hour with a one-minute overlap. Later polls resume from `log_cursors`, advancing only after the events are saved. Replayed records keep their original classification. Raw lines, arbitrary labels, run IDs and timestamps are excluded from the classifier request. It receives source, component, kind and selected structured fields such as state, port, metric and value.
 
-`log_events` holds pending work and results. With classification disabled, events stay pending until enabled. Each classification yields a category (network, host, gateway, storage, recovery or other) and confidence. A failed request retries after 30, 60, 120 and 240 seconds. Five failed attempts leave the event marked `failed`. A worker crash releases the claim after one minute and may repeat a model call. Events are retained until explicitly removed. These classifications do not open or resolve incidents. Grafana alert history remains the input for that workflow.
+`log_events` holds pending work and results. With classification disabled, events stay pending until enabled. Each classification yields a category (network, host, gateway, storage, recovery or other) and confidence. A failed request retries after 30, 60, 120 and 240 seconds. Five failed attempts leave the event marked `failed`. A worker crash releases the claim after one minute and may repeat a model call. Events are retained until explicitly removed.
+
+## Follow a log event into an incident
+
+With `GRAFANA_URL`, `LOKI_DATASOURCE_UID` and classification (step 3 above) enabled, the backend also delivers classified faults and recoveries, including existing records, through the incident matcher. It delivers up to 25 events per `GRAFANA_POLL_SECONDS`, oldest first. As with Grafana alerts, the event's component must match an ID in `backend/app/data/topology.json` to join a case. Open Events on the incident or check `incident_id` in `GET /api/log-events`. The log ID is also the delivery ID in `GET /api/alerts`. The classification confidence is independent of the incident match score.
+
+A down port, down or failed state, or explicit critical, emergency or alert severity maps to critical. Other fault signals map to warning. The existing severity setting controls which unmatched faults open a case and start an investigation. Warnings can join an open case or wait for a related critical delivery. Informational `other` records stay in the log. A recovery updates the matching signal within its simulator run and leaves incident closure to the operator.
+
+Simulator lab rules use physical component names. Relay maps ciscowin01/02 to SRV-01/02 and netapp1/2 to NA-01/02. The original name remains in `lab_component`. When both sides identify a simulator run, different runs cannot match. The same run alone is insufficient to match two faults.
 
 ## Read events for correlation
 

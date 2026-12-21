@@ -18,6 +18,7 @@ from app.core.config import Settings
 from app.core.dependencies import Services
 from app.core.errors import Unavailable
 from app.modules.incidents.investigation import investigate
+from app.modules.incidents.log_delivery import deliver
 from app.modules.incidents.models import poll_positions
 
 Reader = Callable[[httpx.AsyncClient, int, int], Awaitable[list[PolledAlert]]]
@@ -82,26 +83,37 @@ async def poll_alerts(
     ) as client:
         tasks: set[asyncio.Task] = set()
 
-        async def worker() -> None:
+        async def worker(logs: bool = False) -> None:
             while True:
                 try:
-                    runs = await poll_once(
-                        client, db, deps.incidents, read, time.time_ns() // 1000000
+                    runs = (
+                        await asyncio.to_thread(deliver, deps.log_events, deps.incidents)
+                        if logs
+                        else await poll_once(
+                            client, db, deps.incidents, read, time.time_ns() // 1000000
+                        )
                     )
                     for run in runs:
                         task = asyncio.create_task(investigate(deps, run))
                         tasks.add(task)
                         task.add_done_callback(tasks.discard)
                 except (httpx.HTTPError, ValidationError, OperationalError, Unavailable) as exc:
-                    logging.warning("Grafana poll failed (%s), retrying", type(exc).__name__)
+                    logging.warning(
+                        "%s failed (%s), retrying",
+                        "Log correlation" if logs else "Grafana poll",
+                        type(exc).__name__,
+                    )
                 await asyncio.sleep(settings.grafana_poll_seconds)
 
-        loop = asyncio.create_task(worker())
+        loops = [asyncio.create_task(worker())]
+        if settings.loki_datasource_uid:
+            loops.append(asyncio.create_task(worker(logs=True)))
         try:
             yield client
         finally:
-            loop.cancel()
-            await asyncio.gather(loop, return_exceptions=True)
+            for loop in loops:
+                loop.cancel()
+            await asyncio.gather(*loops, return_exceptions=True)
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)

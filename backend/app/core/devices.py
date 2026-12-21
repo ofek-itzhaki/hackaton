@@ -38,7 +38,7 @@ class Devices:
 
     @asynccontextmanager
     async def connect(self, url: str, token: str):
-        headers = {"Authorization": f"Bearer {token}"}
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
         async with httpx.AsyncClient(
             timeout=self.timeout_s, headers=headers, transport=self.transport
         ) as http:
@@ -47,6 +47,19 @@ class Devices:
                 async with ClientSession(read, write, read_timeout_seconds=limit) as client:
                     await client.initialize()
                     yield client
+
+    async def available(self, url: str, token: str) -> set[str]:
+        try:
+            async with self.connect(url, token) as client:
+                return {t.name for t in await _tools(client) if reads_only(t, False)}
+        except (
+            ExceptionGroup,
+            McpError,
+            httpx.HTTPError,
+            BrokenResourceError,
+            ClosedResourceError,
+        ) as exc:
+            raise DeviceError(_reason(exc)) from exc
 
     async def call(
         self,
@@ -66,9 +79,7 @@ class Devices:
         try:
             async with self.connect(url, token) as client:
                 try:
-                    found = next(
-                        (t for t in (await client.list_tools()).tools if t.name == tool), None
-                    )
+                    found = next((t for t in await _tools(client) if t.name == tool), None)
                     if found is None:
                         raise DeviceError(f"The MCP server has no tool named {tool}")
                     if not reads_only(found, trust_unannotated):
@@ -85,6 +96,18 @@ class Devices:
             raise failure
         assert raw is not None
         return _result(tool, raw)
+
+
+async def _tools(client: ClientSession) -> list[Tool]:
+    # Large Grafana installations can paginate their tool catalog.
+    page = await client.list_tools()
+    tools = list(page.tools)
+    seen = set()
+    while page.nextCursor and page.nextCursor not in seen and len(seen) < 10:
+        seen.add(page.nextCursor)
+        page = await client.list_tools(cursor=page.nextCursor)
+        tools.extend(page.tools)
+    return tools
 
 
 def reads_only(tool: Tool, trust_unannotated: bool) -> bool:

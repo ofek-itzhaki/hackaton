@@ -68,7 +68,34 @@ class DeviceResult(BaseModel):
     truncated: bool = False
 
 
+class MonitoringConfig(BaseModel):
+    url: str
+    mcp_url: str
+    loki_uid: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,40}$")
+    prometheus_uid: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,40}$")
+    tempo_uid: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,40}$")
+
+
+class NewMonitoringServer(MonitoringConfig):
+    token: SecretStr | None = None
+
+
+class MonitoringServer(MonitoringConfig):
+    datacenter_id: str
+    token_set: bool
+
+
+Signal = Literal["logs", "metrics", "traces"]
+
+
 class ConnectionProvider(Protocol):
+    def monitoring(self) -> list[MonitoringServer]: ...
+    def save_monitoring(self, site: str, new: NewMonitoringServer) -> MonitoringServer: ...
+    def remove_monitoring(self, site: str) -> None: ...
+    async def check_monitoring(self, site: str) -> list[Signal]: ...
+    async def read_monitoring(
+        self, site: str, signal: Signal, arguments: dict
+    ) -> DeviceResult | None: ...
     def list(self) -> list[Component]: ...
     def connect(self, component_id: str, new: NewConnection) -> Component:
         """Stores the MCP server of a component, replacing the one it had."""

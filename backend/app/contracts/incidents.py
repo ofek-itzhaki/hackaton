@@ -63,6 +63,8 @@ class Event(BaseModel):
     label: str
     step: int | None = None
     detail: str | None = None
+    # Set when a tool failed. The check counts as not made.
+    failed: bool | None = None
 
 
 class Alert(BaseModel):
@@ -75,6 +77,12 @@ class Alert(BaseModel):
 class IncidentAlert(Alert):
     confidence: float | None = None
     reason: str | None = None
+
+
+class ClassifiedAlert(Alert):
+    """Internal Loki delivery. The webhook cannot supply its storage identity."""
+
+    log_event_id: str
 
 
 class PolledAlert(Alert):
@@ -162,6 +170,10 @@ class IncidentProvider(Protocol):
         incident_id: str | None = None,
     ) -> list[StoredAlert]: ...
     def receive(self, batch: list[Alert]) -> list[tuple[Run, bool]]: ...
+    def delivered(self, ids: list[str]) -> dict[str, str | None]:
+        """The stored deliveries among `ids`, each with the incident it joined, if any."""
+        ...
+
     def alerts(self, incident_id: str) -> list[IncidentAlert]: ...
     def take(self, incident_id: str, run_id: str) -> list[StoredAlert]: ...
     def datacenters(self) -> list[Datacenter]: ...

@@ -135,6 +135,7 @@ tool = registry.tool
 # The tool files, imported after the registry exists so that they register.
 # The vendor files list the read functions of each vendor's MCP server. See devices.py.
 TOOL_FILES = (
+    "grafana",
     "alerts",
     "documents",
     "history",

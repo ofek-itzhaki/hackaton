@@ -71,6 +71,9 @@ class Report(BaseModel):
     confirmed_cause: str | None = None
     # Empty when there is nothing to run from here.
     next_check: NextCheck | None = None
+    # How long the investigation took and how many tools it called. Empty for the rules agent.
+    duration_s: float | None = None
+    checks: int | None = None
 
 
 class Step(BaseModel):
@@ -80,6 +83,8 @@ class Step(BaseModel):
     step: int = Field(ge=0, le=4)
     label: str
     detail: str | None = None
+    # Set on tool.completed when the tool failed. The check then counts as not made.
+    failed: bool | None = None
 
 
 class ToolCall(BaseModel):
@@ -101,11 +106,13 @@ class AgentProvider(Protocol):
         incident: Incident,
         snapshot: Snapshot,
         news: Callable[[], list[StoredAlert]] | None = None,
+        run_id: str | None = None,
     ) -> AsyncIterator[Step | Report]:
         """Yields each step as it happens and ends with one Report, which the investigation stores.
 
         `news()` returns the alerts that joined the incident since the last call. Call it once
         at the start and again between checks. An alert is a reason to look, not a conclusion.
+        `run_id` is the investigation. Each tool call is stored under it.
         """
         ...
 

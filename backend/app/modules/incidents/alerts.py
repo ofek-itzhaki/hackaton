@@ -3,11 +3,14 @@
 import hashlib
 from datetime import UTC, datetime
 
-from sqlalchemy import Connection, insert, select, tuple_
+from sqlalchemy import Connection, insert, select, tuple_, update
 
-from app.contracts.incidents import Alert, IncidentAlert, PolledAlert, StoredAlert
+from app.contracts.incidents import Alert, ClassifiedAlert, IncidentAlert, PolledAlert, StoredAlert
 from app.core.errors import InvalidInput, NotFound
 from app.modules.incidents.models import alerts, incidents
+
+# Why a classified recovery joins the incident of the fault it ends.
+RECOVERY = "Recovery of the same signal"
 
 
 def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | None, bool]:
@@ -26,18 +29,22 @@ def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | 
         key = hashlib.sha256(
             f"grafana:{source.fingerprint}:{source.annotation_id}:{source.changed_at}".encode()
         ).hexdigest()
+    log = isinstance(alert, ClassifiedAlert)
+    if log:
+        key = alert.log_event_id
     previous = c.execute(select(alerts.c.incident_id).where(alerts.c.id == key)).first()
     if previous:
         return key, previous.incident_id, False
     incident_id = explicit
     starts_at = alert.startsAt
-    if source and alert.status == "resolved":
+    changed_at = source.changed_at if source else alert.startsAt if log else None
+    if changed_at and alert.status == "resolved":
         opening = c.execute(
             select(alerts.c.incident_id, alerts.c.starts_at)
             .where(
                 alerts.c.fingerprint == alert.fingerprint,
                 alerts.c.status == "firing",
-                alerts.c.changed_at <= source.changed_at,
+                alerts.c.changed_at <= changed_at,
             )
             .order_by(alerts.c.changed_at.desc())
         ).first()
@@ -59,14 +66,39 @@ def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | 
             status=alert.status,
             starts_at=starts_at,
             annotation_id=source.annotation_id if source else None,
-            changed_at=source.changed_at if source else None,
+            changed_at=changed_at,
             received_at=now.isoformat(),
             labels=alert.labels,
             component=alert.labels.get("component"),
             severity=alert.labels.get("severity"),
+            confidence=1.0 if log and alert.status == "resolved" and incident_id else None,
+            reason=RECOVERY if log and alert.status == "resolved" and incident_id else None,
         )
     )
     return key, incident_id, True
+
+
+def link_recovery(c: Connection, alert: ClassifiedAlert, incident_id: str | None) -> None:
+    """A retried opening can finish classification after its recovery."""
+    later = c.scalar(
+        select(alerts.c.changed_at)
+        .where(
+            alerts.c.fingerprint == alert.fingerprint,
+            alerts.c.status == "firing",
+            alerts.c.changed_at > alert.startsAt,
+        )
+        .order_by(alerts.c.changed_at)
+        .limit(1)
+    )
+    query = update(alerts).where(
+        alerts.c.fingerprint == alert.fingerprint,
+        alerts.c.status == "resolved",
+        alerts.c.changed_at >= alert.startsAt,
+    )
+    if later:
+        query = query.where(alerts.c.changed_at < later)
+    joined = dict(confidence=1.0, reason=RECOVERY) if incident_id else {}
+    c.execute(query.values(starts_at=alert.startsAt, incident_id=incident_id, **joined))
 
 
 def current_alerts(c: Connection, incident_id: str) -> list[IncidentAlert]:
