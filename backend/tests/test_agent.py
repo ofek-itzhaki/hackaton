@@ -435,6 +435,12 @@ async def test_every_registered_tool_runs_through_the_agent(cfg, deps):
         "list_measurement_sources": {},
         "read_samples": {},
         "read_device": {"component": "SW-01"},
+        # Vendor functions of a component with no MCP server answer that it was not measured.
+        "dell_server_read_system": {"component": "SRV-01", "at_s": 120},
+        "dell_server_read_hardware": {"component": "SRV-01"},
+        "dell_server_read_network_ports": {"component": "SRV-01", "at_s": 120},
+        "dell_server_read_cpu_usage": {"component": "SRV-01"},
+        "dell_server_read_changes": {"component": "SRV-01", "limit": 5},
         "neighbors_of_component": {"component": "SW-01"},
         "path_of_service": {"service": "files-a"},
         "search_documents": {"query": "slow file save"},

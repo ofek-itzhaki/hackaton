@@ -177,17 +177,22 @@ async def test_the_dell_functions_read_their_tools_at_the_time_of_the_fault(cfg)
             for name in ("system", "hardware", "network_ports", "cpu_usage"):
                 await call_tool(ctx, f"dell_server_read_{name}", component="SRV-01", at_s=120)
             await call_tool(ctx, "dell_server_read_changes", component="SRV-01", at_s=120, limit=5)
+            at_fault = await call_tool(ctx, "dell_server_read_system", component="SRV-01", at_s=120)
+            now = await call_tool(ctx, "dell_server_read_system", component="SRV-01")
 
-    assert [name for name, _ in called] == [
+    assert [name for name, _ in called][:5] == [
         "get_system",
         "get_hardware",
         "get_network_ports",
         "get_cpu_usage",
         "get_changes",
     ]
-    assert all(asked["at_s"] == 120 for _, asked in called)
+    assert all(asked["at_s"] == 120 for _, asked in called[:-1])
     assert all(asked["server_id"] == "SRV-01" for _, asked in called)
-    assert called[-1][1]["limit"] == 5
+    assert called[4][1]["limit"] == 5
+    # The note tells the model which moment it read.
+    assert "at second 120 of the current lab run" in at_fault.note
+    assert "now, not at the time of the fault" in now.note
 
 
 def test_a_vendor_fills_the_component_argument_and_the_model_cannot():
