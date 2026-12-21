@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { listDocuments, searchDocuments } from "./api";
+import { refreshWhilePending } from "./embedding";
 export const knowledgeKeys = {
   all: ["knowledge"] as const,
   list: () => [...knowledgeKeys.all, "documents"] as const,
@@ -11,6 +12,7 @@ export const knowledgeQueries = {
     queryOptions({
       queryKey: knowledgeKeys.list(),
       queryFn: ({ signal }) => listDocuments(signal),
+      refetchInterval: (query) => refreshWhilePending(query.state.data),
     }),
   search: (scope: string, query: string) =>
     queryOptions({

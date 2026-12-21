@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { knowledgeQueries } from "./queries";
 import { useDocumentActions } from "./mutations";
 import { direction } from "./direction";
+import { embeddingStates } from "./embedding";
 
 type Filter = "all" | "case" | "global";
 
@@ -218,10 +219,22 @@ export function KnowledgePanel({
                 </div>
                 <div className="lib-meta">
                   <bdi title={d.name}>{d.name}</bdi>
-                  <small>{kinds[ext] ?? "Text"}</small>
-                  <Badge size="md" className="justify-self-start">
-                    {d.scope === "global" ? "Shared" : d.scope}
-                  </Badge>
+                  <small>
+                    {kinds[ext] ?? "Text"} · {d.size.toLocaleString("en")} chars
+                    · {d.sections} {d.sections === 1 ? "section" : "sections"}
+                  </small>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge size="md">
+                      {d.scope === "global" ? "Shared" : d.scope}
+                    </Badge>
+                    <Badge
+                      size="md"
+                      tone={embeddingStates[d.embedding].tone}
+                      live={d.embedding === "pending"}
+                    >
+                      {embeddingStates[d.embedding].label}
+                    </Badge>
+                  </div>
                 </div>
                 <Button
                   variant="ghost"
