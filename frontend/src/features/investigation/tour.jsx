@@ -38,7 +38,7 @@ import {
 } from "./progress";
 import { LAST_PHASE, livePhase } from "./replay";
 import { ReportCard } from "./ReportCard";
-import { downloadReport, Notes, ReportView, reportSteps } from "./ReportView";
+import { downloadReport, Notes, ReportView, reportTasks } from "./ReportView";
 import { Samples } from "./Samples";
 import { SidePanel } from "./SidePanel";
 import { Suggestions } from "./Suggestions";
@@ -84,9 +84,11 @@ export default function Tour({
     [stage, setStage] = useState(0),
     [focus, setFocus] = useState(null),
     [completedAfter, setCompletedAfter] = useState(0),
-    [tasks, check] = useState(
-      reportSteps.map((label, i) => ({ id: String(i), label })),
-    );
+    // The recommendations a person ticked, by their text. A new report starts unticked.
+    [done, setDone] = useState([]);
+  const tasks = reportTasks(report, done);
+  const check = (label, on) =>
+    setDone((old) => (on ? [...old, label] : old.filter((l) => l !== label)));
   const thread = useThread(incident.id);
   const deliveries = useDeliveries(incident.id).data;
   const { messages, draft, asking, pending } = thread;

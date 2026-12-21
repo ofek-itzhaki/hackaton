@@ -13,7 +13,7 @@ from collections.abc import Callable
 from contextlib import AsyncExitStack
 from datetime import UTC, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.contracts.agent import ConclusiveReport, Finding, Report, Step, ToolCall
 from app.contracts.connections import ConnectionProvider
@@ -156,6 +156,9 @@ When you have enough evidence, answer with a draft:
 Leave empty for a hypothesis, conflicting evidence, an affected component alone, or no \
 direct measurement. Explain the conclusion in that finding.
 - recommendation: the first thing the person on call should do, in one sentence.
+- recommendations: exactly three things the person on call should do next, most important \
+first, one short sentence each. Start with the recommendation. Name the component and what to \
+read or whom to ask, from what you measured. Each one only reads or asks, and none repeats another.
 - findings: one for each thing you checked, with the tool whose result supports it. \
 Use the tool's exact name. Leave out stations you did not check."""
 
@@ -175,6 +178,7 @@ class Draft(BaseModel):
     classification: Scenario
     decisive_tool: str = ""
     recommendation: str
+    recommendations: list[str] = Field(default_factory=list)
     findings: list[DraftFinding]
 
 
@@ -641,6 +645,7 @@ class Review:
             next_check=follow(self.snapshot),
             duration_s=round(time.monotonic() - self.started, 1),
             checks=len(self.results),
+            recommendations=self.draft.recommendations if self.draft else [],
         )
         if (
             report.status == "complete"
