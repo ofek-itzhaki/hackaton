@@ -1,5 +1,6 @@
 import asyncio
 import hmac
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -22,6 +23,8 @@ from app.core.dependencies import case_file, services
 from app.modules.incidents.investigation import investigate
 
 router = APIRouter(tags=["incidents"])
+# How long one alert stream connection stays open before the browser reconnects.
+ALERT_STREAM_S = 30
 
 
 @router.get("/datacenters")
@@ -89,25 +92,68 @@ def recent_alerts(
     since: AwareDatetime | None = None,
     until: AwareDatetime | None = None,
     unassigned: bool = False,
+    incident_id: Annotated[str | None, Query(max_length=64)] = None,
     after: Annotated[str | None, Query(max_length=64)] = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> list[StoredAlert]:
     """Deliveries received in [since, until), defaulting to the last hour.
+    With incident_id and no since, every delivery that joined the incident.
     Pass the last alert id as after to continue reading the same interval.
     """
-    start = since or (until or datetime.now(UTC)) - timedelta(hours=1)
+    start = since
+    if start is None and incident_id is None:
+        start = (until or datetime.now(UTC)) - timedelta(hours=1)
     return services(request).incidents.recent(
-        start.isoformat(),
+        start.isoformat() if start else None,
         until=until.isoformat() if until else None,
         unassigned=unassigned,
         after=after,
         limit=limit,
+        incident_id=incident_id,
     )
 
 
 @router.get("/incidents/{incident_id}/alerts")
 def incident_alerts(request: Request, incident_id: str) -> list[IncidentAlert]:
     return services(request).incidents.alerts(incident_id)
+
+
+@router.get(
+    "/incidents/{incident_id}/alerts/stream",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
+async def alert_stream(
+    request: Request,
+    incident_id: str,
+    after: Annotated[str | None, Query(max_length=64)] = None,
+    last_event_id: Annotated[str | None, Header(max_length=64)] = None,
+):
+    """Every delivery that joins the incident, as it is stored. Each message is a StoredAlert."""
+    repo = services(request).incidents
+    repo.get(incident_id)
+    cursor = last_event_id or after
+    # Fail before the stream opens when the cursor is unknown.
+    repo.recent(None, incident_id=incident_id, after=cursor, limit=1)
+
+    async def generate():
+        nonlocal cursor
+        # The browser reconnects with Last-Event-ID, so a connection never has to live long.
+        yield "retry: 1000\n\n"
+        deadline = time.monotonic() + ALERT_STREAM_S
+        while not await request.is_disconnected():
+            for alert in repo.recent(None, incident_id=incident_id, after=cursor, limit=200):
+                yield f"id: {alert.id}\ndata: {alert.model_dump_json()}\n\n"
+                cursor = alert.id
+            if time.monotonic() >= deadline:
+                return
+            await asyncio.sleep(1)
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/investigations/{run_id}/events")

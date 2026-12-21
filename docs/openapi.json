@@ -1596,7 +1596,7 @@
   "paths": {
     "/api/alerts": {
       "get": {
-        "description": "Deliveries received in [since, until), defaulting to the last hour.\nPass the last alert id as after to continue reading the same interval.",
+        "description": "Deliveries received in [since, until), defaulting to the last hour.\nWith incident_id and no since, every delivery that joined the incident.\nPass the last alert id as after to continue reading the same interval.",
         "operationId": "recent_alerts_api_alerts_get",
         "parameters": [
           {
@@ -1641,6 +1641,23 @@
               "default": false,
               "title": "Unassigned",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "incident_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Incident Id"
             }
           },
           {
@@ -2131,6 +2148,79 @@
           }
         },
         "summary": "Incident Alerts",
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
+    "/api/incidents/{incident_id}/alerts/stream": {
+      "get": {
+        "description": "Every delivery that joins the incident, as it is stored. Each message is a StoredAlert.",
+        "operationId": "alert_stream_api_incidents__incident_id__alerts_stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Alert Stream",
         "tags": [
           "incidents"
         ]

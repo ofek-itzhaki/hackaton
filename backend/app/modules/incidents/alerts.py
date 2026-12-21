@@ -103,21 +103,26 @@ def utc_time(value: str) -> str:
 
 def recent(
     c: Connection,
-    since: str,
+    since: str | None,
     *,
     until: str | None,
     unassigned: bool,
     after: str | None,
     limit: int | None,
+    incident_id: str | None = None,
 ) -> list[StoredAlert]:
     """Read a half-open UTC interval. A whole batch can share a receipt time."""
-    start = utc_time(since)
-    query = select(alerts).where(alerts.c.received_at >= start)
+    query = select(alerts)
+    start = utc_time(since) if since is not None else None
+    if start is not None:
+        query = query.where(alerts.c.received_at >= start)
     if until is not None:
         end = utc_time(until)
-        if end <= start:
+        if start is not None and end <= start:
             raise InvalidInput("until must be later than since")
         query = query.where(alerts.c.received_at < end)
+    if incident_id is not None:
+        query = query.where(alerts.c.incident_id == incident_id)
     if unassigned:
         query = query.where(alerts.c.incident_id.is_(None))
     if after is not None:

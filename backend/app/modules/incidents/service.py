@@ -296,15 +296,28 @@ class IncidentService:
 
     def recent(
         self,
-        since: str,
+        since: str | None,
         *,
         until: str | None = None,
         unassigned: bool = False,
         after: str | None = None,
         limit: int | None = None,
+        incident_id: str | None = None,
     ) -> list[StoredAlert]:
         with self.db.connect() as c:
-            return recent(c, since, until=until, unassigned=unassigned, after=after, limit=limit)
+            if incident_id is not None and not c.scalar(
+                select(incidents.c.id).where(incidents.c.id == incident_id)
+            ):
+                raise NotFound(incident_id)
+            return recent(
+                c,
+                since,
+                until=until,
+                unassigned=unassigned,
+                after=after,
+                limit=limit,
+                incident_id=incident_id,
+            )
 
     def alerts(self, incident_id: str) -> list[IncidentAlert]:
         with self.db.connect() as c:
