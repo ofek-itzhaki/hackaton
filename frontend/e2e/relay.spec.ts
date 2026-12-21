@@ -32,8 +32,14 @@ test("investigate, attach context, chat and switch cases", async ({
     if (r.status() >= 400) console.log(r.status(), r.url());
   });
   await page.goto("/");
-  // The newest chat opens by itself. Any other is one click away.
-  await expect(page).toHaveURL(/#incident\/INC-/);
+  // The app opens on the home screen, with the latest reports one click away.
+  const recent = page.getByRole("heading", { name: "Recent documents" });
+  await expect(recent).toBeVisible();
+  await page.locator("[data-incident-row='INC-0043']").click();
+  await expect(page).toHaveURL(/INC-0043$/);
+  // The Relay mark leads back home.
+  await page.getByRole("link", { name: "Relay home" }).click();
+  await expect(recent).toBeVisible();
   await page.locator("[data-incident-row='INC-0043']").click();
   await expect(page).toHaveURL(/INC-0043$/);
   await finishRun(page, request);
