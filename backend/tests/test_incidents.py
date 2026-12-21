@@ -1,10 +1,15 @@
+from datetime import UTC, datetime
+
 from fastapi.testclient import TestClient
 
 from app.contracts.incidents import Event
 from app.main import create_app
 
+# One start time for every send, and newer than the incidents the server opens at start.
+STARTS = datetime.now(UTC).isoformat()
 
-def alert(status, starts="2026-12-21T09:00:00Z"):
+
+def alert(status, starts=STARTS):
     labels = {"incident_id": "INC-0045"}
     return {"fingerprint": "srv", "startsAt": starts, "labels": labels, "status": status}
 
