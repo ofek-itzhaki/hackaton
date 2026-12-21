@@ -1309,10 +1309,17 @@
             "type": "string"
           },
           "token": {
-            "format": "password",
-            "title": "Token",
-            "type": "string",
-            "writeOnly": true
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
           },
           "url": {
             "title": "Url",
@@ -1321,8 +1328,7 @@
         },
         "required": [
           "kind",
-          "url",
-          "token"
+          "url"
         ],
         "title": "NewConnection",
         "type": "object"

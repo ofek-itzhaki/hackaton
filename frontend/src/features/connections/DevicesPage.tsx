@@ -202,7 +202,7 @@ function Row({
             {connection.kind !== component.kind &&
               kinds[connection.kind] + " · "}
             {connection.url}
-            {connection.token_set && " · token stored"}
+            {connection.token_set ? " · token stored" : " · no token"}
           </span>
         )}
       </span>
@@ -263,7 +263,11 @@ function ConnectForm({
         onSubmit={(e) => {
           e.preventDefault();
           connect.mutate(
-            { component_id: component.id, body: { kind, url, token } },
+            {
+              component_id: component.id,
+              // An empty field means the server needs no token.
+              body: token ? { kind, url, token } : { kind, url },
+            },
             { onSuccess: onDone },
           );
         }}
@@ -272,7 +276,7 @@ function ConnectForm({
           <DialogTitle>Connect {component.id}</DialogTitle>
           <DialogDescription>
             Atlas reads this component through its vendor&apos;s MCP server,
-            with a fixed token.
+            with a fixed token or none.
           </DialogDescription>
         </DialogHeader>
         <Field>
@@ -307,16 +311,17 @@ function ConnectForm({
           <Input
             id={id + "-token"}
             type="password"
-            required
             autoComplete="off"
             maxLength={4096}
             value={token}
             onChange={(e) => setToken(e.target.value)}
           />
           <FieldDescription>
-            Sent as a bearer token. It is stored on the server and never shown
-            again
-            {component.connection && ", so enter it again to save a change"}.
+            Leave it empty if the server needs no token. A token is sent as a
+            bearer token, stored on the server and never shown again
+            {component.connection?.token_set &&
+              ", so enter it again to keep it when you save a change"}
+            .
           </FieldDescription>
         </Field>
         {connect.error && (

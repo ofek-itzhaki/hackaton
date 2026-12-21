@@ -1062,11 +1062,8 @@ export interface components {
              * @enum {string}
              */
             kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "netapp_storage" | "cisco_switch";
-            /**
-             * Token
-             * Format: password
-             */
-            token: string;
+            /** Token */
+            token?: string | null;
             /** Url */
             url: string;
         };

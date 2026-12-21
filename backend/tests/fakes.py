@@ -151,9 +151,10 @@ async def call_tool(context, name: str, **arguments):
 
 
 @asynccontextmanager
-async def device_server(token: str):
+async def device_server(token: str | None):
     """A component's MCP server over streamable HTTP, inside the test. Yields the client and
     the names of the tools that were called. A request without the bearer token gets 401.
+    With `token=None` the server needs none, and a request that carries one gets 401.
 
     Its tools: `read_status` declares that it reads, `restart` that it writes, and
     `read_unannotated` declares nothing.
@@ -182,7 +183,7 @@ async def device_server(token: str):
         return "uptime 12 days"
 
     app = server.streamable_http_app()
-    expected = f"Bearer {token}".encode()
+    expected = f"Bearer {token}".encode() if token is not None else None
 
     async def guarded(scope, receive, send):
         if scope["type"] == "http" and dict(scope["headers"]).get(b"authorization") != expected:
