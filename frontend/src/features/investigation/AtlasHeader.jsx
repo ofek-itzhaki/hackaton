@@ -8,6 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { EventCount } from "../incidents/EventCount";
 import { panels } from "./devices";
 import { AtlasFlight } from "./flight";
 import { play } from "@/lib/sound";
@@ -27,6 +28,7 @@ export function AtlasHeader({
   sheet,
   closeSheet,
   tools,
+  events,
 }) {
   const open = (panel) => {
     play("tick");
@@ -82,7 +84,7 @@ export function AtlasHeader({
         <Button
           variant="ghost"
           size="sm"
-          aria-label="Events"
+          aria-label={events ? "Events, " + events : "Events"}
           aria-expanded={sheet === "events"}
           className="px-2.5"
           onClick={() =>
@@ -91,6 +93,7 @@ export function AtlasHeader({
         >
           <Icon name="list" />
           Events
+          <EventCount count={events} seen={sheet === "events"} />
         </Button>
       </nav>
     </>

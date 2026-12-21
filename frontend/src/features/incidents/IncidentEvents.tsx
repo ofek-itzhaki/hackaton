@@ -2,12 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { ago } from "@/lib/time";
 import { incidentQueries } from "./queries";
-import { useAlertStream } from "./stream";
 
 /** Every alert that joined the incident, newest first, as the server stores it. */
 export function IncidentEvents({ id }: { id: string }) {
+  // The incident screen keeps the stream open with useDeliveries.
   const deliveries = useQuery(incidentQueries.deliveries(id));
-  useAlertStream(id, deliveries.isSuccess);
   if (deliveries.error) return <p role="alert">{deliveries.error.message}</p>;
   if (!deliveries.data) return <p>Loading events…</p>;
   const rows = [...deliveries.data].reverse();

@@ -97,6 +97,7 @@ export function MapCanvas({
   hold,
   notes,
   topology,
+  queue,
 }) {
   const design = useQuery(topologyQueries.architecture()).data ?? fallback;
   const plane = dataPlane(design.devices, design.links);
@@ -172,6 +173,7 @@ export function MapCanvas({
           <span className="max-lg:hidden">Devices</span>
         </Button>
       </div>
+      {queue}
       <MapOptions prefs={prefs} setPrefs={setPrefs} />
       <div className="mode">
         <SegmentedControl
