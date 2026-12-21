@@ -28,7 +28,15 @@ from app.core.llm import LLM, LLMError, telemetry_tools
 from app.core.telemetry import Telemetry, TelemetryError, TelemetrySession
 
 from .rules import RulesAgent, follow
-from .tools import ToolContext, registry
+from .tools import (
+    ToolContext,
+    checkpoint_firewall,
+    checkpoint_management,
+    cisco_switch,
+    dell_server,
+    registry,
+)
+from .tools.devices import DeviceReading
 
 log = logging.getLogger(__name__)
 
@@ -49,9 +57,23 @@ TELEMETRY_TOOLS = {
     "get_network_ports": 3,
     "get_lldp_neighbors": 3,
 }
+NETWORK_TOOLS = {
+    "cisco_switch": cisco_switch.TOOLS,
+    "checkpoint_firewall": checkpoint_firewall.TOOLS,
+    "checkpoint_management": checkpoint_management.TOOLS,
+}
+# Server vendors read each server's management controller. They replace no telemetry tool.
+SERVER_TOOLS = {
+    "dell_server": dell_server.TOOLS,
+}
+
 # The local read tools of modules/agent/tools. A name joins once its tool is registered.
 LOCAL_TOOLS = frozenset(
     {
+        *cisco_switch.TOOLS,
+        *checkpoint_firewall.TOOLS,
+        *checkpoint_management.TOOLS,
+        *dell_server.TOOLS,
         "read_incident_logs",
         "read_service_metrics",
         "search_error_traces",
@@ -61,11 +83,6 @@ LOCAL_TOOLS = frozenset(
         "list_measurement_sources",
         "read_samples",
         "read_device",
-        "dell_server_read_system",
-        "dell_server_read_hardware",
-        "dell_server_read_network_ports",
-        "dell_server_read_cpu_usage",
-        "dell_server_read_changes",
         "path_of_service",
         "neighbors_of_component",
         "search_documents",
@@ -249,10 +266,32 @@ class Review:
                 session = await self.connect(stack)
                 tools = []
                 until_s = self.moment() if session else None
-                if session and until_s is not None:
-                    allowed = [name for name in TELEMETRY_TOOLS if name in session.tools]
-                    tools += telemetry_tools(session, allowed, until_s, self.on_result)
                 local = LOCAL_TOOLS & set(registry.tools)
+                connected = (
+                    {
+                        c.connection.kind
+                        for c in self.agent.connections.list()
+                        if c.connection and c.datacenter_id == self.incident.datacenter_id
+                    }
+                    if self.agent.connections and until_s is not None
+                    else set()
+                )
+                routed = set()
+                for kind, vendor in NETWORK_TOOLS.items():
+                    if kind in connected:
+                        routed.update(spec[0] for spec in vendor.values())
+                    else:
+                        local -= vendor.keys()
+                for kind, vendor in SERVER_TOOLS.items():
+                    if kind not in connected:
+                        local -= vendor.keys()
+                if session and until_s is not None:
+                    allowed = [
+                        name
+                        for name in TELEMETRY_TOOLS
+                        if name in session.tools and name not in routed
+                    ]
+                    tools += telemetry_tools(session, allowed, until_s, self.on_result)
                 if not self.agent.connections or not any(
                     s.datacenter_id == self.incident.datacenter_id
                     for s in self.agent.connections.monitoring()
@@ -441,6 +480,8 @@ class Review:
         """
         measured = {}
         for name, _, result in self.results:
+            if isinstance(result, DeviceReading) and not result.connected:
+                continue
             if not isinstance(result, Exception):
                 measured[name] = result
         if self.failure and not measured:
@@ -508,6 +549,8 @@ def not_checked(station: int, unreachable: bool = False) -> Finding:
 
 def summary(result: BaseModel) -> str:
     """A short readable finding from a tool result, for the live card."""
+    if isinstance(result, DeviceReading) and not result.connected:
+        return f"{result.component} was not measured"
     if isinstance(result, ToolResult):
         parts = []
         for item in result.items[:3]:
