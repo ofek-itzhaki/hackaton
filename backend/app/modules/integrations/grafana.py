@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 
 import httpx
@@ -12,6 +13,7 @@ from app.core.errors import Unavailable
 
 
 class Annotation(BaseModel):
+    text: str = ""
     id: int
     time: int = Field(ge=0)
     alertUID: str
@@ -19,6 +21,27 @@ class Annotation(BaseModel):
     tags: list[str]
     newState: str
     prevState: str
+
+
+LAB_NAMES = {"ciscowin01": "SRV-01", "ciscowin02": "SRV-02", "netapp1": "NA-01", "netapp2": "NA-02"}
+
+
+def normalize_lab(row: Annotation, labels: dict[str, str]) -> None:
+    """Lab Prometheus rules use physical names, while the inventory uses replay IDs."""
+    if not row.alertUID.startswith("relay-lab-") or labels.get("job") != "relay-simulations":
+        return
+    if component := LAB_NAMES.get(labels.get("component", "")):
+        labels["lab_component"] = labels["component"]
+        labels["component"] = component
+    if path := labels.get("service_path"):
+        labels.setdefault("svc", path)
+    if run := labels.get("run_id"):
+        labels["telemetry_run_id"] = run
+    # Grafana can truncate the sorted tag list before severity on wide lab series.
+    if "severity" not in labels:
+        values = re.findall(r"(?:\{|, )severity=(critical|warning)(?=, |\})", row.text)
+        if len(values) == 1:
+            labels["severity"] = values[0]
 
 
 async def read_changes(client: httpx.AsyncClient, start: int, end: int) -> list[PolledAlert]:
@@ -57,6 +80,7 @@ async def read_changes(client: httpx.AsyncClient, start: int, end: int) -> list[
         else:
             continue
         identity = json.dumps([str(client.base_url), row.alertUID, labels], sort_keys=True)
+        normalize_lab(row, labels)
         at = datetime.fromtimestamp(row.time / 1000, UTC).isoformat(timespec="milliseconds")
         result.append(
             PolledAlert(

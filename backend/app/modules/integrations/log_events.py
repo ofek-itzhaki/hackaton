@@ -68,6 +68,9 @@ def normalize(ns: int, line: str) -> dict | None:
         "sync",
         "port",
         "member",
+        "unit",
+        "disk",
+        "lif",
         "value",
         "current",
         "limit",
@@ -148,6 +151,26 @@ async def collect(client: httpx.AsyncClient, db: Engine, uid: str, now: int):
         )
 
 
+class StoredLogEvents:
+    """Implements LogEventFeed over the `log_events` table."""
+
+    def __init__(self, db: Engine) -> None:
+        self.db = db
+
+    def recent(self, telemetry_run_id: str | None, limit: int) -> list[LogEvent]:
+        return recent(self.db, telemetry_run_id, limit)
+
+    def classified(self, categories: tuple[str, ...]) -> list[LogEvent]:
+        cols = log_events.c
+        query = (
+            select(log_events)
+            .where(cols.status == "classified", cols.category.in_(categories))
+            .order_by(cols.timestamp_ns, cols.id)
+        )
+        with self.db.connect() as c:
+            return [LogEvent.model_validate(row) for row in c.execute(query).mappings()]
+
+
 def recent(db: Engine, telemetry_run_id: str | None, limit: int) -> list[LogEvent]:
     query = select(log_events)
     if telemetry_run_id:
@@ -185,6 +208,10 @@ def classify_next(db: Engine, llm: LLM, now: int) -> bool:
         if not claimed.rowcount:
             return False
     evidence = {k: row[k] for k in ("source", "component", "kind", "details")}
+    # Local signal identifiers distinguish simultaneous faults on one device.
+    evidence["details"] = {
+        k: v for k, v in row["details"].items() if k not in ("unit", "disk", "lif")
+    }
     attempts = row["attempts"] + 1
     try:
         answer = llm.classify(
