@@ -205,17 +205,17 @@ async def test_each_check_is_shown_as_it_happens(cfg, deps):
     assert report.recovery == "Inspect the SW-01 link remotely first"
     assert [f.title for f in report.findings] == [
         "Only path A is slow",
-        "Not checked",
+        "לא נבדק",
         "New CRC errors on SW-01",
-        "Not checked",
-        "Not checked",
+        "לא נבדק",
+        "לא נבדק",
     ]
     # The evidence is the tool result itself, not what the model wrote.
     assert report.findings[0].result == calls[0].result
     assert report.missing == [
-        "Gateways were not checked",
-        "Storage was not checked",
-        "Decision was not checked",
+        "ה-gateways לא נבדקו",
+        "האחסון לא נבדק",
+        "ההחלטה לא נבדקה",
     ]
     # The check the measurements point at, as the rules engine derives it.
     assert report.next_check and report.next_check.id == "optics"
@@ -236,10 +236,10 @@ async def test_a_station_whose_tool_answered_is_never_not_checked(cfg, deps):
     _, report = await investigate(built, incident, snapshot, run_id)
     storage = report.findings[3]
     assert storage.tool == "get_volume_performance" and storage.result["items"]
-    assert storage.title != "Not checked" and storage.text
-    assert "Storage was not checked" not in report.missing
+    assert storage.title != "לא נבדק" and storage.text
+    assert "האחסון לא נבדק" not in report.missing
     # What the snapshot did not measure is still said.
-    assert "NA-01 was not measured" in report.missing
+    assert "NA-01 לא נמדד" in report.missing
 
 
 async def test_unreachable_telemetry_still_reviews_with_the_local_tools(cfg, deps):
@@ -258,11 +258,11 @@ async def test_unreachable_telemetry_still_reviews_with_the_local_tools(cfg, dep
     assert offered and not offered & set(TELEMETRY_TOOLS)
     assert "unreachable" in requests[0]["messages"][0]["content"]
     assert report.status == "partial"
-    assert report.missing[0].startswith("Telemetry was unreachable")
+    assert report.missing[0].startswith("לא הייתה גישה לטלמטריה")
     assert report.findings[4].tool == "search_documents"
     # The telemetry stations say they were not measured, never a value.
     for finding in report.findings[:4]:
-        assert finding.title == "Not checked" and "not measured" in finding.text
+        assert finding.title == "לא נבדק" and "לא נמדד" in finding.text
         assert finding.result == {}
 
 
@@ -284,7 +284,7 @@ async def test_a_live_incident_reads_only_its_own_run(cfg, deps):
     steps, report = await investigate(built, incident, snapshot, run_id)
     done = next(s for s in steps if s.type == "tool.completed")
     assert done.failed is True
-    assert report.findings[0].title == "Not checked"
+    assert report.findings[0].title == "לא נבדק"
     [call] = deps.archive.tool_calls(run_id)
     assert call.result is None
 
@@ -304,7 +304,7 @@ async def test_a_crashed_tool_is_stored_and_shown_as_failed(cfg, deps, monkeypat
     assert call.tool == "search_documents" and call.error == CRASHED and call.result is None
     result = requests[1]["messages"][-1]["content"][0]
     assert result["is_error"] is True and "secret-detail" not in json.dumps(result)
-    assert report.findings[4].title == "Not checked"
+    assert report.findings[4].title == "לא נבדק"
 
 
 async def test_a_call_the_model_sent_wrong_is_told_apart_from_a_crash(cfg, deps):
@@ -312,7 +312,7 @@ async def test_a_call_the_model_sent_wrong_is_told_apart_from_a_crash(cfg, deps)
     built, _ = agent(cfg, deps, [use_tool("search_documents"), draft()])
     steps, _ = await investigate(built, incident, snapshot, run_id)
     done = next(s for s in steps if s.type == "tool.completed")
-    assert done.failed is True and "invalid" in done.label and CRASHED not in done.label
+    assert done.failed is True and "לא הייתה תקינה" in done.label and CRASHED not in done.label
     assert deps.archive.tool_calls(run_id) == []
 
 
@@ -345,8 +345,8 @@ async def test_a_failed_tool_is_shown_and_not_counted_as_checked(cfg, deps):
     )
     steps, report = await investigate(built, incident, snapshot, run_id)
     done = next(s for s in steps if s.type == "tool.completed")
-    assert done.failed is True and done.label.startswith("Not checked")
-    assert report.findings[2].title == "Not checked"
+    assert done.failed is True and done.label.startswith("לא נבדק")
+    assert report.findings[2].title == "לא נבדק"
     [call] = deps.archive.tool_calls(run_id)
     assert call.result is None and "rejected" in call.error
     assert requests[1]["messages"][-1]["content"][0]["is_error"] is True
@@ -366,7 +366,7 @@ async def test_a_stopped_review_keeps_what_it_checked(cfg, deps, limit, turns, r
     assert report.status == "partial"
     assert report.findings[0].tool == "servers_compare_writes"
     assert report.findings[0].result["items"]
-    assert [f.title for f in report.findings[1:]] == ["Not checked"] * 4
+    assert [f.title for f in report.findings[1:]] == ["לא נבדק"] * 4
     assert reason in report.missing[0]
 
 
@@ -388,7 +388,7 @@ async def test_a_review_that_runs_out_of_time_ends(cfg, deps):
         yield None
 
     built.llm.run = slow_run
-    with pytest.raises(LLMError, match="time"):
+    with pytest.raises(LLMError, match="הזמן"):
         await investigate(built, incident, snapshot, run_id)
 
 
@@ -429,8 +429,8 @@ async def test_new_alerts_reach_the_model_once_between_checks(cfg, deps):
     assert first[1]["text"].count("Port flapping") == 5
     assert "not a conclusion" in first[1]["text"]
     assert [block["type"] for block in requests[2]["messages"][-1]["content"]] == ["tool_result"]
-    news = [s.label for s in steps if s.label.startswith("New alert")]
-    assert news == ["New alert · Port flapping · SW-01"]
+    news = [s.label for s in steps if s.label.startswith("התראה חדשה")]
+    assert news == ["התראה חדשה · Port flapping · SW-01"]
 
 
 async def test_without_new_alerts_the_request_does_not_change(cfg, deps):
@@ -449,7 +449,7 @@ async def test_reviews_wait_their_turn(cfg, deps):
     await built.slots.acquire()
     review = built.investigate(incident, snapshot, run_id=run_id)
     first = await review.__anext__()
-    assert first.label == "Waiting for another review"
+    assert first.label == "ממתין לתחקור אחר"
     built.slots.release()
     built.slots.release()
     rest = [u async for u in review]
@@ -957,7 +957,7 @@ async def test_port_alert_reads_logging_before_the_first_decision(cfg, deps, mon
     opening = alert("one", "Cisco port down")
     opening.labels["port"] = "Eth1/7"
     steps, report = await investigate(built, *case(deps), news=lambda: [opening])
-    assert any("Likely manual shutdown" in step.label for step in steps)
+    assert any("כנראה כיבוי ידני" in step.label for step in steps)
     assert line in json.dumps(requests[0]["messages"])
     assert report.findings[2].result["data"]["items"][0]["data"]["message"] == line
     assert report.checks == 1

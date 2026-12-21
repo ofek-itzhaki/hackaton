@@ -116,26 +116,28 @@ PAST_TOOLS = frozenset({"list_past_incidents", "read_past_incident", "list_recen
 
 # What the person on call reads before the first check of each station.
 THOUGHTS = (
-    "Comparing the two paths: is one server slow, or both?",
-    "Checking the gateways: did one fail or fall out of sync?",
-    "Checking the network and the servers: where does the delay start?",
-    "Checking the storage: is the shared volume slow?",
-    "Reading procedures and history before deciding",
+    "משווה בין שני הנתיבים: האם שרת אחד איטי, או שניהם?",
+    "בודק את ה-gateways: האם אחד נפל או יצא מסנכרון?",
+    "בודק את הרשת והשרתים: איפה מתחיל העיכוב?",
+    "בודק את האחסון: האם ה-volume המשותף איטי?",
+    "קורא נהלים והיסטוריה לפני החלטה",
 )
 NOT_CHECKED = (
-    "Impact was not checked",
-    "Gateways were not checked",
-    "The network and servers were not checked",
-    "Storage was not checked",
-    "Decision was not checked",
+    "ההשפעה לא נבדקה",
+    "ה-gateways לא נבדקו",
+    "הרשת והשרתים לא נבדקו",
+    "האחסון לא נבדק",
+    "ההחלטה לא נבדקה",
 )
+# The title of a station without a finding. The web app recognises a failed check by it.
+NOT_CHECKED_TITLE = "לא נבדק"
 # Readings that tell latency and errors apart. A summary shows these before the others.
 TELLING = ("_ms", "delta", "error", "drop", "deny")
-WAITING = "Waiting for another review"
-OUT_OF_TIME = "The review ran out of time"
+WAITING = "ממתין לתחקור אחר"
+OUT_OF_TIME = "הזמן שהוקצה לתחקור נגמר"
 UNREACHABLE = (
-    "Telemetry was unreachable, so nothing was measured live. "
-    "The review used stored measurements, documents, alerts and history only"
+    "לא הייתה גישה לטלמטריה, ולכן שום דבר לא נמדד בזמן אמת. "
+    "התחקור נשען רק על מדידות שמורות, מסמכים, התראות והיסטוריה"
 )
 # How many investigations may call the model at once. The others wait their turn.
 PARALLEL = 2
@@ -175,7 +177,13 @@ Write every text the person on call reads in Hebrew: recommendation and each fin
 text, question and answer, whatever the language of the alerts and the tool results. Keep \
 component names, tool names, metric names, incident ids and quoted log lines exactly as the \
 tools gave them, so that they can be searched. classification, decisive_tool and tool are \
-identifiers and stay as they are."""
+identifiers and stay as they are.
+
+Write so that it reads at a glance. A finding's text starts with the conclusion in one short \
+sentence. Then at most four short lines, each on its own line, one measurement or one thing \
+that was not checked per line. Say what was measured in Hebrew words and give the metric name \
+once, in parentheses after the value. Only names stay in Latin letters: for an ordinary word \
+such as impact, warning, missing or samples use the Hebrew word. Plain text, no markdown."""
 
 
 class DraftFinding(BaseModel):
@@ -629,14 +637,17 @@ class Review:
             )
         if name in self.pending:
             self.pending.remove(name)
-        label = f"Not checked · {result}" if failed else summary(result, name)
+        label = f"{NOT_CHECKED_TITLE} · {result}" if failed else summary(result, name)
         self.emit("tool.completed", label, station, failed=True if failed else None)
 
     def unanswered(self):
         for name in self.pending:
             # A call that ran, even one that crashed, reached on_result. This one never ran.
             self.emit(
-                "tool.completed", "Not checked · the call was invalid", self.station_of(name), True
+                "tool.completed",
+                NOT_CHECKED_TITLE + " · הקריאה לא הייתה תקינה",
+                self.station_of(name),
+                True,
             )
         self.pending.clear()
 
@@ -650,7 +661,7 @@ class Review:
             key = (name_of(alert), alert.component)
             if key not in shown:
                 shown.add(key)
-                label = " · ".join(filter(None, ["New alert", key[0], key[1]]))
+                label = " · ".join(filter(None, ["התראה חדשה", key[0], key[1]]))
                 self.emit("agent.thinking", label, self.station or 0)
         return "\n".join(
             [
@@ -703,18 +714,18 @@ class Review:
                     answer="",
                 )
         missing = [NOT_CHECKED[i] for i, f in enumerate(findings) if f is None]
-        missing += [f"{device} was not measured" for device in self.snapshot.missing]
+        missing += [f"{device} לא נמדד" for device in self.snapshot.missing]
         if self.unreachable:
             missing.insert(0, UNREACHABLE + ".")
         if self.failure:
-            missing.insert(0, f"{self.failure}. The review stopped early.")
+            missing.insert(0, f"{self.failure}. התחקור נעצר מוקדם.")
         report = Report(
             incident_id=self.incident.id,
             status="partial" if self.failure or self.unreachable else "complete",
             findings=[f or not_checked(i, self.unreachable) for i, f in enumerate(findings)],
             recovery=self.draft.recommendation
             if self.draft
-            else "The review stopped before a recommendation. Run the checks again.",
+            else "התחקור נעצר לפני המלצה. יש להריץ את הבדיקות שוב.",
             scenario=self.draft.classification if self.draft else "unknown",
             missing=missing,
             # The same check the rules engine suggests, from the stored measurements only.
@@ -737,9 +748,9 @@ def not_checked(station: int, unreachable: bool = False) -> Finding:
     # Missing is not zero: a station that needed telemetry says it was not measured.
     text = NOT_CHECKED[station] + "."
     if unreachable and station < 4:
-        text = NOT_CHECKED[station] + ". Telemetry was unreachable, so it was not measured."
+        text = NOT_CHECKED[station] + ". לא הייתה גישה לטלמטריה, ולכן זה לא נמדד."
     return Finding(
-        title="Not checked",
+        title=NOT_CHECKED_TITLE,
         text=text,
         tool="",
         result={},
@@ -765,14 +776,14 @@ def port_summary(result: BaseModel) -> str | None:
         and event.get("command") == "shutdown"
         and event.get("origin") == "interactive CLI"
     ):
-        return f"{line} · Likely manual shutdown from an interactive CLI"
+        return f"{line} · כנראה כיבוי ידני מ-CLI אינטראקטיבי"
     return line
 
 
 def summary(result: BaseModel, name: str = "") -> str:
     """A short readable finding from a tool result, for the live card."""
     if isinstance(result, DeviceReading) and not result.connected:
-        return f"{result.component} was not measured"
+        return f"{result.component} לא נמדד"
     if name in {"switch_show_logging", "cisco_show_logging"} and (line := port_summary(result)):
         return line
     if isinstance(result, ToolResult):
@@ -788,14 +799,14 @@ def summary(result: BaseModel, name: str = "") -> str:
             )
             numbers = [f"{key} {value}" for key, value in numbers[:2]]
             parts.append(item.component + (": " + ", ".join(numbers) if numbers else ""))
-        text = " · ".join(parts) or "No readings"
+        text = " · ".join(parts) or "אין קריאות"
         if result.missing:
-            text += " · not measured: " + ", ".join(result.missing)
+            text += " · לא נמדד: " + ", ".join(result.missing)
         return text
     for value in result.model_dump().values():
         if isinstance(value, list):
-            return f"{len(value)} found"
-    return "Read"
+            return f"נמצאו {len(value)}"
+    return "נקרא"
 
 
 def name_of(alert: StoredAlert) -> str:

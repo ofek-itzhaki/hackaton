@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ago } from "@/lib/time";
 import { ConfirmedCause, SolvedAction } from "./Solved";
 import { Icon } from "./ui";
+import { direction } from "../knowledge/direction";
+import { Mixed } from "../knowledge/Mixed";
 
 /** The review checklist: the report's recommendations, with the ones a person ticked. */
 export function reportTasks(report, done) {
@@ -50,9 +52,16 @@ export function ReportView({
           <span>No configuration changes</span>
         </div>
       </div>
-      <p>{report.findings.at(-1)?.text}</p>
+      <p
+        className="finding-text"
+        dir={direction(report.findings.at(-1)?.text ?? "")}
+      >
+        <Mixed text={report.findings.at(-1)?.text ?? ""} />
+      </p>
       <ConfirmedCause cause={report.confirmed_cause} />
-      <p className="report-recovery">{report.recovery}</p>
+      <p className="report-recovery" dir={direction(report.recovery)}>
+        <Mixed text={report.recovery} />
+      </p>
       {nextCheck && (
         <p className="report-chosen">
           Next check · {nextCheck.label} · {checked ? "Done" : "Not run"}
@@ -78,7 +87,7 @@ export function ReportView({
         {tasks.map((task) => (
           <label
             key={task.id}
-            dir="auto"
+            dir={direction(task.label)}
             className="flex items-start gap-3 text-base"
           >
             <Checkbox
@@ -87,7 +96,9 @@ export function ReportView({
                 onCheck(task.label, done === true)
               }
             />
-            {task.label}
+            <span>
+              <Mixed text={task.label} />
+            </span>
           </label>
         ))}
       </section>

@@ -1092,7 +1092,8 @@ form:focus-within {
 .answer-sources summary {
   font-size: 12px;
 }
-.history article p {
+.history article p,
+.finding-text {
   white-space: pre-line;
 }
 /* A reply writes itself out, with light on the leading edge. */

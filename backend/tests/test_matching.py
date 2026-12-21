@@ -93,6 +93,34 @@ def test_distinct_faults_on_one_device(
         assert len(repo.alerts(second["incident_id"])) == 1
 
 
+@pytest.mark.parametrize(
+    ("first_labels", "second_labels"),
+    [
+        (
+            {"alertname": "Loki · storage · relay.disk.state", "category": "storage"},
+            {"alertname": "Hardware component down", "part": "disk"},
+        ),
+        (
+            {"alertname": "NetApp interface group member down", "port": "e2a"},
+            {"alertname": "Port down", "port": "e2a"},
+        ),
+        (
+            {"alertname": "Controller degraded", "telemetry_run_id": "run-1"},
+            {"alertname": "Hardware component down", "telemetry_run_id": "run-1"},
+        ),
+    ],
+)
+def test_one_fault_reported_twice_on_one_device(
+    cfg: Settings, first_labels: dict, second_labels: dict
+) -> None:
+    with TestClient(create_app(cfg)) as client:
+        a, b = seed("log", "SRV-01"), seed("metric", "SRV-01", 8)
+        a["labels"].update(first_labels)
+        b["labels"].update(second_labels)
+        (run,) = send(client, a, b)
+        assert len(client.app.state.services.incidents.alerts(run["incident_id"])) == 2
+
+
 def test_linked_service_does_not_need_jev(cfg: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg.jev_api_key = SecretStr("fixture")
     with TestClient(create_app(cfg)) as client:

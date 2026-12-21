@@ -49,7 +49,7 @@ const TOOL_NAMES: Record<string, string> = {
 };
 
 // How the server starts the note it writes for alerts that joined meanwhile.
-const ALERT_NOTE = "New alert";
+const ALERT_NOTE = ["התראה חדשה", "New alert"];
 
 /** A readable name for a tool. A tool added later reads as its own name. */
 export function toolName(tool: string) {
@@ -73,7 +73,7 @@ export function readChecks(events: Schema["Event"][] = []): Check[] {
       last && !last.tool && !last.done && !last.note ? last : undefined;
     if (type === "agent.thinking") {
       // Every alert note stays, in order. Another thought replaces an open one.
-      if (label.startsWith(ALERT_NOTE))
+      if (ALERT_NOTE.some((start) => label.startsWith(start)))
         checks.push({ step, thought: label, done: false, note: true });
       else if (open) Object.assign(open, { step, thought: label });
       else checks.push({ step, thought: label, done: false });

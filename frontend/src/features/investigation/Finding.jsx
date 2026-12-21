@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { labels } from "./ui";
 import { vendors } from "./devices";
+import { direction } from "../knowledge/direction";
+import { Mixed } from "../knowledge/Mixed";
 
 /**
  * What Atlas concluded about the station or device that is selected. Until the
@@ -37,8 +39,16 @@ export function Finding({
           {device ? vendors[device.col] : labels[stage]}
         </div>
       )}
-      <h2>{device ? device.id + " · " + device.status : finding[0]}</h2>
-      <p>{explanation}</p>
+      <h2 dir={device ? undefined : direction(finding[0] ?? "")}>
+        {device ? (
+          device.id + " · " + device.status
+        ) : (
+          <Mixed text={finding[0] ?? ""} />
+        )}
+      </h2>
+      <p className="finding-text" dir={direction(explanation ?? "")}>
+        <Mixed text={explanation ?? ""} />
+      </p>
       {stage === 0 && first && (
         <p>
           Check{" "}
