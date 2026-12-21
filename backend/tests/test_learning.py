@@ -117,3 +117,43 @@ def _content(services, document_id):
 
     with services.archive.db.connect() as c:
         return c.scalar(select(documents.c.content).where(documents.c.id == document_id))
+
+
+ANOTHER_WAY = {
+    "note": "Restarted the storage controller NA-01. Writes recovered.",
+    "cause": "Storage controller hang",
+    "report_helped": False,
+}
+
+
+def test_a_fault_solved_another_way_keeps_the_suspicion_apart_from_the_fix(cfg):
+    with TestClient(create_app(cfg)) as client:
+        investigated(client)
+        added = client.post("/api/incidents/INC-0043/solved", json=ANOTHER_WAY)
+        assert added.status_code == 201
+        services = client.app.state.services
+        report = services.archive.latest("INC-0043").report
+        content = _content(services, added.json()["id"])
+        assert "solved in another way than the report suggested" in content
+        # The report's recommendation is what was not the fix, never what was followed.
+        suspected = content.split("## What the report suspected, and was not the fix")[1]
+        suspected = suspected.split("## How it was actually fixed")[0]
+        assert report.findings[4].title in suspected and report.recovery in suspected
+        assert report.findings[4].title not in content.split("## What the report suspected")[0]
+        assert "The recommendation that was followed" not in content
+        assert ANOTHER_WAY["note"] in content.split("## How it was actually fixed")[1]
+        # The measurements stay: they are true even when the conclusion was not.
+        assert report.findings[0].title in content.split("## What was measured")[1]
+        assert "check what actually fixed it" in content
+        assert client.get("/api/incidents/INC-0043/report").json()["confirmed_cause"] == (
+            "Storage controller hang"
+        )
+
+
+def test_a_solved_report_still_says_its_recommendation_was_followed(cfg):
+    with TestClient(create_app(cfg)) as client:
+        investigated(client)
+        document = client.post("/api/incidents/INC-0043/solved", json=SOLVED).json()
+        content = _content(client.app.state.services, document["id"])
+        assert "The recommendation that was followed" in content
+        assert "was not the fix" not in content

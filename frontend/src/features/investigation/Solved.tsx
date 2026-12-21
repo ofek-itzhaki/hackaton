@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import type { Schema } from "@/lib/api";
 import { links } from "@/lib/route";
@@ -38,7 +39,7 @@ export function ConfirmedCause({ cause }: { cause?: string | null }) {
   );
 }
 
-/** Lets a person add a finished report to Knowledge, once, after it solved the fault. */
+/** Lets a person add a finished report to Knowledge, once, after the fault was solved. */
 export function SolvedAction({ report }: { report: Schema["Report"] }) {
   const finished =
     Boolean(report.run_id) &&
@@ -72,10 +73,10 @@ export function SolvedAction({ report }: { report: Schema["Report"] }) {
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
         >
-          This solved it
+          Mark as solved
         </Button>
         <span className="text-sm text-muted-foreground">
-          Adds this report to Knowledge for later reviews.
+          Adds what fixed it to Knowledge for later reviews.
         </span>
       </div>
       {open && <SolvedForm report={report} onDone={() => setOpen(false)} />}
@@ -92,6 +93,7 @@ function SolvedForm({
 }) {
   const solved = useConfirmSolved();
   const [note, setNote] = useState("");
+  const [helped, setHelped] = useState<"yes" | "no">("yes");
   const [cause, setCause] = useState(report.confirmed_cause ?? "");
   return (
     <DialogContent className="sm:max-w-md">
@@ -103,19 +105,43 @@ function SolvedForm({
           solved.mutate(
             {
               incident_id: report.incident_id,
-              body: { note, cause: cause.trim() || null },
+              body: {
+                note,
+                cause: cause.trim() || null,
+                report_helped: helped === "yes",
+              },
             },
             { onSuccess: onDone },
           );
         }}
       >
         <DialogHeader>
-          <DialogTitle>This solved it</DialogTitle>
+          <DialogTitle>Mark as solved</DialogTitle>
           <DialogDescription>
             The measurements of this report and your note become a shared
             document. Later reviews read it as a suggestion, not as proof.
           </DialogDescription>
         </DialogHeader>
+        <Field>
+          <FieldLabel>
+            Did the report&apos;s advice fix it?
+          </FieldLabel>
+          <SegmentedControl
+            aria-label="Did the report's advice fix it?"
+            fullWidth
+            value={helped}
+            onChange={setHelped}
+            options={[
+              { value: "yes", label: "Yes" },
+              { value: "no", label: "No, another way" },
+            ]}
+          />
+          {helped === "no" && (
+            <FieldDescription>
+              The report&apos;s suspicion is kept as what was not the fix.
+            </FieldDescription>
+          )}
+        </Field>
         <Field>
           <FieldLabel htmlFor="solved-note">What fixed it</FieldLabel>
           <Textarea

@@ -66,6 +66,8 @@ test("investigate, attach context, chat and switch cases", async ({
   await expect(button("Delete " + name)).toBeVisible();
   await page.getByLabel("Search documents").fill("zebraprobe");
   await button("Search").click();
+  // A match shows its passage after a click.
+  await button(name).click();
   await expect(page.getByText("zebraprobe calls team 17")).toBeVisible();
   await button("Back to investigation").click();
   await page.getByLabel("Ask Atlas").fill("zebraprobe");
@@ -116,9 +118,13 @@ test("investigate, attach context, chat and switch cases", async ({
   await expect(button("Download report")).toBeVisible();
   await expect(page.getByText(/At \+90 s, CP-02/)).toBeVisible();
   // A person confirms what fixed it, and the report joins Knowledge once.
-  await button("This solved it").click();
+  // A person can say the report's advice was not the fix.
+  await button("Mark as solved").click();
+  await page.getByRole("radio", { name: "No, another way" }).click();
   await page.getByLabel("What fixed it").fill("Restarted CP-02");
+  const sent = page.waitForRequest((r) => r.url().endsWith("/solved"));
   await button("Add to Knowledge").click();
+  expect((await sent).postDataJSON().report_helped).toBe(false);
   await expect(page.getByText("Added to Knowledge")).toBeVisible();
   await button("Open in Library").click();
   const solvedHere = page.locator(".lib-card", { hasText: "Solved here" });
