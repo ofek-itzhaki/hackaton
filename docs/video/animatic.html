@@ -335,8 +335,8 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
     <div class="row" id="vr1" style="top:310px"><div class="lab">בלי Relay</div><div class="track"><div class="bar" id="vb1" style="background:linear-gradient(270deg,#cf4638,#ff7a5c);-webkit-mask-image:linear-gradient(270deg,#000 80%,transparent);mask-image:linear-gradient(270deg,#000 80%,transparent)"></div></div></div>
     <div class="val" id="vv1" style="top:392px;color:#ff8a70">30 דקות עד כמה שעות</div>
     <div class="row" id="vr2" style="top:500px"><div class="lab" style="color:#fff">עם Relay</div><div class="track"><div class="bar" id="vb2" style="background:#2bbf7f;box-shadow:0 0 30px rgba(43,191,127,.8)"></div></div></div>
-    <div class="val" id="vv2" style="top:582px;color:#2bbf7f;font-size:60px">47 שניות</div>
-    <div class="big" id="vbig"><div class="n" id="vn">פי 38</div><div class="m">מהר יותר להבין מה התקלה</div><div class="k" id="vk">פחות זמן השבתה · פחות לחץ בלילה · יותר זמינות</div></div>
+    <div class="val" id="vv2" style="top:582px;color:#2bbf7f;font-size:60px">שניות עד כמה דקות</div>
+    <div class="big" id="vbig"><div class="n" id="vn">משעות לדקות</div><div class="m">זמן התגובה לתקלה מתקצר</div><div class="k" id="vk">פחות זמן השבתה · פחות לחץ בלילה · יותר זמינות</div></div>
   </section>
 
   <!-- 5 · end card -->
@@ -346,7 +346,7 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
         <svg width="150" height="120" viewBox="0 0 150 120" id="mark"></svg>
         <div style="font:700 150px 'Inter Display',Inter;letter-spacing:-4px">Relay</div>
       </div>
-      <div id="tag1" style="direction:rtl;font:800 64px Heebo;margin-top:28px">מהתראה לפתרון. בשניות, לא בשעות.</div>
+      <div id="tag1" style="direction:rtl;font:800 64px Heebo;margin-top:28px">מהתראה לפתרון. בדקות, לא בשעות.</div>
       <div id="tag2" style="direction:rtl;font:400 32px Heebo;color:#b9bec8;margin-top:14px">Relay חוקר את התקלה בשבילכם, מההתראה ועד הדוח</div>
     </div>
   </section>
@@ -372,21 +372,25 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 function el(tag, cls, css, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css; if (html) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
 const blinkCss = (R, slow) => `animation:blink ${(slow ? 1.2 : .18) + R() * (slow ? 1.6 : .9)}s steps(1) ${-R() * 3}s infinite`;
 
-// Content runs on its own clock, up to CONTENT_END. HOLDS slow it down inside each step, away from the
-// push transitions, so the film lasts about 44 seconds: [content from, content to, seconds added].
-const HOLDS = [[9.0, 10.45, 1.0], [11.15, 12.55, 1.0], [13.25, 14.65, 1.2], [15.35, 16.65, 1.0],
-  [17.35, 19.0, 1.4], [19.3, 20.0, 1.0], [20.1, 21.2, .8], [23.4, 24.5, .6], [25.0, 27.7, .8]];
-const CONTENT_END = 35.05;
-const DUR = CONTENT_END + HOLDS.reduce((s, h) => s + h[2], 0);
+// Content runs on its own clock, up to 35.05. KNOTS map it onto a 30-second film:
+// the opening runs fast, each Relay step slows down in its middle (RELAY_HOLDS,
+// [content from, content to, seconds added]), and the ending runs fast again.
+const RELAY_HOLDS = [[9.0, 10.45, .4], [11.15, 12.55, .4], [13.25, 14.65, .4], [15.35, 16.65, .3],
+  [17.35, 19.0, .3], [19.3, 20.0, .45], [20.1, 21.2, .1]];
+const KNOTS = (() => {
+  const k = [[0, 0], [8.45, 5.0]];
+  let c = 8.45, w = 5.0;
+  for (const [a, b, x] of RELAY_HOLDS) { w += a - c; k.push([a, w]); w += b - a + x; k.push([b, w]); c = b; }
+  w += 21.7 - c; k.push([21.7, w]);
+  return k.concat([[24.55, w + 2.0], [27.75, w + 4.0], [31.0, w + 5.9], [32.8, w + 7.7], [35.05, w + 9.4]]);
+})();
+const DUR = KNOTS[KNOTS.length - 1][1];
 function contentAt(T) {
-  let shift = 0;
-  for (const [a, b, x] of HOLDS) {
-    const wa = a + shift, wb = b + shift + x;
-    if (T < wa) return T - shift;
-    if (T < wb) return a + (T - wa) * (b - a) / (b - a + x);
-    shift += x;
+  for (let i = 1; i < KNOTS.length; i++) {
+    const [c0, w0] = KNOTS[i - 1], [c1, w1] = KNOTS[i];
+    if (T <= w1) return c0 + (T - w0) * (c1 - c0) / (w1 - w0);
   }
-  return T - shift;
+  return KNOTS[KNOTS.length - 1][0];
 }
 // Scene windows. Neighbours overlap by TR: that overlap is the push-forward transition.
 const TR = .45;
@@ -893,10 +897,9 @@ function renderSV(t) {
   fade('#vt', .35); fade('#vr1', .8); fade('#vr2', 2.3);
   $('#vb1').style.width = ease(lin(L, 1.0, 2.1)) * 100 + '%';
   $('#vv1').style.opacity = ease(lin(L, 1.8, 2.1));
-  $('#vb2').style.width = ease(lin(L, 2.5, 2.75)) * 2.6 + '%';
+  $('#vb2').style.width = ease(lin(L, 2.5, 2.75)) * 5 + '%';
   const v2 = eOut(lin(L, 2.65, 2.95)); $('#vv2').style.opacity = v2; $('#vv2').style.transform = `scale(${mix(1.5, 1, v2)})`;
   const b = eOut(lin(L, 3.15, 3.5)); $('#vbig').style.opacity = b; $('#vbig').style.transform = `scale(${mix(1.4, 1, b)})`;
-  $('#vn').textContent = `פי ${Math.max(1, Math.round(38 * ease(lin(L, 3.15, 3.9))))}`;
   $('#vk').style.opacity = ease(lin(L, 3.9, 4.2));
 }
 
@@ -917,14 +920,14 @@ const CAPS = [
   [0.25, 2.85, 'big', '', 'התגלה פורט תקול ב־Firewall של הרשת', ''],
   [3.05, 5.35, 'big2', '', 'מה בדיוק גורם לבעיה? מה עושים?', ''],
   [5.75, 8.55, 'low', 'NOC · Grafana', 'ה־Grafana של ה־NOC עלה על התקלה', 'והודיע לגורמים הרלוונטיים'],
-  [8.7, 10.75, 'app', 'שלב 1 · קבלת התראות', 'Relay מקבל את ההתראות מ־Grafana, ושומר כל אחת מהן', ''],
-  [10.85, 12.9, 'app', 'שלב 2 · Incident', 'מחבר את ההתראות של אותה תקלה לאירוע אחד, ומסנן את מה שלא קשור', ''],
-  [12.95, 15.0, 'app', 'שלב 3 · מאגר ידע', 'מחפש תקלות דומות מהעבר ואת הנהלים של הצוות', ''],
-  [15.05, 16.95, 'app', 'שלב 4 · גישה לרכיבי הרשת', 'מתחבר לרכיבי הרשת, רק לקריאה, בלי לשנות כלום', ''],
-  [17.05, 19.2, 'app', 'שלב 5 · חקירה', 'בודק את כל הנתיב, ומוצא: הבעיה בסיב, לא בציוד', ''],
-  [19.85, 21.6, 'app', 'שלב 6 · הצעת פתרון', 'ממליץ להחליף את הסיב, ושולח את המשימה לצוות DC', ''],
-  [21.7, 24.5, 'app', 'שלב 7 · התיקון', 'צוות DC מחליף את הסיב, ו־Relay מוודא שהכל חזר לעבוד', ''],
-  [24.9, 27.7, 'app', 'שלב 8 · דוח', 'בסיום האירוע, Relay שולח דוח מלא לכל הצוותים', '']
+  [8.7, 10.75, 'app', 'שלב 1 · קבלת התראות', 'Relay מקבל את ההתראות מ־Grafana', ''],
+  [10.85, 12.9, 'app', 'שלב 2 · Incident', 'מאחד את ההתראות של התקלה לאירוע אחד', ''],
+  [12.95, 15.0, 'app', 'שלב 3 · מאגר ידע', 'מחפש תקלות דומות מהעבר ונהלים', ''],
+  [15.05, 16.95, 'app', 'שלב 4 · גישה לרכיבי הרשת', 'מתחבר לרכיבי הרשת, לקריאה בלבד', ''],
+  [17.05, 19.2, 'app', 'שלב 5 · חקירה', 'חוקר את כל הנתיב: הבעיה בסיב, לא בציוד', ''],
+  [19.85, 21.6, 'app', 'שלב 6 · הצעת פתרון', 'ממליץ להחליף את הסיב', ''],
+  [21.7, 24.5, 'app', 'שלב 7 · התיקון', 'צוות DC מחליף את הסיב, Relay מאמת', ''],
+  [24.9, 27.7, 'app', 'שלב 8 · דוח', 'Relay שולח דוח מלא לכל הצוותים', '']
 ];
 const POS = { big: 'left:0;right:0;top:440px', big2: 'left:0;right:0;top:770px', low: 'left:0;right:0;bottom:78px', app: 'left:40px;width:1410px;bottom:34px' };
 const capWrap = $('#caption');
