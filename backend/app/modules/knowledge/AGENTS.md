@@ -10,5 +10,5 @@ Read [the shared rules](../../../../AGENTS.md) first.
 - The runbook is in Hebrew. Search must find a word with a prefix, such as "לאופטיקה" for "אופטיקה".
 - Everything has to work on SQLite. Search returns sections: Markdown splits by headings, other files by paragraphs.
 - Search adds closeness in meaning to the word match. Vectors live in `sections.vector` and sqlite-vec measures them. A rare word such as SW-01 must still outrank sections that are only close in meaning.
-- Without `EMBEDDING_API_KEY`, or when the embedding service fails, documents are still stored and split, and search matches words only. `make demo` and the tests never call the service. Tests use `scripted_embeddings` from `tests/fakes.py`.
+- Without `EMBEDDING_API_KEY`, or when the embedding service fails, documents are still stored and split, and search matches words only. The tests never call the service. Tests use `scripted_embeddings` from `tests/fakes.py`.
 - Embedding runs after the upload response, in `embedding.py`. A failure marks the document `failed` and never fails the upload.

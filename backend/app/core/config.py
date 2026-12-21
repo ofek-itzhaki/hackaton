@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     match_far_confidence: float = Field(default=0.9, ge=0, le=1)
 
     # Relay polls each Grafana that Devices → Monitoring names, from the backend only.
-    # False in offline demos.
+    # False when working offline.
     grafana_polling: bool = True
     grafana_token: SecretStr | None = None
     grafana_poll_seconds: int = Field(default=10, ge=1, le=300)
@@ -58,5 +58,5 @@ class Settings(BaseSettings):
     # token is stored. A Fernet key: 32 random bytes in URL-safe base64.
     connection_key: SecretStr | None = None
 
-    # Optional authentication for manual demo notifications.
+    # Optional authentication for alerts sent to the webhook.
     webhook_token: SecretStr | None = None

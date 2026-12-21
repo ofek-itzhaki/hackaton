@@ -128,8 +128,8 @@ make db-upgrade
 make dev
 ```
 
-החיבור והסיסמה מיועדים לסביבה מקומית בלבד. הנתונים מאוחסנים ב־volume. לעצירת המסד הפעילו `docker compose stop db`. לחזרה לברירת המחדל הריצו `unset DATABASE_URL`. `make demo` תמיד בוחר SQLite. המיגרציה הראשונה מכינה את ההרחבה ב־PostgreSQL. החיפוש מבוסס מילים. אין הפקת embeddings בבסיס הנוכחי.
+החיבור והסיסמה מיועדים לסביבה מקומית בלבד. הנתונים מאוחסנים ב־volume. לעצירת המסד הפעילו `docker compose stop db`. לחזרה לברירת המחדל הריצו `unset DATABASE_URL`. המיגרציה הראשונה מכינה את ההרחבה ב־PostgreSQL. החיפוש מבוסס מילים. אין הפקת embeddings בבסיס הנוכחי.
 
 ## בדיקות לפני מסירה
 
-הריצו `make check`. לאחר מכן הריצו את השרת והפעילו `make e2e` בטרמינל נוסף. שגיאת טיפוסים אחרי שינוי API מחייבת בדיקת ההבדל במפרט והרצת `make types`. `make demo` לא טוען שינויים בשרת תוך כדי עבודה. לפיתוח משתמשים ב־`make dev`.
+הריצו `make check`. לאחר מכן הריצו את השרת עם `MEASUREMENTS=recorded AGENT_ENGINE=rules GRAFANA_POLLING=false make dev` והפעילו `make e2e` בטרמינל נוסף. שגיאת טיפוסים אחרי שינוי API מחייבת בדיקת ההבדל במפרט והרצת `make types`.

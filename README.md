@@ -51,7 +51,7 @@ Explain each step to me in plain Hebrew, in one or two lines.
 4. Run `make setup`. It installs the dependencies and creates the database tables in backend/relay.db.
    If it fails, show me the error, fix the cause and run it again. Do not skip a step.
 5. Run `make dev` in the background. Wait until http://127.0.0.1:8010/api/health answers with "status": "ok"
-   and http://127.0.0.1:3010 loads. If a port is taken, use `API_PORT=8011 WEB_PORT=3011 make dev`.
+   and http://127.0.0.1:3000 loads. If a port is taken, use `API_PORT=8011 WEB_PORT=3011 make dev`.
 6. Run `make doctor` and tell me what it reports.
 7. Open the incident "Slow writes on path A" in the browser, or tell me to open it, and confirm that the map shows six devices.
 
@@ -91,7 +91,7 @@ make setup
 make dev
 ```
 
-השאירו את הטרמינל פתוח. כשהשרתים מוכנים, פתחו את **[Relay בדפדפן](http://127.0.0.1:3010)**. בהפעלה הראשונה המערכת מכניסה למסד שלוש תקריות ומסמכי דוגמה.
+השאירו את הטרמינל פתוח. כשהשרתים מוכנים, פתחו את **[Relay בדפדפן](http://127.0.0.1:3000)**. בהפעלה הראשונה המערכת מכניסה למסד שלוש תקריות ומסמכי דוגמה.
 
 **בפעמים הבאות** מספיק להריץ `make dev`. לעצירה לחצו `Ctrl+C` בטרמינל שבו הפעלתם את המערכת.
 
@@ -133,7 +133,6 @@ make dev
 | חסרה התיקייה `backend/.venv` או הפקודה `next` | ודאו ש־`make setup` הסתיים בהצלחה בשתי התיקיות. |
 | הפורט תפוס | הריצו `API_PORT=8011 WEB_PORT=3011 make dev` ופתחו את [האתר החלופי](http://127.0.0.1:3011). |
 | מופיע `Cannot reach Relay API` | בדקו את כתובת הבריאות, חפשו שגיאה בטרמינל ולחצו **Retry** כשהשרת מוכן. |
-| שינוי בקוד לא מופיע | `make demo` לא עוקב אחרי שינויים בשרת. עבדו עם `make dev`. |
 | `table … has no column` או `no such table` | המסד המקומי נוצר מגרסה ישנה. הריצו `make setup`. אם זה לא עוזר, מחקו את `backend/relay.db` והריצו `make setup` שוב. |
 
 ## מדגימים חקירה אוטומטית
@@ -194,7 +193,6 @@ make doctor
 | פקודה | מתי משתמשים בה |
 |---|---|
 | `make setup` | בהתקנה הראשונה, אחרי שינוי בקובצי הנעילה ואחרי מיגרציה חדשה. מתקין תלויות ויוצר את טבלאות המסד |
-| `make demo` | להדגמה בלי רשת, עם מדידות מוקלטות ו־SQLite, גם אם הוגדר אחרת ב־`.env` |
 | `make doctor` | לבדיקה אם המסד, המדידות והמודל זמינים |
 | `make telemetry` | להפעלת מדידות חיות במחשב המקומי |
 | `make alert CASE=server` | לשליחת ההתראות של תקלה אחת: `network`, ‏`server`, ‏`ha` או `port` |
@@ -206,7 +204,7 @@ make doctor
 | `make db-upgrade` ו־`make seed` | לעדכון המסד המוגדר ולהוספת מסמכי דוגמה חסרים |
 | `make e2e` | לבדיקות דפדפן מול שרת דמו פעיל. הבדיקות יוצרות הרצות ומסמך זמני |
 
-לבדיקות דפדפן הפעילו `make demo` ובטרמינל שני הריצו את הפקודות הבאות. התקנת Chromium נדרשת פעם אחת לכל גרסה של הדפדפן ש־Playwright מבקש.
+לבדיקות דפדפן הפעילו `MEASUREMENTS=recorded AGENT_ENGINE=rules GRAFANA_POLLING=false make dev` ובטרמינל שני הריצו את הפקודות הבאות. התקנת Chromium נדרשת פעם אחת לכל גרסה של הדפדפן ש־Playwright מבקש.
 
 ```sh
 pnpm --dir frontend exec playwright install chromium
