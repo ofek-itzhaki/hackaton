@@ -605,7 +605,7 @@ async def test_network_tools_reject_a_different_simulation_run(cfg, deps, monkey
 
 async def test_a_connected_dell_server_is_read_at_the_time_of_the_fault(cfg, deps, monkeypatch):
     deps.connections.connect(
-        "SRV-01", NewConnection(kind="dell_server", url="http://lab.test/mcp", token="lab")
+        "dellesx01", NewConnection(kind="dell_server", url="http://lab.test/mcp", token="lab")
     )
     seen = []
 
@@ -620,8 +620,8 @@ async def test_a_connected_dell_server_is_read_at_the_time_of_the_fault(cfg, dep
         cfg,
         deps,
         [
-            use_tool("dell_server_read_system", component="SRV-01"),
-            use_tool("dell_server_read_changes", component="SRV-01", limit=5),
+            use_tool("dell_server_read_system", component="dellesx01"),
+            use_tool("dell_server_read_changes", component="dellesx01", limit=5),
             draft(),
         ],
     )
@@ -631,8 +631,8 @@ async def test_a_connected_dell_server_is_read_at_the_time_of_the_fault(cfg, dep
     assert set(dell_server.TOOLS) <= {t["name"] for t in requests[0]["tools"]}
     # Relay names the server and the second of the fault. The model chooses neither.
     assert seen == [
-        ("SRV-01", "get_system", {"server_id": "SRV-01", "at_s": 120}),
-        ("SRV-01", "get_changes", {"limit": 5, "server_id": "SRV-01", "at_s": 120}),
+        ("dellesx01", "get_system", {"server_id": "dellesx01", "at_s": 120}),
+        ("dellesx01", "get_changes", {"limit": 5, "server_id": "dellesx01", "at_s": 120}),
     ]
     assert all(c.result["connected"] for c in deps.archive.tool_calls(run_id))
     await built.llm.close()
