@@ -281,6 +281,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/solved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solved
+         * @description A person confirms the report solved the fault. Later reviews find it in Knowledge.
+         */
+        post: operations["solved_api_incidents__incident_id__solved_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations": {
         parameters: {
             query?: never;
@@ -341,6 +361,26 @@ export interface paths {
         };
         /** Stream */
         get: operations["stream_api_investigations__run_id__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigations/{run_id}/tool-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tool Calls
+         * @description Every tool the model called in this investigation, in order, as stored. Reads nothing new.
+         */
+        get: operations["tool_calls_api_investigations__run_id__tool_calls_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -446,6 +486,58 @@ export interface paths {
         get: operations["logs_api_logs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monitoring */
+        get: operations["monitoring_api_monitoring_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/{site}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Monitoring */
+        put: operations["save_monitoring_api_monitoring__site__put"];
+        post?: never;
+        /** Remove Monitoring */
+        delete: operations["remove_monitoring_api_monitoring__site__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/{site}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Monitoring */
+        post: operations["check_monitoring_api_monitoring__site__check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -650,6 +742,8 @@ export interface components {
         Event: {
             /** Detail */
             detail?: string | null;
+            /** Failed */
+            failed?: boolean | null;
             /** Label */
             label: string;
             /** Seq */
@@ -811,6 +905,8 @@ export interface components {
             };
             /** Id */
             id: string;
+            /** Incident Id */
+            incident_id?: string | null;
             /** Kind */
             kind: string;
             /** Observed At */
@@ -863,6 +959,23 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** MonitoringServer */
+        MonitoringServer: {
+            /** Datacenter Id */
+            datacenter_id: string;
+            /** Loki Uid */
+            loki_uid?: string | null;
+            /** Mcp Url */
+            mcp_url?: string | null;
+            /** Prometheus Uid */
+            prometheus_uid?: string | null;
+            /** Tempo Uid */
+            tempo_uid?: string | null;
+            /** Token Set */
+            token_set: boolean;
+            /** Url */
+            url: string;
+        };
         /** NewConnection */
         NewConnection: {
             /**
@@ -878,6 +991,21 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** NewMonitoringServer */
+        NewMonitoringServer: {
+            /** Loki Uid */
+            loki_uid?: string | null;
+            /** Mcp Url */
+            mcp_url?: string | null;
+            /** Prometheus Uid */
+            prometheus_uid?: string | null;
+            /** Tempo Uid */
+            tempo_uid?: string | null;
+            /** Token */
+            token?: string | null;
+            /** Url */
+            url: string;
+        };
         /**
          * NextCheck
          * @description The check to run after the report. The person starts it, and it only reads.
@@ -890,8 +1018,12 @@ export interface components {
         };
         /** Report */
         Report: {
+            /** Checks */
+            checks?: number | null;
             /** Confirmed Cause */
             confirmed_cause?: string | null;
+            /** Duration S */
+            duration_s?: number | null;
             /** Findings */
             findings: components["schemas"]["Finding"][];
             /** Incident Id */
@@ -1015,6 +1147,16 @@ export interface components {
             /** Telemetry Run Id */
             telemetry_run_id: string;
         };
+        /**
+         * Solved
+         * @description A person confirms that the report solved the fault. It becomes a Knowledge document.
+         */
+        Solved: {
+            /** Cause */
+            cause?: string | null;
+            /** Note */
+            note: string;
+        };
         /** Source */
         Source: {
             /** Devices */
@@ -1070,6 +1212,30 @@ export interface components {
              * @enum {string}
              */
             status: "firing" | "resolved";
+        };
+        /**
+         * ToolCall
+         * @description One tool the model called. Stored in `tool_calls`, in the order of the calls.
+         */
+        ToolCall: {
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Called At */
+            called_at: string;
+            /** Error */
+            error?: string | null;
+            /** Result */
+            result?: {
+                [key: string]: unknown;
+            } | null;
+            /** Seq */
+            seq: number;
+            /** Station */
+            station?: number | null;
+            /** Tool */
+            tool: string;
         };
         /** Topology */
         Topology: {
@@ -1618,6 +1784,41 @@ export interface operations {
             };
         };
     };
+    solved_api_incidents__incident_id__solved_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Solved"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     integrations_api_integrations_get: {
         parameters: {
             query?: never;
@@ -1724,6 +1925,37 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tool_calls_api_investigations__run_id__tool_calls_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolCall"][];
                 };
             };
             /** @description Validation Error */
@@ -1931,6 +2163,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogEntry"][];
+                };
+            };
+        };
+    };
+    monitoring_api_monitoring_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringServer"][];
+                };
+            };
+        };
+    };
+    save_monitoring_api_monitoring__site__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMonitoringServer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringServer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_monitoring_api_monitoring__site__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_monitoring_api_monitoring__site__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": ("logs" | "metrics" | "traces")[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

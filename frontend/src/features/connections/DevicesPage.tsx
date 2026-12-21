@@ -16,6 +16,8 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Monitoring } from "./Monitoring";
 import type { Schema } from "@/lib/api";
 import { useConnectionActions } from "./mutations";
 import { connectionQueries } from "./queries";
@@ -34,6 +36,28 @@ const kinds: Record<Kind, string> = {
 
 /** The components discovery found, and the MCP server Atlas reads each one through. */
 export function DevicesPage() {
+  return (
+    <div className="h-(--page) overflow-y-auto bg-canvas">
+      <div className="mx-auto flex max-w-4xl flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12">
+        <h1 className="font-display text-xl font-semibold">Devices</h1>
+        <Tabs defaultValue="components" className="gap-6">
+          <TabsList variant="line" aria-label="Connections">
+            <TabsTrigger value="components">Components</TabsTrigger>
+            <TabsTrigger value="monitoring">Monitoring</TabsTrigger>
+          </TabsList>
+          <TabsContent value="components">
+            <Components />
+          </TabsContent>
+          <TabsContent value="monitoring">
+            <Monitoring />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+
+function Components() {
   const list = useQuery(connectionQueries.components());
   const { disconnect } = useConnectionActions();
   // The component whose connection is being edited.
@@ -41,10 +65,9 @@ export function DevicesPage() {
   const connected = list.data?.filter((c) => c.connection).length ?? 0;
   const lab = list.data?.some((c) => c.found_by === "lab");
   return (
-    <div className="h-(--page) overflow-y-auto bg-canvas">
-      <div className="mx-auto flex max-w-4xl flex-col gap-6 px-5 py-8 sm:px-10 sm:py-12">
+    <>
+      <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-2">
-          <h1 className="font-display text-xl font-semibold">Devices</h1>
           <p className="text-base text-muted-foreground">
             Components that discovery found. Connect one to its vendor&apos;s
             MCP server, and Atlas can read it during an investigation. Atlas
@@ -124,7 +147,7 @@ export function DevicesPage() {
           />
         )}
       </Dialog>
-    </div>
+    </>
   );
 }
 

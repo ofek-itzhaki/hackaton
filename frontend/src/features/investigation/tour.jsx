@@ -12,7 +12,6 @@ import { useStartRun } from "../incidents/mutations";
 import { SourcePanel } from "../integrations/SourcePanel";
 import { KnowledgePanel } from "../knowledge/KnowledgePanel";
 import { UsedKnowledge } from "../knowledge/UsedKnowledge";
-import { collectUsed } from "../knowledge/used";
 import { Activity, useReplay } from "./activity";
 import { AtlasHeader } from "./AtlasHeader";
 import { useAutoScroll } from "./autoscroll";
@@ -28,6 +27,13 @@ import {
   suspect,
 } from "./measured";
 import { Playbar } from "./Playbar";
+import {
+  countFindings,
+  effort,
+  furthestStep,
+  livePlan,
+  reachedStation,
+} from "./progress";
 import { LAST_PHASE, livePhase } from "./replay";
 import { ReportCard } from "./ReportCard";
 import { downloadReport, Notes, ReportView, reportSteps } from "./ReportView";
@@ -153,14 +159,7 @@ export default function Tour({
   const failed = !replaying && state === "failed";
   const plan = replaying
     ? investigationPlan(telemetry)
-    : checks
-        .filter((c) => c.done)
-        .map((c) => ({
-          stage: c.step,
-          label: labels[c.step],
-          finding: c.title,
-          detail: c.detail ?? "",
-        }));
+    : livePlan(checks, labels);
   const phase = replaying
     ? null
     : running || failed
@@ -210,8 +209,7 @@ export default function Tour({
   const suggestion =
     focus === 3 && first === "SW-01" ? "How does SW-01 compare?" : current?.[4];
   // A finding stays hidden until the run has reached it. The summary waits for all.
-  const reached = (i) =>
-    completed || checks.some((c) => c.step === i && c.done);
+  const reached = (i) => completed || reachedStation(checks, i);
   const known = !!current && (stage === 0 ? completed : reached(stage));
   const {
     glide,
@@ -394,14 +392,15 @@ export default function Tour({
   // The only artifact in the chat. Everything else is text or a link.
   const reportCard = !held && completed && end && (
     <ReportCard
-      findings={steps.length}
+      findings={countFindings(report.findings)}
+      effort={effort(report)}
       open={sheet === "report"}
       still={!replaying && openedOn === run?.id}
       onOpen={() => inspect("report")}
     />
   );
   // Everything behind what the chat says: each finished check and each answer.
-  const used = collectUsed([
+  const cited = [
     ...steps.flatMap((s, i) =>
       reached(i) ? [{ title: s[2], result: s[3], use: s[0] }] : [],
     ),
@@ -410,7 +409,7 @@ export default function Tour({
         ? m.sources.map((s) => ({ ...s, use: messages[i - 1]?.q ?? "Chat" }))
         : [],
     ),
-  ]);
+  ];
   const inHistory =
     end && completedAfter > 0 && messages.length >= completedAfter;
   const notes = mapNotes({
@@ -427,7 +426,10 @@ export default function Tour({
       : failed
         ? "Stopped"
         : running
-          ? "Investigating · " + (step + 1) + " of " + CHECKS
+          ? "Investigating · " +
+            (furthestStep(checks, step) + 1) +
+            " of " +
+            CHECKS
           : end
             ? "Complete"
             : (pause ? "Paused" : "Replaying") +
@@ -507,7 +509,8 @@ export default function Tour({
             <Notes handoff={handoff} update={setHandoff} save={save} />
           ) : shown === "knowledge" ? (
             <UsedKnowledge
-              used={used}
+              evidence={cited}
+              run={running || replaying ? undefined : run?.id}
               onLibrary={() => {
                 setSheet(null);
                 location.hash = links.incidentLibrary(incident.id);

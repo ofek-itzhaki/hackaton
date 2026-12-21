@@ -16,7 +16,7 @@ from sqlalchemy import (
     update,
 )
 
-from app.contracts.agent import Report
+from app.contracts.agent import Report, ToolCall
 from app.contracts.integrations import Snapshot
 from app.core.database import metadata
 from app.core.errors import NotFound
@@ -95,3 +95,17 @@ class Archive:
         with self.db.connect() as c:
             row = c.execute(query).mappings().first()
         return CaseFile(**row) if row else None
+
+    def save_tool_call(self, run_id: str, call: ToolCall):
+        """Stores one call as soon as it ends, so it outlives an investigation that fails."""
+        values = call.model_dump(mode="json")
+        if values["error"]:
+            values["error"] = values["error"][: tool_calls.c.error.type.length]
+        with self.db.begin() as c:
+            c.execute(insert(tool_calls).values(run_id=run_id, **values))
+
+    def tool_calls(self, run_id: str) -> list[ToolCall]:
+        query = select(tool_calls).where(tool_calls.c.run_id == run_id).order_by(tool_calls.c.seq)
+        with self.db.connect() as c:
+            rows = c.execute(query).mappings().all()
+        return [ToolCall(**{k: v for k, v in row.items() if k != "run_id"}) for row in rows]

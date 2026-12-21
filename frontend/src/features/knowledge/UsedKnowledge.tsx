@@ -1,19 +1,36 @@
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty";
 import { ToolCallCard } from "@/components/blocks/tool";
-import type { Used } from "./used";
+import type { Schema } from "@/lib/api";
+import { incidentQueries } from "../incidents/queries";
+import { toolName } from "../incidents/live";
+import { collectUsed } from "./used";
 
-/** What the chat is based on: the documents and measurements Atlas cited. */
+/**
+ * What the chat is based on: the documents and measurements Atlas cited, and
+ * every other check of the finished review as it was stored. A check the
+ * report cites is listed once, under what the report says about it.
+ */
 export function UsedKnowledge({
-  used: { documents, checks, unmatched },
+  evidence,
+  run,
   onLibrary,
 }: {
-  used: Used;
+  evidence: (Schema["Evidence"] & { use: string })[];
+  /** The finished investigation. Its stored checks are read, never run again. */
+  run?: string;
   onLibrary: () => void;
 }) {
+  const calls = useQuery(incidentQueries.toolCalls(run ?? ""));
+  const { documents, checks, unmatched, failed } = collectUsed(
+    evidence,
+    calls.data,
+  );
   return (
     <div className="used">
-      {documents.length + checks.length + unmatched.length === 0 && (
+      {documents.length + checks.length + unmatched.length + failed.length ===
+        0 && (
         <EmptyState
           bare
           title="Nothing used yet"
@@ -56,6 +73,7 @@ export function UsedKnowledge({
                 <ToolCallCard
                   name={check.title}
                   summary={check.uses[0]}
+                  args={check.args}
                   result={check.result}
                   status="success"
                 />
@@ -64,6 +82,27 @@ export function UsedKnowledge({
                     Also used for <List items={check.uses.slice(1)} />
                   </small>
                 )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {failed.length > 0 && (
+        <section aria-labelledby="used-failed">
+          <h3 id="used-failed">
+            Not checked <span>{failed.length}</span>
+          </h3>
+          <ul>
+            {failed.map((call, i) => (
+              <li key={call.tool + i}>
+                <ToolCallCard
+                  name={call.tool}
+                  summary={toolName(call.tool)}
+                  args={call.args}
+                  error={"Not checked · " + call.error}
+                  status="error"
+                  openOnError={false}
+                />
               </li>
             ))}
           </ul>

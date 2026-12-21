@@ -62,6 +62,10 @@ class Matcher:
         self.links = {frozenset((link.source, link.target)) for link in mapping.links}
 
     def score(self, alert: Alert, case: Incident, rows: list[StoredAlert]) -> AlertMatch | None:
+        run = alert.labels.get("telemetry_run_id")
+        runs = {a.labels["telemetry_run_id"] for a in rows if a.labels.get("telemetry_run_id")}
+        if run and runs and run not in runs:
+            return None
         component = alert.labels["component"]
         service = alert.labels.get("svc")
         services = {a.labels["svc"] for a in rows if a.labels.get("svc")}
@@ -96,6 +100,14 @@ class Matcher:
                 score, reason = 0.95, f"Same component and {kind} symptoms"
             else:
                 score, reason = 0.5, "Same component but different symptoms"
+        elif (
+            run
+            and run in runs
+            and linked
+            and same_path
+            and age(alert, case) <= self.settings.match_near_s
+        ):
+            score, reason = 0.95, "Connected devices on the same path and simulator run"
         elif service in services and (linked or same_path):
             score, reason = CONNECTED_SERVICE, "Same service and connected devices"
         elif service in services:

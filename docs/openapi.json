@@ -369,6 +369,17 @@
             ],
             "title": "Detail"
           },
+          "failed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -842,6 +853,17 @@
             "title": "Id",
             "type": "string"
           },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -1006,6 +1028,76 @@
         "title": "Match",
         "type": "object"
       },
+      "MonitoringServer": {
+        "properties": {
+          "datacenter_id": {
+            "title": "Datacenter Id",
+            "type": "string"
+          },
+          "loki_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loki Uid"
+          },
+          "mcp_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Url"
+          },
+          "prometheus_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prometheus Uid"
+          },
+          "tempo_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo Uid"
+          },
+          "token_set": {
+            "title": "Token Set",
+            "type": "boolean"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "datacenter_id",
+          "token_set"
+        ],
+        "title": "MonitoringServer",
+        "type": "object"
+      },
       "NewConnection": {
         "properties": {
           "kind": {
@@ -1039,6 +1131,79 @@
         "title": "NewConnection",
         "type": "object"
       },
+      "NewMonitoringServer": {
+        "properties": {
+          "loki_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loki Uid"
+          },
+          "mcp_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Url"
+          },
+          "prometheus_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prometheus Uid"
+          },
+          "tempo_uid": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo Uid"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "NewMonitoringServer",
+        "type": "object"
+      },
       "NextCheck": {
         "description": "The check to run after the report. The person starts it, and it only reads.",
         "properties": {
@@ -1060,6 +1225,17 @@
       },
       "Report": {
         "properties": {
+          "checks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks"
+          },
           "confirmed_cause": {
             "anyOf": [
               {
@@ -1070,6 +1246,17 @@
               }
             ],
             "title": "Confirmed Cause"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
           },
           "findings": {
             "items": {
@@ -1425,6 +1612,35 @@
         "title": "Snapshot",
         "type": "object"
       },
+      "Solved": {
+        "description": "A person confirms that the report solved the fault. It becomes a Knowledge document.",
+        "properties": {
+          "cause": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "note": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "Solved",
+        "type": "object"
+      },
       "Source": {
         "properties": {
           "devices": {
@@ -1600,6 +1816,72 @@
           "labels"
         ],
         "title": "StoredAlert",
+        "type": "object"
+      },
+      "ToolCall": {
+        "description": "One tool the model called. Stored in `tool_calls`, in the order of the calls.",
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "called_at": {
+            "title": "Called At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "tool",
+          "called_at",
+          "arguments"
+        ],
+        "title": "ToolCall",
         "type": "object"
       },
       "Topology": {
@@ -2496,6 +2778,59 @@
         ]
       }
     },
+    "/api/incidents/{incident_id}/solved": {
+      "post": {
+        "description": "A person confirms the report solved the fault. Later reviews find it in Knowledge.",
+        "operationId": "solved_api_incidents__incident_id__solved_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Solved"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Solved",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/api/integrations": {
       "get": {
         "operationId": "integrations_api_integrations_get",
@@ -2663,6 +2998,53 @@
           }
         },
         "summary": "Stream",
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
+    "/api/investigations/{run_id}/tool-calls": {
+      "get": {
+        "description": "Every tool the model called in this investigation, in order, as stored. Reads nothing new.",
+        "operationId": "tool_calls_api_investigations__run_id__tool_calls_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolCall"
+                  },
+                  "title": "Response Tool Calls Api Investigations  Run Id  Tool Calls Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tool Calls",
         "tags": [
           "incidents"
         ]
@@ -2945,6 +3327,167 @@
         "summary": "Logs",
         "tags": [
           "integrations"
+        ]
+      }
+    },
+    "/api/monitoring": {
+      "get": {
+        "operationId": "monitoring_api_monitoring_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MonitoringServer"
+                  },
+                  "title": "Response Monitoring Api Monitoring Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Monitoring",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/monitoring/{site}": {
+      "delete": {
+        "operationId": "remove_monitoring_api_monitoring__site__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "title": "Site",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Monitoring",
+        "tags": [
+          "connections"
+        ]
+      },
+      "put": {
+        "operationId": "save_monitoring_api_monitoring__site__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "title": "Site",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMonitoringServer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringServer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Monitoring",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/monitoring/{site}/check": {
+      "post": {
+        "operationId": "check_monitoring_api_monitoring__site__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "title": "Site",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "enum": [
+                      "logs",
+                      "metrics",
+                      "traces"
+                    ],
+                    "type": "string"
+                  },
+                  "title": "Response Check Monitoring Api Monitoring  Site  Check Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Monitoring",
+        "tags": [
+          "connections"
         ]
       }
     },

@@ -17,7 +17,7 @@ One FastAPI server (`backend/`), one Next.js app (`frontend/`), SQLite by defaul
 | `make types` | Regenerate the API types after a contract change |
 | `make check` | Lint, tests and build. Must pass before you push and before you merge |
 
-Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Live measurements cover servers and switches. Gateways and storage are not connected yet and show as not measured. `llm` is not written yet, and the server refuses to start with it and names the file to write.
+Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Live measurements cover servers and switches. Gateways and storage are not connected yet and show as not measured. `llm` lets the language model choose the read tools. It needs a key or `ant auth login`. A recorded incident gives it the stored samples only, never live telemetry, and when telemetry is unreachable it still reads documents, alerts and history.
 
 ## How an alert becomes a report
 
@@ -45,10 +45,11 @@ Grafana ─alerts─▶ match ─incident─▶ investigation ─▶ one report
 | Store every alert, list the alerts of an incident | Table and contract ready | `AlertLog` → `incidents/alerts.py` |
 | Store every tool call of an investigation | Table and contract ready | `tool_calls` in `core/archive.py`, `ToolCall` |
 | Match an alert to an incident | Contract and settings ready | `AlertMatcher` → `incidents/matching.py` |
-| The agent loop over the read tools | Clients ready | `agent/investigator.py` |
+| Deliver classified simulator log events as alerts | Works with a Grafana and Loki UID in Devices → Monitoring, and classification set | `LogEventFeed` → `incidents/log_delivery.py`, started in `incidents/polling.py` |
+| The agent loop over the read tools | Works with `AGENT_ENGINE=llm`. The report is temporary until `reporting.py` | `agent/investigator.py` |
 | Register a read tool for the model | Works, no tool written yet | `agent/tools/`, `read_tool` in `core/llm.py` |
 | Connect a component to its vendor's MCP server, read it from a vendor tool | Works, no vendor function written yet. Discovery is a lab list | `modules/connections/`, `core/devices.py`, `agent/tools/devices.py` |
-| Steer a running investigation | Hook ready: `llm.run(steer=...)`, `investigate(news=...)` | `incidents/investigation.py`, `agent/investigator.py` |
+| Steer a running investigation | Works: alerts that join reach the model between checks as one note | `incidents/investigation.py`, `agent/investigator.py` |
 
 Until the matcher is written, an alert without an `incident_id` label lands on INC-0043.
 
