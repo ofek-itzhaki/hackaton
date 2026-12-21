@@ -141,6 +141,8 @@ async def test_the_model_gets_no_hint_of_the_answer(cfg, deps):
     # Only allowed tools reach the model.
     offered = {tool["name"] for tool in first["tools"]}
     assert offered and offered <= set(TELEMETRY_TOOLS) | LOCAL_TOOLS
+    # The registered local tools join the telemetry tools.
+    assert {"search_documents", "list_past_incidents", "read_current_report"} <= offered
 
 
 async def test_a_failed_tool_is_shown_and_not_counted_as_checked(cfg, deps):
