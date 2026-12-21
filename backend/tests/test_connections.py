@@ -1,0 +1,91 @@
+"""Connecting a discovered component to its vendor's MCP server, through the API."""
+
+from typing import get_args
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.contracts.connections import DeviceKind
+from app.main import create_app
+
+TOKEN = "fake-token-for-tests"
+URL = "https://switch-mcp.lab.test/mcp"
+
+
+def connect(client, component="SW-01", **change):
+    body = {"kind": "cisco_switch", "url": URL, "token": TOKEN} | change
+    return client.put(f"/api/components/{component}/connection", json=body)
+
+
+def test_discovered_components_of_every_vendor_start_without_a_server(cfg):
+    with TestClient(create_app(cfg)) as client:
+        found = client.get("/api/components").json()
+    assert {c["kind"] for c in found} == set(get_args(DeviceKind))
+    assert all(c["connection"] is None for c in found)
+    assert {"SW-01", "NA-01", "SRV-01", "CP-01"} <= {c["id"] for c in found}
+
+
+def test_a_person_connects_replaces_and_removes_a_server_without_seeing_the_token(cfg):
+    with TestClient(create_app(cfg)) as client:
+        added = connect(client)
+        listed = client.get("/api/components")
+        replaced = connect(client, url="http://10.0.0.5:8080/mcp", token="another-fake-token")
+        removed = client.delete("/api/components/SW-01/connection")
+        after = client.get("/api/components").json()
+
+    assert added.status_code == 200
+    connection = added.json()["connection"]
+    assert connection["url"] == URL and connection["token_set"] is True
+    assert connection["kind"] == "cisco_switch"
+    switch = next(c for c in listed.json() if c["id"] == "SW-01")
+    assert switch["connection"]["url"] == URL
+    assert replaced.json()["connection"]["url"] == "http://10.0.0.5:8080/mcp"
+    # The token is stored, and no answer ever carries it.
+    for response in (added, listed, replaced):
+        assert TOKEN not in response.text and "another-fake-token" not in response.text
+        assert 'token"' not in response.text.replace("token_set", "")
+    assert removed.status_code == 204
+    assert next(c for c in after if c["id"] == "SW-01")["connection"] is None
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://switch.lab.test/mcp",
+        "switch.lab.test/mcp",
+        "http:///mcp",
+        "https://admin:secret@switch.lab.test/mcp",
+        "http://switch.lab.test:port/mcp",
+        "https://switch.lab.test/mcp#tools",
+    ],
+)
+def test_only_a_plain_http_address_is_accepted(cfg, url):
+    with TestClient(create_app(cfg)) as client:
+        response = connect(client, url=url)
+        listed = client.get("/api/components").json()
+    assert response.status_code == 422
+    assert "secret" not in response.text
+    assert next(c for c in listed if c["id"] == "SW-01")["connection"] is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"kind": "cisco_switch", "url": URL, "token": "fake token with spaces"},
+        {"kind": "cisco_switch", "url": URL, "token": ""},
+        # A body that fails validation is not quoted back either.
+        {"kind": "router", "url": URL, "token": "fake-token-in-a-bad-body"},
+        {"url": URL, "token": "fake-token-in-a-bad-body"},
+    ],
+)
+def test_a_rejected_token_is_never_quoted_back(cfg, body):
+    with TestClient(create_app(cfg)) as client:
+        response = client.put("/api/components/SW-01/connection", json=body)
+    assert response.status_code == 422
+    assert "fake" not in response.text
+
+
+def test_an_unknown_component_cannot_be_connected(cfg):
+    with TestClient(create_app(cfg)) as client:
+        assert connect(client, component="SW-99").status_code == 404
+        assert client.delete("/api/components/SW-99/connection").status_code == 404

@@ -1,0 +1,11 @@
+[
+  {"id":"CP-01","kind":"checkpoint_firewall","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"CP-02","kind":"checkpoint_firewall","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"CP-MGMT-01","kind":"checkpoint_management","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"SW-01","kind":"cisco_switch","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"SW-02","kind":"cisco_switch","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"NA-01","kind":"netapp_storage","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"NA-02","kind":"netapp_storage","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"SRV-01","kind":"dell_server","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"SRV-02","kind":"dell_server","datacenter_id":"DC-01","found_by":"lab"}
+]

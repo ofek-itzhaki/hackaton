@@ -55,6 +55,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Components */
+        get: operations["components_api_components_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/components/{component_id}/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Connect */
+        put: operations["connect_api_components__component_id__connection_put"];
+        post?: never;
+        /** Disconnect */
+        delete: operations["disconnect_api_components__component_id__connection_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datacenters": {
         parameters: {
             query?: never;
@@ -496,6 +531,35 @@ export interface components {
             /** Required */
             required: boolean;
         };
+        /** Component */
+        Component: {
+            connection?: components["schemas"]["Connection"] | null;
+            /** Datacenter Id */
+            datacenter_id: string;
+            /** Found By */
+            found_by: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "netapp_storage" | "cisco_switch";
+        };
+        /** Connection */
+        Connection: {
+            /** Added At */
+            added_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "netapp_storage" | "cisco_switch";
+            /** Token Set */
+            token_set: boolean;
+            /** Url */
+            url: string;
+        };
         /** Datacenter */
         Datacenter: {
             alert?: components["schemas"]["Incident"] | null;
@@ -730,6 +794,21 @@ export interface components {
             sections: number;
             /** Size */
             size: number;
+        };
+        /** NewConnection */
+        NewConnection: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "netapp_storage" | "cisco_switch";
+            /**
+             * Token
+             * Format: password
+             */
+            token: string;
+            /** Url */
+            url: string;
         };
         /**
          * NextCheck
@@ -1047,6 +1126,90 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Answer"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    components_api_components_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Component"][];
+                };
+            };
+        };
+    };
+    connect_api_components__component_id__connection_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewConnection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Component"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_api_components__component_id__connection_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
