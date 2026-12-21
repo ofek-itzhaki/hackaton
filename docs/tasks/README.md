@@ -158,7 +158,7 @@ List real problems only, most serious first, with a concrete example of how each
 | 13:00–15:00 | מדידות חיות, התראות ותקריות חדשות | `make alert CASE=network` פותח תקרית עם מדידות חיות |
 | 15:00–17:30 | המודל ו־Grafana | תרחיש רשת מלא, ואחריו שרת ויתירות |
 | 17:30–18:30 | הקפאת פיצ׳רים ובדיקת קבלה | כל התרחישים בטבלה שלמטה עוברים |
-| 18:30–19:45 | שתי חזרות והכנת גיבוי | אפשר להדגים גם בלי רשת, עם `make demo` |
+| 18:30–19:45 | שתי חזרות והכנת גיבוי | אפשר להדגים גם בלי רשת, עם `MEASUREMENTS=recorded AGENT_ENGINE=rules GRAFANA_POLLING=false make dev` |
 
 כל משימה נכתבת בענף משלה ומגיעה ל־`main` דרך בקשת מיזוג, לפי [Branches and merging](../../AGENTS.md#branches-and-merging). ממזגים בכל פעם ש־`make check` עובר. השעות הן נקודות בדיקה, לא תורים למיזוג.
 

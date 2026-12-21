@@ -29,6 +29,12 @@ class RecordedIntegrations:
     async def snapshot(self, incident):
         return self.replay(incident)
 
+    def from_telemetry(self, incident):
+        return False
+
+    async def check(self):
+        return None
+
     def replay(self, incident):
         case = incident.scenario
         if case == "unknown":

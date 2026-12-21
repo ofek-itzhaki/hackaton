@@ -16,7 +16,10 @@ class Check(BaseModel):
     detail: str
 
 
-async def run_checks(cfg: Settings, db, telemetry, llm, everything=False) -> list[Check]:
+async def run_checks(
+    cfg: Settings, db, telemetry, llm, everything=False, metrics=None
+) -> list[Check]:
+    """`metrics` answers for the Grafana metrics of a datacenter, or None when none is set."""
     agent = cfg.agent_engine == "llm"
 
     async def database():
@@ -28,6 +31,9 @@ async def run_checks(cfg: Settings, db, telemetry, llm, everything=False) -> lis
         return db.dialect.name
 
     async def source():
+        # A datacenter measured through its Grafana does not need the telemetry service.
+        if metrics and (found := await metrics()):
+            return found
         async with telemetry.session() as reader:
             result = await reader.call("servers_compare_writes")
             return f"{len(reader.tools)} read tools, run {result.run_id} at {result.as_of_s} s"

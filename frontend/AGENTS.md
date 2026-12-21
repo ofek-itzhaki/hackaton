@@ -26,4 +26,4 @@ Read [the shared rules](../AGENTS.md) first. Look and wording are in [DESIGN.md]
 **Before you finish**
 - New files are TypeScript. Do not convert the imported `.jsx` files along the way.
 - Check 390 px and 1440 px, the keyboard, and reduced motion.
-- `make e2e` needs `make demo` running in another terminal.
+- `make e2e` needs the offline app running in another terminal: `MEASUREMENTS=recorded AGENT_ENGINE=rules GRAFANA_POLLING=false make dev`.

@@ -11,19 +11,8 @@ root = Path(__file__).resolve().parents[1]
 port = int(os.getenv("API_PORT", "8010"))
 # Grafana polling needs only an outbound connection.
 host = os.getenv("API_HOST", "127.0.0.1")
-web = int(os.getenv("WEB_PORT", "3010"))
+web = int(os.getenv("WEB_PORT", "3000"))
 env = {**os.environ, "RELAY_API_URL": f"http://127.0.0.1:{port}"}
-demo = "--demo" in sys.argv
-# A reload stops a running review, so the demo does not watch files.
-reload = [] if demo else ["--reload", "--reload-dir", "app"]
-if demo:
-    env |= {
-        "MEASUREMENTS": "recorded",
-        "AGENT_ENGINE": "rules",
-        "GRAFANA_POLLING": "false",
-        "EMBEDDING_API_KEY": "",
-    }
-    env["DATABASE_URL"] = f"sqlite:///{root}/backend/relay.db"
 
 
 def stop(*_):
@@ -47,7 +36,9 @@ try:
                 "-m",
                 "uvicorn",
                 "app.main:app",
-                *reload,
+                "--reload",
+                "--reload-dir",
+                "app",
                 "--host",
                 host,
                 "--port",

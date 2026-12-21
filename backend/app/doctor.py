@@ -6,8 +6,11 @@ import sys
 from app.core.checks import run_checks
 from app.core.config import Settings
 from app.core.database import database
+from app.core.devices import Devices
 from app.core.llm import LLM
 from app.core.telemetry import Telemetry
+from app.modules.connections import service as connections
+from app.modules.integrations import service as integrations
 
 
 async def main():
@@ -15,10 +18,11 @@ async def main():
     print(f"measurements {cfg.measurements}\nagent        {cfg.agent_engine}")
     db = database(cfg)
     llm = LLM(cfg)
+    telemetry = Telemetry(cfg.telemetry_url, cfg.telemetry_timeout_s)
+    devices = connections.build(settings=cfg, db=db, devices=Devices())
+    measured = integrations.build(settings=cfg, telemetry=telemetry, connections=devices)
     try:
-        checks = await run_checks(
-            cfg, db, Telemetry(cfg.telemetry_url, cfg.telemetry_timeout_s), llm, everything=True
-        )
+        checks = await run_checks(cfg, db, telemetry, llm, everything=True, metrics=measured.check)
     finally:
         await llm.close()
         db.dispose()

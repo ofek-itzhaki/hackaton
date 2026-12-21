@@ -44,8 +44,8 @@ def build_services(cfg, db) -> Services:
     known = knowledge.build(settings=cfg, db=db, embeddings=Embeddings(cfg))
     network = topology.build(settings=cfg)
     cases = incidents.build(settings=cfg, db=db, topology=network, llm=llm)
-    measured = integrations.build(settings=cfg, telemetry=telemetry)
     devices = connections.build(settings=cfg, db=db, devices=Devices())
+    measured = integrations.build(settings=cfg, telemetry=telemetry, connections=devices)
     archive = Archive(db)
     return Services(
         knowledge=known,

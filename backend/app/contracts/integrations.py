@@ -107,3 +107,13 @@ class IntegrationProvider(Protocol):
     async def snapshot(self, incident: Incident) -> Snapshot:
         """The measurements of an investigation. Raises Unavailable when there are none."""
         ...
+
+    def from_telemetry(self, incident: Incident) -> bool:
+        """True when the telemetry service measures this incident, so its tools can be read.
+        False when its measurements are recorded or come from the monitoring metrics."""
+        ...
+
+    async def check(self) -> str | None:
+        """What a metrics source of the datacenters answers now. None when there is none, and
+        measurements come from the telemetry service or a recording."""
+        ...

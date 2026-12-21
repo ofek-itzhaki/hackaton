@@ -1,4 +1,4 @@
-.PHONY: doctor telemetry telemetry-record alert check setup dev demo seed db-upgrade types lint test build e2e
+.PHONY: doctor telemetry telemetry-record alert check setup dev seed db-upgrade types lint test build e2e
 setup:
 	cd backend && uv sync --frozen
 	pnpm --dir frontend install --frozen-lockfile
@@ -6,9 +6,6 @@ setup:
 
 dev:
 	backend/.venv/bin/python scripts/dev.py
-
-demo:
-	backend/.venv/bin/python scripts/dev.py --demo
 
 telemetry:
 	@python3 scripts/telemetry.py
