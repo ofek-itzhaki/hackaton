@@ -326,7 +326,7 @@ async def test_a_review_that_runs_out_of_time_ends(cfg, deps):
     limits = {"agent_timeout_s": 600, "agent_review_timeout_s": 0.5}
     built, _ = agent(cfg.model_copy(update=limits), deps, [])
 
-    async def slow_run(system, prompt, tools, output, steer=None):
+    async def slow_run(system, prompt, tools, output, steer=None, initial_read=None):
         await asyncio.sleep(5)
         yield None
 
@@ -446,6 +446,7 @@ def network() -> dict[str, dict[str, str]]:
         "switch_optics": {"component": "SW-01"},
         "switch_resources": {"component": "SW-01"},
         "switch_environment": {"component": "SW-01"},
+        "switch_show_logging": {"component": "SW-01", "port": "Eth1/7"},
         "switch_syslog": {"component": "SW-01"},
         "gateway_health": {"component": "CP-01"},
         "gateway_system_events": {"component": "CP-01"},
@@ -567,7 +568,7 @@ async def test_connected_simulator_tools_run_at_impact(cfg, deps, network, monke
     assert not {"health_summary", "get_nd_fabric_network_analytics"} & {
         t["name"] for t in requests[0]["tools"]
     }
-    assert len(seen) == len(network) == 24
+    assert len(seen) == len(network) == 25
     assert all(a["at_s"] == 120 for _, _, a in seen)
     assert (
         "SW-01",
@@ -620,7 +621,7 @@ async def test_a_connected_dell_server_is_read_at_the_time_of_the_fault(cfg, dep
         component: str, kind: str, tool: str, arguments: dict, trust_unannotated: bool
     ) -> DeviceResult:
         seen.append((component, tool, arguments))
-        return DeviceResult(data={"Id": "dellesx01", "run_id": NETWORK_RUN, "as_of_s": 120})
+        return DeviceResult(data={"Id": "dellesx01", "RunId": NETWORK_RUN, "AsOfS": 120})
 
     monkeypatch.setattr(deps.connections, "read", read)
     built, requests = agent(
@@ -769,4 +770,78 @@ async def test_a_server_connected_from_inside_its_system_is_read_at_the_fault(
             {"window_s": 60, "server_id": "SRV-01", "at_s": 120},
         ),
     ]
+    await built.llm.close()
+
+
+async def test_port_alert_reads_logging_before_the_first_decision(cfg, deps, monkeypatch) -> None:
+    deps.connections.connect(
+        "SW-01", NewConnection(kind="cisco_switch", url="http://lab.test/mcp", token="lab")
+    )
+    line = "port Eth1/7 is administratively down"
+
+    async def read(
+        component: str, kind: str, tool: str, arguments: dict, trust: bool
+    ) -> DeviceResult:
+        assert tool == "cisco_show_logging"
+        assert arguments == {"switch_id": "SW-01", "port": "Eth1/7", "at_s": 120}
+        return DeviceResult(
+            data={
+                "run_id": NETWORK_RUN,
+                "as_of_s": 120,
+                "items": [
+                    {
+                        "data": {
+                            "message": line,
+                            "origin": "interactive CLI",
+                            "event": "port_down",
+                            "command": "shutdown",
+                        }
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr(deps.connections, "read", read)
+    built, requests = agent(cfg, deps, [draft((2, "switch_show_logging", "Manual shutdown"))])
+    built.connections = deps.connections
+    opening = alert("one", "Cisco port down")
+    opening.labels["port"] = "Eth1/7"
+    steps, report = await investigate(built, *case(deps), news=lambda: [opening])
+    assert any("Likely manual shutdown" in step.label for step in steps)
+    assert line in json.dumps(requests[0]["messages"])
+    assert report.findings[2].result["data"]["items"][0]["data"]["message"] == line
+    assert report.checks == 1
+    await built.llm.close()
+
+
+@pytest.mark.parametrize(
+    "component,kind,name,tool",
+    [
+        ("CP-01", "checkpoint_firewall", "Check Point connection table pressure", "find_events"),
+        ("NA-01", "netapp_storage", "Disk failed", "get_ems_events"),
+        ("dellesx01", "dell_server", "Power supply failed", "get_changes"),
+        ("SRV-01", "cisco_server", "DIMM failed", "get_changes"),
+    ],
+)
+async def test_device_alert_does_not_cite_another_runs_log(
+    cfg, deps, monkeypatch, component: str, kind: str, name: str, tool: str
+) -> None:
+    deps.connections.connect(
+        component, NewConnection(kind=kind, url="http://lab.test/mcp", token="lab")
+    )
+
+    async def wrong_run(
+        device: str, vendor: str, called: str, arguments: dict, trust: bool
+    ) -> DeviceResult:
+        assert (device, called, arguments["at_s"]) == (component, tool, 120)
+        return DeviceResult(data={"RunId": "other", "AsOfS": 120, "Message": "foreign log"})
+
+    monkeypatch.setattr(deps.connections, "read", wrong_run)
+    built, requests = agent(cfg, deps, [draft()])
+    built.connections = deps.connections
+    _, report = await investigate(built, *case(deps), news=lambda: [alert("one", name, component)])
+    assert report.checks == 1
+    block = requests[0]["messages"][-1]["content"][0]
+    assert block["is_error"] and "Cannot verify" in block["content"]
+    assert "foreign log" not in report.model_dump_json()
     await built.llm.close()

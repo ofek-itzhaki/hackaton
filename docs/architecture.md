@@ -65,6 +65,7 @@
 | `servers_compare_writes`, ‏`servers_get_status` | מדידות | השפעה | האם שרת אחד איטי או שניהם | קיים בשרת המדידות |
 | `switch_fabric`, `switch_details`, `switch_topology` | Cisco MCP | רשת | מה מצב המתג ולאילו שכנים הוא מחובר | פעיל |
 | `switch_crc`, `switch_rates`, `switch_queues`, `switch_optics` | Cisco MCP | רשת | האם שגיאות, עומס או רמות האות מסבירים עיכוב | פעיל |
+| `switch_show_logging`, `cisco_show_logging` | Cisco MCP או מדידות | רשת | מה דיווח show logging על הפורט בזמן האירוע והאם נרשמה פקודת כיבוי אינטראקטיבית | פעיל |
 | `switch_anomalies`, `switch_anomaly`, `switch_syslog` | Cisco MCP | רשת | אילו חריגות נרשמו ומתי | פעיל |
 | `switch_resources`, `switch_environment` | Cisco MCP | רשת | מה מצב המשאבים והחומרה | פעיל |
 | `gateway_health`, `gateway_sync`, `gateway_compare`, `gateway_snapshot` | Check Point MCP | שערים | מה מצב חברי האשכול והסנכרון | פעיל |
