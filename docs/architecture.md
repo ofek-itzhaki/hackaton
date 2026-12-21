@@ -55,6 +55,9 @@
 
 | כלי | מקור | תחנה | על מה הוא עונה | מצב |
 |---|---|---|---|---|
+| `read_incident_logs` | Grafana MCP · Loki | השפעה | אילו הודעות הופיעו בשירות או ברכיב הסימולטור עד רגע התקלה | נכתב, `tools/grafana.py` |
+| `read_service_metrics` | Grafana MCP · Mimir | השפעה | האם איסוף המדדים הצליח ומה היה קצב שגיאות HTTP 5xx | נכתב, `tools/grafana.py` |
+| `search_error_traces` | Grafana MCP · Tempo | רשת ושרתים | אילו בקשות כללו שגיאה בשירות שנפגע | נכתב, `tools/grafana.py` |
 | `servers_compare_writes`, ‏`servers_get_status` | מדידות | השפעה | האם שרת אחד איטי או שניהם | קיים בשרת המדידות |
 | `health_summary`, ‏`checkpoint_get_sync`, ‏`checkpoint_get_denies` | מדידות | שערים | האם שער נפל או יצא מסנכרון | קיים בשרת המדידות |
 | `get_nd_fabric_network_analytics`, ‏`get_nd_unified_topology`, ‏`cisco_get_transceiver`, ‏`get_cpu_information` | מדידות | רשת ושרתים | האם העיכוב ברשת או בשרת | קיים בשרת המדידות |
