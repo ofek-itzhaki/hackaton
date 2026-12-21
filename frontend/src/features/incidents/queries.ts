@@ -14,6 +14,13 @@ export const incidentKeys = {
   toolCalls: (run: string) => ["investigations", run, "tool-calls"] as const,
 };
 export const incidentQueries = {
+  // The modes only change when the server restarts.
+  health: () =>
+    queryOptions({
+      queryKey: ["health"] as const,
+      queryFn: ({ signal }) => requests.getHealth(signal),
+      staleTime: Infinity,
+    }),
   // The one source for the sidebar, the open incident and its latest run.
   // It is polled, so a new call shows up without a reload.
   list: () =>

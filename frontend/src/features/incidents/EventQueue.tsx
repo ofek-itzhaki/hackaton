@@ -19,6 +19,7 @@ export function EventQueue({
   return (
     <section
       aria-label="Event queue"
+      data-event-queue=""
       className="absolute top-16 left-5 z-10 grid w-60 gap-1.5 max-sm:hidden"
     >
       <p className="text-2xs font-medium text-muted-foreground">Event queue</p>
@@ -26,7 +27,8 @@ export function EventQueue({
         {newest.map((alert) => (
           <li
             key={alert.id}
-            className="animate-in fade-in slide-in-from-top-2 duration-300 ease-out motion-reduce:animate-none"
+            // A narrow map keeps its whole width, so only the newest event fits beside it.
+            className="animate-in fade-in slide-in-from-top-2 duration-300 ease-out motion-reduce:animate-none @max-5xl/map:not-first:hidden"
           >
             <Pressable
               onClick={onOpen}

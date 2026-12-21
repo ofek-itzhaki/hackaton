@@ -1,5 +1,8 @@
 import { api, unwrap } from "@/lib/api";
 
+/** The server's modes. demo is true only with DEMO=true. */
+export const getHealth = (signal?: AbortSignal) =>
+  unwrap(api.GET("/api/health", { signal }));
 export const getIncidents = (signal?: AbortSignal) =>
   unwrap(api.GET("/api/incidents", { signal }));
 export const getAlerts = (incident_id: string, signal?: AbortSignal) =>

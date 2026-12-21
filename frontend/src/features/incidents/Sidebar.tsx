@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import { ago } from "@/lib/time";
 import { newChatId, type Chat } from "../investigation/thread";
 import { callKey, type Call } from "./calls";
 import { useSimulateCall } from "./mutations";
+import { incidentQueries } from "./queries";
 import { readStatus, statusLabels, type Status } from "./status";
 
 const glyphs: Partial<Record<Status, string>> = {
@@ -68,6 +70,8 @@ export function Sidebar({
   onClose: () => void;
 }) {
   const simulate = useSimulateCall();
+  // Outside the demo the server reads alerts from Grafana and refuses a simulated one.
+  const demo = useQuery(incidentQueries.health()).data?.demo === true;
   // The incident that has been quiet the longest calls next.
   const next = incidents?.findLast((i) => i.latest_run?.status !== "running");
   const active = incidents?.filter((i) => i.status === "open") ?? [];
@@ -237,19 +241,21 @@ export function Sidebar({
               Devices
             </a>
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 px-2.5 text-foreground"
-            title="Send a simulated alert"
-            disabled={!next || simulate.isPending || calls.length > 0}
-            onClick={() => {
-              onClose();
-              if (next) simulate.mutate(next.id);
-            }}
-          >
-            Simulate call
-          </Button>
+          {demo && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2.5 text-foreground"
+              title="Send a simulated alert"
+              disabled={!next || simulate.isPending || calls.length > 0}
+              onClick={() => {
+                onClose();
+                if (next) simulate.mutate(next.id);
+              }}
+            >
+              Simulate call
+            </Button>
+          )}
         </footer>
       </nav>
       {open && (

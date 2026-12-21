@@ -145,7 +145,10 @@ export function MapCanvas({
   return (
     <div
       data-reporting={live === 4 ? "" : undefined}
-      className={"canvas" + (!prefs.labels ? " minimal-labels" : "")}
+      className={
+        "canvas group/map @container/map" +
+        (!prefs.labels ? " minimal-labels" : "")
+      }
       style={{
         backgroundPosition: pan.map((n) => n + "px").join(" "),
         backgroundSize: 20 * scale + "px " + 20 * scale + "px",
@@ -212,7 +215,8 @@ export function MapCanvas({
       </div>
       <div
         ref={viewport}
-        className="viewport"
+        // A wide map draws the topology beside the event queue, not under it.
+        className="viewport @5xl/map:group-has-data-event-queue/map:pl-70"
         onPointerDown={start}
         onPointerMove={move}
         onLostPointerCapture={() => (drag.current = null)}
