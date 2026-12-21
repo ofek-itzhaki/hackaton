@@ -147,6 +147,7 @@ TOOL_FILES = (
     "cisco_server",
     "cisco_switch",
     "dell_server",
+    "linux_server",
     "netapp_storage",
 )
 for _file in TOOL_FILES:

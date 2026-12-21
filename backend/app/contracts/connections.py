@@ -17,6 +17,7 @@ DeviceKind = Literal[
     "checkpoint_management",
     "dell_server",
     "cisco_server",
+    "linux_server",
     "netapp_storage",
     "cisco_switch",
 ]

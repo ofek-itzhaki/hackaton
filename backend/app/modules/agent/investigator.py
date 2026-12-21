@@ -35,6 +35,8 @@ from .tools import (
     cisco_server,
     cisco_switch,
     dell_server,
+    linux_server,
+    netapp_storage,
     registry,
 )
 from .tools.devices import DeviceReading
@@ -62,6 +64,8 @@ NETWORK_TOOLS = {
     "cisco_switch": cisco_switch.TOOLS,
     "checkpoint_firewall": checkpoint_firewall.TOOLS,
     "checkpoint_management": checkpoint_management.TOOLS,
+    "netapp_storage": netapp_storage.TOOLS,
+    "linux_server": linux_server.TOOLS,
 }
 # Server vendors read each server's management controller. They replace no telemetry tool.
 SERVER_TOOLS = {
@@ -77,6 +81,8 @@ LOCAL_TOOLS = frozenset(
         *checkpoint_management.TOOLS,
         *dell_server.TOOLS,
         *cisco_server.TOOLS,
+        *netapp_storage.TOOLS,
+        *linux_server.TOOLS,
         "read_incident_logs",
         "read_service_metrics",
         "search_error_traces",
