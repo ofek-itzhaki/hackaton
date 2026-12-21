@@ -117,11 +117,14 @@
   --font-*: initial;
   --ease-*: initial;
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  /* layout.tsx loads both. The Hebrew one holds only Hebrew letters, so it can come first. */
+  --font-sans:
+    var(--font-hebrew), var(--font-latin), -apple-system, BlinkMacSystemFont,
+    "Helvetica Neue", sans-serif;
   /* The rounded cut of the system font. Safari shows it, other browsers fall back. */
   --font-display:
-    ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont,
-    "Helvetica Neue", sans-serif;
+    var(--font-hebrew), ui-rounded, "SF Pro Rounded", -apple-system,
+    BlinkMacSystemFont, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   /* Six sizes. Nothing below 11px. */

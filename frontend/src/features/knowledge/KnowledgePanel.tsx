@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, Pressable } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
+import type { Schema } from "@/lib/api";
 import { knowledgeQueries } from "./queries";
 import { useDocumentActions } from "./mutations";
 import { direction } from "./direction";
@@ -19,6 +27,21 @@ const kinds: Record<string, string> = {
   txt: "Text",
 };
 
+/** What Atlas reads from one document: its sections, in order. */
+function Sections({ id }: { id: string }) {
+  const parts = useQuery(knowledgeQueries.sections(id));
+  if (parts.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (parts.error) return <p role="alert">{parts.error.message}</p>;
+  return parts.data.map((part) => (
+    <section key={part.id} dir={direction(part.content)}>
+      {part.heading && <h3 className="font-semibold">{part.heading}</h3>}
+      <p className="whitespace-pre-wrap text-muted-foreground">
+        {part.content}
+      </p>
+    </section>
+  ));
+}
+
 /** The Library: every document Atlas can read, as a page of its own. */
 export function KnowledgePanel({
   id,
@@ -32,6 +55,14 @@ export function KnowledgePanel({
   const [text, edit] = useState(""),
     [term, search] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  // The document that is open for reading.
+  const [reading, setReading] = useState<Schema["Document"] | null>(null);
+  // The search results that show their passage. One shows it only after a click.
+  const [open, setOpen] = useState<string[]>([]);
+  const toggle = (key: string) =>
+    setOpen((keys) =>
+      keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key],
+    );
   const list = useQuery(knowledgeQueries.list());
   const matches = useQuery(knowledgeQueries.search(id ?? "global", term));
   const { upload, remove } = useDocumentActions();
@@ -58,7 +89,8 @@ export function KnowledgePanel({
       aria-labelledby="lib-title"
       tabIndex={-1}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && onBack) onBack();
+        // Escape closes an open document first. Its dialog is a child of this section.
+        if (e.key === "Escape" && onBack && !reading) onBack();
       }}
     >
       <div className="lib-wrap">
@@ -163,20 +195,40 @@ export function KnowledgePanel({
             {matches.isFetching && <p>Searching…</p>}
             {matches.data?.length === 0 && <p>No matches.</p>}
             <div className="lib-match-list">
-              {matches.data?.map((d) => (
-                <article key={d.section ?? d.id}>
-                  <bdi>{d.name}</bdi>
-                  {d.heading && (
-                    <h3
-                      dir={direction(d.heading)}
-                      className="text-sm font-medium"
+              {matches.data?.map((d) => {
+                const key = "match:" + (d.section ?? d.id);
+                const expanded = open.includes(key);
+                return (
+                  <article key={key} className="relative">
+                    <Pressable
+                      className="block w-full text-start after:absolute after:inset-0 after:rounded-md"
+                      aria-expanded={expanded}
+                      onClick={() => toggle(key)}
                     >
-                      {d.heading}
-                    </h3>
-                  )}
-                  <p dir={direction(d.excerpt)}>{d.excerpt}</p>
-                </article>
-              ))}
+                      {expanded ? (
+                        <span
+                          dir={direction(d.excerpt)}
+                          className="block whitespace-pre-wrap text-muted-foreground"
+                        >
+                          {d.excerpt}
+                        </span>
+                      ) : (
+                        <>
+                          <bdi className="block">{d.name}</bdi>
+                          {d.heading && (
+                            <span
+                              dir={direction(d.heading)}
+                              className="block font-medium"
+                            >
+                              {d.heading}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </Pressable>
+                  </article>
+                );
+              })}
             </div>
           </section>
         )}
@@ -211,30 +263,40 @@ export function KnowledgePanel({
                 data-kind={ext in kinds ? ext : "txt"}
                 style={{ animationDelay: Math.min(i, 8) * 35 + "ms" }}
               >
-                <div className="lib-paper" aria-hidden="true">
-                  <span>{(ext || "txt").toUpperCase()}</span>
-                  <i />
-                  <i />
-                  <i />
-                </div>
-                <div className="lib-meta">
-                  <bdi title={d.name}>{d.name}</bdi>
-                  <small>
-                    {kinds[ext] ?? "Text"} · {d.size.toLocaleString("en")} chars
-                    · {d.sections} {d.sections === 1 ? "section" : "sections"}
-                  </small>
-                  <div className="flex flex-wrap gap-1">
-                    <Badge size="md">
-                      {d.scope === "global" ? "Shared" : d.scope}
-                    </Badge>
-                    <Badge
-                      size="md"
-                      tone={embeddingStates[d.embedding].tone}
-                      live={d.embedding === "pending"}
-                    >
-                      {embeddingStates[d.embedding].label}
-                    </Badge>
-                  </div>
+                <div>
+                  <Pressable
+                    className="block w-full text-start"
+                    aria-haspopup="dialog"
+                    aria-label={"Read " + d.name}
+                    onClick={() => setReading(d)}
+                  >
+                    <span className="lib-paper" aria-hidden="true">
+                      <span>{(ext || "txt").toUpperCase()}</span>
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className="lib-meta">
+                      <bdi title={d.name}>{d.name}</bdi>
+                      <small>
+                        {kinds[ext] ?? "Text"} · {d.size.toLocaleString("en")}{" "}
+                        chars · {d.sections}{" "}
+                        {d.sections === 1 ? "section" : "sections"}
+                      </small>
+                      <span className="flex flex-wrap gap-1">
+                        <Badge size="md">
+                          {d.scope === "global" ? "Shared" : d.scope}
+                        </Badge>
+                        <Badge
+                          size="md"
+                          tone={embeddingStates[d.embedding].tone}
+                          live={d.embedding === "pending"}
+                        >
+                          {embeddingStates[d.embedding].label}
+                        </Badge>
+                      </span>
+                    </span>
+                  </Pressable>
                 </div>
                 <Button
                   variant="ghost"
@@ -266,6 +328,30 @@ export function KnowledgePanel({
             );
           })}
         </ul>
+        <Dialog
+          open={Boolean(reading)}
+          onOpenChange={(next) => {
+            if (!next) setReading(null);
+          }}
+        >
+          {reading && (
+            <DialogContent className="flex max-h-3/4 w-11/12 max-w-2xl flex-col duration-200">
+              <DialogHeader>
+                <DialogTitle>
+                  <bdi>{reading.name}</bdi>
+                </DialogTitle>
+                <DialogDescription>
+                  {reading.sections}{" "}
+                  {reading.sections === 1 ? "section" : "sections"}, as Atlas
+                  reads them.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid min-h-0 gap-3 overflow-y-auto wrap-anywhere">
+                <Sections id={reading.id} />
+              </div>
+            </DialogContent>
+          )}
+        </Dialog>
         {shown?.length === 0 && (
           <p className="lib-empty">
             {filter === "all" ? "No documents yet." : "Nothing here yet."}
