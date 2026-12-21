@@ -9,11 +9,12 @@ conclusion = message.parsed_output       # a Conclusion
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import contextmanager
 from functools import cached_property
-from typing import TypeVar
+from typing import Literal, TypeVar
 
+import httpx
 from anthropic import APIError, AsyncAnthropic, AuthenticationError
 from anthropic.lib.tools import BetaAsyncFunctionTool, ToolError, beta_async_tool
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from app.contracts.telemetry import ToolResult
 from app.core.config import Settings
@@ -26,6 +27,12 @@ T = TypeVar("T", bound=BaseModel)
 
 class LLMError(Unavailable):
     """The model did not finish. The message is safe to show."""
+
+
+class Choice(BaseModel):
+    type: Literal["choice"]
+    choice: str
+    confidence: float = Field(strict=True, ge=0, le=1)
 
 
 class LLM:
@@ -46,6 +53,27 @@ class LLM:
     async def close(self):
         if "client" in self.__dict__:
             await self.client.close()
+
+    def classify(self, state: dict, instructions: str, criteria: dict[str, str]) -> Choice:
+        """TypeSafe System One returns a single named choice with calibrated confidence."""
+        key = self.settings.jev_api_key
+        if not key:
+            raise LLMError("Missing classifier credentials")
+        question = {"type": "choice", "instructions": instructions, "criteria": criteria}
+        try:
+            with httpx.Client(timeout=5) as client:
+                response = client.post(
+                    "https://api.typesafe.ai/v1/systemone",
+                    headers={"Authorization": f"Bearer {key.get_secret_value()}"},
+                    json={"model": "jev-latest", "state": state, "questions": {"match": question}},
+                )
+                response.raise_for_status()
+                answer = Choice.model_validate(response.json()["answers"]["match"])
+                if answer.choice not in criteria:
+                    raise ValueError
+                return answer
+        except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+            raise LLMError("Alert classification unavailable") from exc
 
     async def check(self) -> str:
         """Verifies credentials and model access. Does not generate tokens."""

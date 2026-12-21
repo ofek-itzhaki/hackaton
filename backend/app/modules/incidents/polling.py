@@ -40,7 +40,8 @@ async def poll_once(
     if end < previous:
         return []
     changes = await read(client, max(0, previous - 60000), end)
-    runs = [run for run, created in repo.receive(list(changes)) if created] if changes else []
+    results = await asyncio.to_thread(repo.receive, list(changes)) if changes else []
+    runs = [run for run, created in results if created]
     # The idempotent alert transaction commits first. Replaying a window is safe.
     with db.begin() as c:
         c.execute(

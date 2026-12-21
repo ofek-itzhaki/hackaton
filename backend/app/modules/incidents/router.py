@@ -9,10 +9,10 @@ from pydantic import AwareDatetime
 
 from app.contracts.agent import Report
 from app.contracts.incidents import (
-    Alert,
     Datacenter,
     Event,
     Incident,
+    IncidentAlert,
     Run,
     Start,
     StoredAlert,
@@ -106,7 +106,7 @@ def recent_alerts(
 
 
 @router.get("/incidents/{incident_id}/alerts")
-def incident_alerts(request: Request, incident_id: str) -> list[Alert]:
+def incident_alerts(request: Request, incident_id: str) -> list[IncidentAlert]:
     return services(request).incidents.alerts(incident_id)
 
 

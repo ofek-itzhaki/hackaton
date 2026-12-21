@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -6,20 +8,23 @@ from sqlalchemy.exc import IntegrityError
 
 from app.contracts.incidents import (
     Alert,
+    AlertMatch,
     Datacenter,
     Event,
     Incident,
+    IncidentAlert,
     IncidentProvider,
     PolledAlert,
     Run,
     StoredAlert,
 )
-from app.contracts.topology import TopologyProvider
+from app.contracts.topology import Location, TopologyProvider
 from app.core.config import Settings
 from app.core.errors import NotFound
+from app.core.llm import LLM
 from app.data import frames
 from app.modules.incidents.alerts import current_alerts, recent, store_alert
-from app.modules.incidents.matching import attach_recent, match_path
+from app.modules.incidents.matching import Matcher, age, instant
 from app.modules.incidents.models import (
     alerts,
     datacenters,
@@ -38,18 +43,22 @@ CASES = [
 
 
 class IncidentService:
-    def __init__(self, db, *, settings: Settings, topology: TopologyProvider):
+    def __init__(
+        self, db, *, settings: Settings, topology: TopologyProvider, llm: LLM | None = None
+    ):
         self.db = db
         self.topology = topology
+        self.matcher = Matcher(settings, topology, llm or LLM(settings))
         seed_datacenters(db)
         self.settings = settings
-        self.seed()
+        if settings.measurements == "recorded":
+            self.seed()
         self.close_interrupted()
 
     def seed(self):
         with self.db.begin() as c:
             known = set(c.scalars(select(incidents.c.id)))
-            for id, dc, title, scenario, severity, status, age in CASES:
+            for id, dc, title, scenario, severity, status, hours in CASES:
                 if id not in known:
                     c.execute(
                         insert(incidents).values(
@@ -60,7 +69,7 @@ class IncidentService:
                             telemetry_run_id=frames[scenario][0]["run_id"],
                             severity=severity,
                             status=status,
-                            opened_at=(datetime.now(UTC) - timedelta(hours=age)).isoformat(),
+                            opened_at=(datetime.now(UTC) - timedelta(hours=hours)).isoformat(),
                         )
                     )
 
@@ -72,6 +81,90 @@ class IncidentService:
             # Incident numbers are global across sites.
             c.execute(select(datacenters.c.id).order_by(datacenters.c.id).with_for_update())
 
+    def take(self, incident_id: str, run_id: str) -> list[StoredAlert]:
+        with self.db.begin() as c:
+            query = (
+                update(alerts)
+                .where(alerts.c.incident_id == incident_id, alerts.c.seen_by.is_(None))
+                .values(seen_by=run_id)
+                .returning(alerts)
+            )
+            return sorted(
+                [StoredAlert(**r) for r in c.execute(query).mappings()], key=lambda a: a.starts_at
+            )
+
+    def _match(
+        self, c: Connection, alert: Alert, location: Location, now: datetime
+    ) -> AlertMatch | None:
+        cutoff = (now - timedelta(seconds=self.settings.match_far_s)).isoformat()
+        query = (
+            select(incidents)
+            .where(
+                incidents.c.datacenter_id == location.datacenter_id,
+                incidents.c.status == "open",
+                incidents.c.last_alert_at >= cutoff,
+                incidents.c.component.is_not(None),
+            )
+            .order_by(incidents.c.last_alert_at.desc())
+        )
+        candidates = [Incident(**r) for r in c.execute(query).mappings()]
+        candidates = [case for case in candidates if age(alert, case) <= self.settings.match_far_s]
+        if not candidates:
+            return None
+        history: dict[str, list[StoredAlert]] = {case.id: [] for case in candidates}
+        query = (
+            select(alerts)
+            .where(alerts.c.incident_id.in_(history.keys()), alerts.c.status == "firing")
+            .order_by(alerts.c.starts_at, alerts.c.received_at)
+        )
+        for row in c.execute(query).mappings():
+            history[row["incident_id"]].append(StoredAlert(**row))
+        match = self.matcher.match(alert, candidates, history)
+        if not match:
+            return None
+        case = next(case for case in candidates if case.id == match.incident_id)
+        threshold = (
+            self.settings.match_near_confidence
+            if age(alert, case) <= self.settings.match_near_s
+            else self.settings.match_far_confidence
+        )
+        return match if match.confidence >= threshold else None
+
+    def _attach_recent(self, c: Connection, case: Incident, now: datetime) -> None:
+        cutoff = (now - timedelta(seconds=self.settings.match_near_s)).isoformat()
+        waiting = (
+            c.execute(
+                select(alerts).where(
+                    alerts.c.incident_id.is_(None),
+                    alerts.c.status == "firing",
+                    alerts.c.severity == "warning",
+                    func.coalesce(alerts.c.changed_at, alerts.c.starts_at) >= cutoff,
+                )
+            )
+            .mappings()
+            .all()
+        )
+        for row in waiting:
+            location = self.topology.locate(row["component"] or "")
+            if not location or location.datacenter_id != case.datacenter_id:
+                continue
+            prior = Alert(
+                fingerprint=row["fingerprint"], startsAt=row["starts_at"], labels=row["labels"]
+            )
+            if age(prior, case) > self.settings.match_near_s:
+                continue
+            match = self._match(c, prior, location, now)
+            if match and match.incident_id == case.id:
+                c.execute(
+                    update(alerts)
+                    .where(
+                        alerts.c.incident_id.is_(None),
+                        alerts.c.fingerprint == row["fingerprint"],
+                        alerts.c.starts_at == row["starts_at"],
+                    )
+                    .values(**match.model_dump())
+                )
+
     def _match_or_open(self, c: Connection, alert: Alert, now: datetime, key: str) -> str | None:
         labels = alert.labels
         component = labels.get("component", "")
@@ -82,7 +175,7 @@ class IncidentService:
         site, path = location
         if not c.scalar(select(datacenters.c.id).where(datacenters.c.id == site)):
             return None
-        existing = match_path(c, alert, location, now, self.settings)
+        existing = self._match(c, alert, location, now)
         if existing:
             c.execute(
                 update(alerts)
@@ -112,10 +205,12 @@ class IncidentService:
                 path=path,
                 severity=severity,
                 opened_at=alert.startsAt,
+                last_alert_at=now.isoformat(),
             )
         )
         c.execute(update(alerts).where(alerts.c.id == key).values(incident_id=incident_id))
-        attach_recent(c, self.topology, location, incident_id, now, self.settings)
+        case = c.execute(select(incidents).where(incidents.c.id == incident_id)).mappings().one()
+        self._attach_recent(c, Incident(**case), now)
         return incident_id
 
     def receive(self, batch: list[Alert]) -> list[tuple[Run, bool]]:
@@ -134,6 +229,8 @@ class IncidentService:
                 at = (
                     datetime.fromisoformat(alert.changed_at)
                     if isinstance(alert, PolledAlert)
+                    else instant(alert.startsAt)
+                    if alert.status == "firing"
                     else now
                 )
                 key, incident_id, fresh = store_alert(c, alert, now)
@@ -185,6 +282,7 @@ class IncidentService:
                         .values(
                             status="open",
                             opened_at=alert.startsAt,
+                            last_alert_at=now.isoformat(),
                             resolved_at=None,
                             resolved_by=None,
                         )
@@ -208,7 +306,7 @@ class IncidentService:
         with self.db.connect() as c:
             return recent(c, since, until=until, unassigned=unassigned, after=after, limit=limit)
 
-    def alerts(self, incident_id: str) -> list[Alert]:
+    def alerts(self, incident_id: str) -> list[IncidentAlert]:
         with self.db.connect() as c:
             if not c.scalar(select(incidents.c.id).where(incidents.c.id == incident_id)):
                 raise NotFound(incident_id)
@@ -340,5 +438,7 @@ class IncidentService:
                 )
 
 
-def build(*, settings: Settings, db: Engine, topology: TopologyProvider) -> IncidentProvider:
-    return IncidentService(db, settings=settings, topology=topology)
+def build(
+    *, settings: Settings, db: Engine, topology: TopologyProvider, llm: LLM | None = None
+) -> IncidentProvider:
+    return IncidentService(db, settings=settings, topology=topology, llm=llm)
