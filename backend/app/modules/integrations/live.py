@@ -18,9 +18,11 @@ UNKNOWN = dict.fromkeys(Sample.model_fields.keys() - {"t_s", "observed_at"})
 class LiveIntegrations:
     """Reads the last minutes from the telemetry service and finds the fault in them."""
 
-    def __init__(self, telemetry, connectors=CONNECTORS):
+    def __init__(self, telemetry, connectors=CONNECTORS, metrics=None):
         self.telemetry = telemetry
         self.connectors = connectors
+        # Reads a datacenter whose monitoring settings name a metrics data source.
+        self.metrics = metrics
 
     def list(self):
         return [c.source for c in self.connectors]
@@ -29,7 +31,15 @@ class LiveIntegrations:
         # Opening a page must not read telemetry. The investigation does.
         return Snapshot.empty("live")
 
+    def from_telemetry(self, incident):
+        return not (self.metrics and self.metrics.server(incident))
+
+    async def check(self):
+        return await self.metrics.check() if self.metrics else None
+
     async def snapshot(self, incident):
+        if not self.from_telemetry(incident):
+            return await self.metrics.snapshot(incident)
         async with self.telemetry.session() as reader:
             now = (await reader.call("servers_compare_writes")).as_of_s
             last = now // EVERY_S * EVERY_S

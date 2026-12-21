@@ -2,7 +2,14 @@
 
 Read [the shared rules](../../../../AGENTS.md) first.
 
-`recorded.py` replays the runs in `app/data`. `live.py` reads the telemetry service. `service.py` chooses between them.
+`recorded.py` replays the runs in `app/data`. `live.py` reads the telemetry service. `metrics.py` reads the Prometheus data source of a datacenter's Grafana. `service.py` chooses between them.
+
+**Metrics of a Grafana**
+- A datacenter whose Devices → Monitoring entry has a Prometheus UID is measured from the simulator's `relay_*` metrics, through Grafana's data source proxy. Every other datacenter reads the telemetry service.
+- The samples end at the present moment, or shortly after the incident opened when that is in the past. Each holds the worst value of the 30 seconds before it, so a short slow write is not skipped.
+- `t_s` is the simulator's own second, read from its log lines when the entry has a Loki UID. The simulator can run faster than real time. Device tools are asked for that second.
+- The run that began last is read. A run that ended stays visible for some minutes.
+- The storage systems export no latency, so `volume_ms` is `None` and both are listed in `missing`. A gateway is `up` or `down`. Its HA role is not exported.
 
 **Structure**
 - One file per source. `servers.py` and `cisco.py` exist, `netapp.py` and `checkpoint.py` do not yet. Add a new one to `CONNECTORS` in `live.py`. Each has a `Connector` and returns a `Reading`, both defined in `contracts/integrations.py`.

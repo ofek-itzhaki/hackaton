@@ -238,6 +238,8 @@ class Review:
         self.failure: Exception | None = None
         # Set when the telemetry service could not be reached. The local tools still run.
         self.unreachable = False
+        # True when a live snapshot holds measurements that no telemetry session can read again.
+        self.stored = False
         self.started = time.monotonic()
 
     async def steps(self):
@@ -268,7 +270,7 @@ class Review:
             async with AsyncExitStack() as stack:
                 session = await self.connect(stack)
                 tools = []
-                until_s = self.moment() if session else None
+                until_s = self.moment() if session or self.stored else None
                 local = LOCAL_TOOLS & set(registry.tools)
                 connected = (
                     {
@@ -337,6 +339,11 @@ class Review:
         """
         if self.snapshot.mode != "live" or not self.snapshot.telemetry_run_id:
             return None
+        measured = self.agent.integrations
+        if measured and not measured.from_telemetry(self.incident):
+            # Measured through the monitoring metrics. The telemetry service has no such run.
+            self.stored = bool(self.snapshot.samples)
+            return None
         try:
             return await stack.enter_async_context(
                 self.agent.telemetry.session(run_id=self.snapshot.telemetry_run_id)
@@ -392,6 +399,12 @@ class Review:
             lines.append(
                 "This is a recorded incident. Live telemetry belongs to another run, so it is not "
                 "offered. Its stored measurements are read with read_samples."
+            )
+        elif self.stored:
+            lines.append(
+                f"The fault was measured at second {until_s} of the simulation run, from the "
+                "monitoring metrics. Read the stored measurements with read_samples. Device "
+                "tools read that moment."
             )
         elif until_s is None:
             lines.append("No telemetry was measured for it.")

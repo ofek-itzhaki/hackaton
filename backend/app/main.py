@@ -67,7 +67,9 @@ def create_app(settings: Settings | None = None):
     @api.get("/api/readiness")
     async def readiness(request: Request) -> list[Check]:
         deps = request.app.state.services
-        return await run_checks(cfg, request.app.state.db, deps.telemetry, deps.llm)
+        return await run_checks(
+            cfg, request.app.state.db, deps.telemetry, deps.llm, metrics=deps.integrations.check
+        )
 
     @api.exception_handler(Unavailable)
     async def unavailable(request: Request, exc: Unavailable):
