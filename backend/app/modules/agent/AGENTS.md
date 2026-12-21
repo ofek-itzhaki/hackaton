@@ -40,5 +40,6 @@ Read [the shared rules](../../../../AGENTS.md) first.
 **`report` and `chat`**
 - `report` runs whenever a screen opens before a result is stored. It never calls a model or a tool.
 - `chat` answers from the stored report and snapshot and cites them. It never starts an investigation.
+- `ask_infrastructure` answers a question that belongs to no incident. With the model it is `conversation.py`: the model reads every datacenter through the tools of `tools/fleet.py` and the local tools of a named incident, and cites the results by number. With the rules agent it filters the stored log lines. It never starts an investigation either.
 
 Test with `scripted_llm` and `recorded_telemetry` from `tests/fakes.py`. The network and server faults show the same slow write, and must lead to different conclusions.
