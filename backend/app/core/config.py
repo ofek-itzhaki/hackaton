@@ -31,8 +31,9 @@ class Settings(BaseSettings):
     embedding_api_key: SecretStr | None = None
     embedding_model: str = "text-embedding-3-small"
     # A section further than this in cosine distance from the query is not close in meaning.
-    # Depends on the model. 0 is the same meaning, 1 is unrelated.
-    embedding_max_distance: float = Field(default=0.65, ge=0, le=2)
+    # Depends on the model. 0 is the same meaning, 1 is unrelated. Measured on the starter
+    # documents: a right section is up to 0.72 away, an unrelated question at least 0.75.
+    embedding_max_distance: float = Field(default=0.73, ge=0, le=2)
 
     # An alert of this severity opens an incident. The others are stored for the agent to read.
     incident_severity: str = "critical"
