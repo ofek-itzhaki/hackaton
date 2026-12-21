@@ -1,13 +1,23 @@
 import asyncio
-import hashlib
 import hmac
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
+from pydantic import AwareDatetime
 
 from app.contracts.agent import Report
-from app.contracts.incidents import Datacenter, Event, Incident, Run, Start, Webhook
+from app.contracts.incidents import (
+    Alert,
+    Datacenter,
+    Event,
+    Incident,
+    Run,
+    Start,
+    StoredAlert,
+    Webhook,
+)
 from app.core.dependencies import case_file, services
 from app.modules.incidents.investigation import investigate
 
@@ -61,26 +71,43 @@ def verify_webhook(request: Request, authorization: Annotated[str, Header()] = "
 
 @router.post("/webhooks/grafana", status_code=202, dependencies=[Depends(verify_webhook)])
 def grafana(request: Request, body: Webhook, bg: BackgroundTasks) -> list[Run]:
-    alerts = [a for a in body.alerts if a.status == "firing"]
-    resolved = [
-        incident(request, a.labels["incident_id"]).id
-        for a in body.alerts
-        if a.status == "resolved" and "incident_id" in a.labels
-    ]
-    # Resolve the entire batch before persisting anything.
-    pairs = [(a, incident(request, a.labels.get("incident_id", "INC-0043"))) for a in alerts]
-    unique = {}
-    for alert, case in pairs:
-        key = hashlib.sha256(str((case.id, alert.fingerprint, alert.startsAt)).encode()).hexdigest()
-        if key not in unique:
-            run, created = start_run(request, case, bg, key)
-            unique[key] = run
-            # A repeated delivery of the same alert must not reopen a resolved incident.
-            if created:
-                services(request).incidents.reopen(case.id, alert.startsAt)
-    for incident_id in resolved:
-        services(request).incidents.resolve(incident_id)
-    return list(unique.values())
+    deps = services(request)
+    if request.app.state.settings.grafana_url and any(
+        not a.labels.get("incident_id") for a in body.alerts
+    ):
+        raise HTTPException(409, "Polling enabled. Only explicit demo incidents are accepted.")
+    results = deps.incidents.receive(body.alerts)
+    for run, created in results:
+        if created:
+            bg.add_task(investigate, deps, run)
+    return [run for run, _ in results]
+
+
+@router.get("/alerts")
+def recent_alerts(
+    request: Request,
+    since: AwareDatetime | None = None,
+    until: AwareDatetime | None = None,
+    unassigned: bool = False,
+    after: Annotated[str | None, Query(max_length=64)] = None,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+) -> list[StoredAlert]:
+    """Deliveries received in [since, until), defaulting to the last hour.
+    Pass the last alert id as after to continue reading the same interval.
+    """
+    start = since or (until or datetime.now(UTC)) - timedelta(hours=1)
+    return services(request).incidents.recent(
+        start.isoformat(),
+        until=until.isoformat() if until else None,
+        unassigned=unassigned,
+        after=after,
+        limit=limit,
+    )
+
+
+@router.get("/incidents/{incident_id}/alerts")
+def incident_alerts(request: Request, incident_id: str) -> list[Alert]:
+    return services(request).incidents.alerts(incident_id)
 
 
 @router.get("/investigations/{run_id}/events")

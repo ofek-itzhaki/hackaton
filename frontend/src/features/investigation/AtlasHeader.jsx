@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Button, Pressable } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -77,6 +78,7 @@ export function AtlasHeader({
 }
 
 export function Options({ inspect, hold, again }) {
+  const selected = useRef(null);
   return (
     <DropdownMenu
       onOpenChange={(open) => {
@@ -92,10 +94,19 @@ export function Options({ inspect, hold, again }) {
           </svg>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent
+        align="end"
+        className="w-56"
+        onCloseAutoFocus={() => {
+          // Let the menu return focus first, then transfer it to the panel.
+          const panel = selected.current;
+          selected.current = null;
+          if (panel) requestAnimationFrame(() => inspect(panel));
+        }}
+      >
         <DropdownMenuLabel>Investigation</DropdownMenuLabel>
-        {["devices", "snapshot", "sources"].map((id) => (
-          <DropdownMenuItem key={id} onSelect={() => inspect(id)}>
+        {["alerts", "devices", "snapshot", "sources"].map((id) => (
+          <DropdownMenuItem key={id} onSelect={() => (selected.current = id)}>
             {panels[id]}
           </DropdownMenuItem>
         ))}

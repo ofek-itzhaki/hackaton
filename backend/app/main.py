@@ -11,7 +11,9 @@ from app.core.dependencies import build_services
 from app.core.errors import InvalidInput, NotFound, Unavailable
 from app.modules.agent import router as agent
 from app.modules.incidents import router as incidents
+from app.modules.incidents.polling import poll_alerts
 from app.modules.integrations import router as integrations
+from app.modules.integrations.grafana import read_changes
 from app.modules.knowledge import router as knowledge
 from app.modules.knowledge.embedding import embed
 from app.modules.topology import router as topology
@@ -37,7 +39,8 @@ def create_app(settings: Settings | None = None):
                     target=embed, args=(known, waiting), daemon=True
                 )
                 app.state.embedding.start()
-            yield
+            async with poll_alerts(cfg, engine, app.state.services, read_changes):
+                yield
         finally:
             if started := getattr(app.state, "services", None):
                 await started.llm.close()

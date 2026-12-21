@@ -6,6 +6,7 @@ export const incidentKeys = {
   list: () => [...incidentKeys.all, "list"] as const,
   report: (id: string) =>
     [...incidentKeys.all, "detail", id, "report"] as const,
+  alerts: (id: string) => [...incidentKeys.all, "detail", id, "alerts"] as const,
   events: (run: string) => ["investigations", run, "events"] as const,
 };
 export const incidentQueries = {
@@ -17,6 +18,12 @@ export const incidentQueries = {
       queryFn: ({ signal }) => requests.getIncidents(signal),
       refetchInterval: 2000,
       staleTime: 0,
+    }),
+  alerts: (id: string) =>
+    queryOptions({
+      queryKey: incidentKeys.alerts(id),
+      queryFn: ({ signal }) => requests.getAlerts(id, signal),
+      refetchInterval: 4000,
     }),
   report: (id: string) =>
     queryOptions({

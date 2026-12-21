@@ -1,4 +1,4 @@
-from typing import Protocol
+from typing import Literal, NamedTuple, Protocol
 
 from pydantic import BaseModel
 
@@ -24,5 +24,11 @@ class Topology(BaseModel):
     links: list[Link]
 
 
+class Location(NamedTuple):
+    datacenter_id: str
+    path: Literal["a", "b", "shared"]
+
+
 class TopologyProvider(Protocol):
+    def locate(self, component: str) -> Location | None: ...
     def build(self, snapshot: Snapshot) -> Topology: ...
