@@ -315,7 +315,9 @@ async def test_every_registered_tool_runs_through_the_agent(cfg, deps):
         "read_past_incident": {"incident_id": "INC-0045"},
         "read_current_report": {},
     }
-    assert set(calls) == set(registry.tools) == LOCAL_TOOLS
+    # This site has no monitoring server. The configured case runs in test_tools_grafana.
+    monitoring = {"read_incident_logs", "read_service_metrics", "search_error_traces"}
+    assert set(calls) | monitoring == set(registry.tools) == LOCAL_TOOLS
     blocks = [
         {"type": "tool_use", "id": "toolu_" + name, "name": name, "input": arguments}
         for name, arguments in calls.items()
