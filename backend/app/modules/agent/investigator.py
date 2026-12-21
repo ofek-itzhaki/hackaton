@@ -68,6 +68,11 @@ LOCAL_TOOLS = frozenset(
         "list_past_incidents",
         "read_past_incident",
         "read_current_report",
+        "cisco_server_read_system",
+        "cisco_server_read_hardware",
+        "cisco_server_read_network_ports",
+        "cisco_server_read_cpu_usage",
+        "cisco_server_read_changes",
     }
 )
 

@@ -442,6 +442,12 @@ async def test_every_registered_tool_runs_through_the_agent(cfg, deps):
         "list_past_incidents": {"component": "SW-01"},
         "read_past_incident": {"incident_id": "INC-0045"},
         "read_current_report": {},
+        # Cisco server functions of a component with no MCP server answer: not measured.
+        "cisco_server_read_system": {"component": "SRV-01", "at_s": 120},
+        "cisco_server_read_hardware": {"component": "SRV-01"},
+        "cisco_server_read_network_ports": {"component": "SRV-01", "at_s": 120},
+        "cisco_server_read_cpu_usage": {"component": "SRV-01"},
+        "cisco_server_read_changes": {"component": "SRV-01", "limit": 5},
     }
     # This site has no monitoring server. The configured case runs in test_tools_grafana.
     monitoring = {"read_incident_logs", "read_service_metrics", "search_error_traces"}
