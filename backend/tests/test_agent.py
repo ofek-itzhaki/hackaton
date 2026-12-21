@@ -11,7 +11,10 @@ from app.contracts.agent import Report, Step
 from app.contracts.incidents import StoredAlert
 from app.core.llm import LLMError
 from app.main import create_app
+from app.modules.agent import service as agent_service
 from app.modules.agent.investigator import LOCAL_TOOLS, TELEMETRY_TOOLS, LLMAgent
+from app.modules.agent.tools import registry
+from app.modules.integrations.logs import read_logs
 
 pytestmark = pytest.mark.anyio
 
@@ -340,3 +343,55 @@ def test_an_investigation_by_rules_has_no_token_usage(cfg):
         run = client.post("/api/investigations", json={"incident_id": "INC-0043"}).json()
         mine = next(i for i in client.get("/api/investigations").json() if i["run_id"] == run["id"])
         assert mine["usage"] is None and mine["report_status"] is not None
+
+
+async def test_every_registered_tool_runs_through_the_agent(cfg, deps):
+    # Each local tool with arguments a model would send for INC-0043. INC-0045 is an earlier
+    # incident of the same datacenter.
+    calls = {
+        "list_incident_alerts": {},
+        "list_recent_alerts": {"minutes": 60},
+        "list_measured_changes": {"component": "SW-01"},
+        "list_measurement_sources": {},
+        "read_samples": {},
+        "read_device": {"component": "SW-01"},
+        "neighbors_of_component": {"component": "SW-01"},
+        "path_of_service": {"service": "files-a"},
+        "search_documents": {"query": "slow file save"},
+        "read_document_section": {"document_id": "runbook", "heading": "2. בידוד הבעיה"},
+        "list_past_incidents": {"component": "SW-01"},
+        "read_past_incident": {"incident_id": "INC-0045"},
+        "read_current_report": {},
+    }
+    assert set(calls) == set(registry.tools) == LOCAL_TOOLS
+    blocks = [
+        {"type": "tool_use", "id": "toolu_" + name, "name": name, "input": arguments}
+        for name, arguments in calls.items()
+    ]
+    llm, _ = scripted_llm(
+        cfg,
+        [{"content": blocks, "stop_reason": "tool_use"}, draft((0, "read_samples", "Slow"))],
+    )
+    # Built as the server builds it, with the map, the sources, the logs and the connections.
+    built = agent_service.build(
+        settings=cfg.model_copy(update={"agent_engine": "llm"}),
+        knowledge=deps.knowledge,
+        telemetry=recorded_telemetry("network"),
+        llm=llm,
+        incidents=deps.incidents,
+        archive=deps.archive,
+        topology=deps.topology,
+        integrations=deps.integrations,
+        logs=read_logs,
+        connections=deps.connections,
+    )
+    # An earlier review of this incident, for read_current_report.
+    _, _, earlier = case(deps)
+    deps.archive.save_report(earlier, Report(incident_id="INC-0043", findings=[], recovery=""))
+    incident, snapshot, run_id = case(deps)
+    steps, report = await investigate(built, incident, snapshot, run_id)
+    stored = deps.archive.tool_calls(run_id)
+    assert {call.tool for call in stored} == set(calls)
+    assert [(call.tool, call.error) for call in stored if call.error] == []
+    assert not [s for s in steps if s.type == "tool.completed" and s.failed]
+    assert report.status == "complete" and report.checks == len(calls)
