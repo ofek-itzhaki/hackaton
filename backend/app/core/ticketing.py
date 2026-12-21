@@ -24,7 +24,8 @@ def description(report: ConclusiveReport) -> str:
             lines.append(f"Source: {finding.tool}")
         if finding.question:
             lines.extend([finding.question, finding.answer])
-    lines.extend(["", f"Recommendation: {report.recovery}"])
+    label = "Recovery" if report.checks is None else "Recommendation"
+    lines.extend(["", f"{label}: {report.recovery}"])
     if report.next_check:
         lines.append(f"Next check: {report.next_check.label}")
     if report.missing:
@@ -73,7 +74,17 @@ class Ticketing:
         cfg = self.cfg
         if not cfg.snow_enabled or not isinstance(report, ConclusiveReport):
             return
-        if report.status != "complete" or not report.recovery.strip() or not report.run_id:
+        # Live rules can establish a fault even when unrelated devices are unconnected.
+        partial_live = (
+            cfg.agent_engine == "rules"
+            and cfg.measurements == "live"
+            and report.status == "partial"
+        )
+        if (
+            (report.status != "complete" and not partial_live)
+            or not report.recovery.strip()
+            or not report.run_id
+        ):
             return
         group = cfg.snow_groups.get(report.scenario)
         if not group or not cfg.snow_instance:

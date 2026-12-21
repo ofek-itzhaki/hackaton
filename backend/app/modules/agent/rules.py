@@ -1,10 +1,12 @@
 import asyncio
 import re
 
-from app.contracts.agent import Answer, Evidence, Finding, Report, Step
+from app.contracts.agent import Answer, ConclusiveReport, Evidence, Finding, Report, Step
+from app.contracts.incidents import Scenario
+from app.contracts.integrations import Sample, Snapshot
 from app.contracts.knowledge import Search
 from app.core.errors import InvalidInput
-from app.core.samples import GATEWAYS, SWITCHES, incident_sample, new_errors, slow
+from app.core.samples import GATEWAYS, SERVERS, SWITCHES, incident_sample, new_errors, slow
 
 from . import next_check
 from .readings import (
@@ -52,6 +54,27 @@ def follow(snapshot):
     )
 
 
+def measured_conclusion(
+    snapshot: Snapshot, point: Sample, ha: bool, local: bool, fault: tuple[str, str | None]
+) -> tuple[Scenario, str] | None:
+    """Route only one directly observed fault at the time being investigated."""
+    if snapshot.marks.impact_s is not None and point.t_s != snapshot.marks.impact_s:
+        return None
+    network_issue = fault[0] in ("errors", "port")
+    if sum((ha, local, network_issue, slow(point.volume_ms))) != 1:
+        return None
+    if snapshot.missing and snapshot.mode != "live":
+        return None
+    missing = set(snapshot.missing)
+    if ha and not missing.intersection(GATEWAYS):
+        return "ha", "health_summary"
+    if network_issue and not missing.intersection(SWITCHES):
+        return "network", "get_nd_fabric_network_analytics"
+    if local and slow(point.probe_a_ms) and not missing.intersection(SERVERS):
+        return "server", "servers_compare_writes"
+    return None
+
+
 class RulesAgent:
     """Explains a snapshot with fixed rules. Works offline and never calls a model."""
 
@@ -83,6 +106,7 @@ class RulesAgent:
         ha = "down" in (snapshot.gateway.get(g) for g in GATEWAYS)
         local = (point.local_wait_ms or 0) > 0
         fault = network_fault(snapshot, point)
+        conclusion = measured_conclusion(snapshot, point, ha, local, fault)
         findings = []
 
         def add(finding, tool, fallback, question, answer):
@@ -121,6 +145,7 @@ class RulesAgent:
             cable_answer(fault),
         )
         if local:
+            findings[0].text += f" SRV-01 waited {point.local_wait_ms} ms locally before writing."
             findings[-1].result = {
                 "switch": findings[-1].result,
                 "host": snapshot.hosts.get("SRV-01", {}),
@@ -151,15 +176,18 @@ class RulesAgent:
             "Not yet. Start with remote checks.",
         )
         missing = [f"{device} was not measured" for device in snapshot.missing]
-        return Report(
+        report = Report(
             incident_id=incident.id,
             status="partial" if missing else "complete",
-            scenario=incident.scenario,
+            scenario=conclusion[0] if conclusion else "unknown",
             findings=findings,
             next_check=follow(snapshot),
             recovery=recovery(snapshot),
             missing=missing,
         )
+        if conclusion:
+            return ConclusiveReport(**report.model_dump(), decisive_tool=conclusion[1])
+        return report
 
     async def chat(self, question, report, snapshot, topology):
         q = question.question.strip()
