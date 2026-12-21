@@ -18,7 +18,7 @@ from app.core.telemetry import Telemetry
 from app.main import create_app
 from app.modules.agent import service as agent_service
 from app.modules.agent.investigator import LOCAL_TOOLS, TELEMETRY_TOOLS, LLMAgent
-from app.modules.agent.tools import cisco_server, dell_server, registry
+from app.modules.agent.tools import cisco_server, dell_server, netapp_storage, registry
 from app.modules.integrations.logs import read_logs
 
 pytestmark = pytest.mark.anyio
@@ -478,6 +478,7 @@ async def test_every_registered_tool_runs_through_the_agent(cfg, deps, network):
     monitoring = {"read_incident_logs", "read_service_metrics", "search_error_traces"}
     # Vendor functions join only when a component of their kind is connected.
     vendors = set(network) | set(dell_server.TOOLS) | set(cisco_server.TOOLS)
+    vendors |= set(netapp_storage.TOOLS)
     assert set(calls) | vendors | monitoring == set(registry.tools) == LOCAL_TOOLS
     blocks = [
         {"type": "tool_use", "id": "toolu_" + name, "name": name, "input": arguments}
@@ -665,4 +666,58 @@ async def test_a_connected_cisco_server_is_read_at_the_time_of_the_fault(cfg, de
     assert seen == [
         ("SRV-02", "cisco_server", "get_hardware", {"server_id": "SRV-02", "at_s": 120})
     ]
+    await built.llm.close()
+
+
+async def test_connected_storage_is_read_at_the_time_of_the_fault(cfg, deps, monkeypatch):
+    deps.connections.connect(
+        "NA-01", NewConnection(kind="netapp_storage", url="http://lab.test/mcp", token="lab")
+    )
+    seen = []
+
+    async def read(
+        component: str, kind: str, tool: str, arguments: dict, trust_unannotated: bool
+    ) -> DeviceResult:
+        seen.append((component, kind, tool, arguments))
+        return DeviceResult(data={"run_id": NETWORK_RUN, "as_of_s": 120, "items": []})
+
+    monkeypatch.setattr(deps.connections, "read", read)
+    built, requests = agent(
+        cfg,
+        deps,
+        [
+            use_tool("storage_volume_performance", component="NA-01", samples=3),
+            use_tool("storage_ports", component="NA-02"),
+            draft(),
+        ],
+    )
+    built.connections = deps.connections
+    incident, snapshot, run_id = case(deps)
+    await investigate(built, incident, snapshot, run_id)
+    offered = {t["name"] for t in requests[0]["tools"]}
+    assert set(netapp_storage.TOOLS) <= offered
+    # The storage's own server answers, so the telemetry tools of the same reads are left out.
+    assert not {"get_volume_performance", "get_lifs", "get_network_ports"} & offered
+    # The volume is shared, so no controller is named. A port belongs to one controller.
+    assert seen == [
+        ("NA-01", "netapp_storage", "get_volume_performance", {"samples": 3, "at_s": 120}),
+        (
+            "NA-02",
+            "netapp_storage",
+            "get_network_ports",
+            {"samples": 1, "node_id": "NA-02", "at_s": 120},
+        ),
+    ]
+    calls = deps.archive.tool_calls(run_id)
+    assert all(c.result["connected"] for c in calls) and calls[0].station == 3
+    await built.llm.close()
+
+
+async def test_storage_without_a_server_offers_no_storage_tool(cfg, deps):
+    built, requests = agent(cfg, deps, [draft()])
+    built.connections = deps.connections
+    incident, snapshot, run_id = case(deps)
+    await investigate(built, incident, snapshot, run_id)
+    offered = {t["name"] for t in requests[0]["tools"]}
+    assert not set(netapp_storage.TOOLS) & offered and "get_volume_performance" in offered
     await built.llm.close()

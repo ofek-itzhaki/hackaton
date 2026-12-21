@@ -77,6 +77,9 @@
 | `cisco_server_read_network_ports`, ‏`cisco_server_read_changes` | Cisco server MCP | רשת ושרתים | האם פורט של השרת למטה או קופץ ולאיזה פורט במתג הוא מחובר, ומה השתנה ומתי | פעיל |
 | `health_summary`, ‏`checkpoint_get_sync`, ‏`checkpoint_get_denies` | מדידות | שערים | האם שער נפל או יצא מסנכרון | קיים בשרת המדידות |
 | `get_nd_fabric_network_analytics`, ‏`get_nd_unified_topology`, ‏`cisco_get_transceiver`, ‏`get_cpu_information` | מדידות | רשת ושרתים | האם העיכוב ברשת או בשרת | קיים בשרת המדידות |
+| `storage_volume_performance`, ‏`storage_volume_state`, ‏`storage_qos` | NetApp MCP | אחסון | האם ה־volume המשותף איטי, מקוון או מוגבל ב־QoS, ברגע התקלה | פעיל |
+| `storage_interfaces`, ‏`storage_ports`, ‏`storage_neighbors` | NetApp MCP | אחסון | האם ממשק או פורט של בקר האחסון למטה או עם שגיאות, ולאיזה מתג הוא מחובר | פעיל |
+| `storage_health`, ‏`storage_ha`, ‏`storage_nodes`, ‏`storage_events` | NetApp MCP | אחסון | האם האשכול בריא, האם בקר עמוס או נפל, ומה האחסון עצמו דיווח | פעיל |
 | `get_volume_performance`, ‏`get_lifs`, ‏`get_network_ports`, ‏`get_lldp_neighbors` | מדידות | אחסון | האם האחסון איטי | קיים בשרת המדידות |
 | `list_incident_alerts` | אירועים | השפעה | אילו אירועים שויכו לתקרית, ובאיזה ביטחון | נכתב, `tools/alerts.py` |
 | `list_recent_alerts` | אירועים | השפעה | אילו אירועים בחומרה נמוכה הגיעו בשעה האחרונה ולא פתחו תקרית | נכתב, `tools/alerts.py` |
