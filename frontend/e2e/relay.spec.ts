@@ -66,6 +66,8 @@ test("investigate, attach context, chat and switch cases", async ({
   await expect(button("Delete " + name)).toBeVisible();
   await page.getByLabel("Search documents").fill("zebraprobe");
   await button("Search").click();
+  // A match shows its passage after a click.
+  await button(name).click();
   await expect(page.getByText("zebraprobe calls team 17")).toBeVisible();
   await button("Back to investigation").click();
   await page.getByLabel("Ask Atlas").fill("zebraprobe");
