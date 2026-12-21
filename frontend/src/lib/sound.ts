@@ -14,7 +14,11 @@ export type Sound =
   /** An investigation finished and its report is ready. */
   | "done"
   /** A question or an investigation failed. */
-  | "fail";
+  | "fail"
+  /** A new fault comes in. The loudest sound, so it is noticed. */
+  | "fault"
+  /** Atlas moves to another place on the map. Barely there. */
+  | "move";
 
 type Tone = {
   freq: number;
@@ -51,10 +55,27 @@ export const palette: Record<Sound, Tone[]> = {
     tone(440, 0, 0.22, 0.35, "triangle"),
     tone(330, 0.22, 0.34, 0.35, "triangle"),
   ],
+  // Two rising-falling pairs, like a pager, with a sine to round them out.
+  fault: [
+    tone(880, 0, 0.16, 0.45, "triangle"),
+    tone(880, 0, 0.16, 0.2),
+    tone(660, 0.17, 0.16, 0.45, "triangle"),
+    tone(660, 0.17, 0.16, 0.2),
+    tone(880, 0.4, 0.16, 0.45, "triangle"),
+    tone(880, 0.4, 0.16, 0.2),
+    tone(660, 0.57, 0.26, 0.45, "triangle"),
+    tone(660, 0.57, 0.26, 0.2),
+  ],
+  move: [tone(320, 0, 0.18, 0.07, "sine", 540)],
 };
 
 // A burst of alerts from one fault sounds once, not a hundred times.
-const spacing: Partial<Record<Sound, number>> = { alert: 2000, tick: 60 };
+const spacing: Partial<Record<Sound, number>> = {
+  alert: 2000,
+  fault: 1500,
+  move: 150,
+  tick: 60,
+};
 const last = new Map<Sound, number>();
 
 const KEY = "relay.sound";

@@ -33,6 +33,14 @@ describe("sound", () => {
     expect(() => play("done")).not.toThrow();
   });
 
+  it("makes a new fault the loudest sound and a move the quietest", () => {
+    const peak = (tones: { gain: number }[]) =>
+      tones.reduce((sum, t) => sum + t.gain, 0);
+    const levels = Object.values(palette).map(peak);
+    expect(peak(palette.fault)).toBe(Math.max(...levels));
+    expect(peak(palette.move)).toBe(Math.min(...levels));
+  });
+
   it("keeps every sound short", () => {
     for (const tones of Object.values(palette)) {
       const end = Math.max(...tones.map((t) => t.at + t.length));

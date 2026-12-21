@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import "boopface";
+import { play } from "@/lib/sound";
 import { caption, speechLayout, speechRenderer } from "./speech";
 import { playFinale } from "./finale";
 import { itinerary } from "./replay";
@@ -231,7 +232,11 @@ export function AtlasFlight({
       const away = !reduced.matches && current.away;
       const { target, warp } = current;
       trail.current.last = reduced.matches ? geometry.home : current.spot;
-      if (slot.dataset.target !== target.key) slot.dataset.target = target.key;
+      if (slot.dataset.target !== target.key) {
+        // The first target is where Atlas starts, not a move.
+        if (slot.dataset.target && !reduced.matches) play("move");
+        slot.dataset.target = target.key;
+      }
       if (slot.hasAttribute("data-away") !== away)
         slot.toggleAttribute("data-away", away);
       // Light up the target when Atlas gets there, not while it is in pieces.
