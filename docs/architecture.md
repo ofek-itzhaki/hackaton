@@ -120,3 +120,4 @@
 | הפיכת הטיוטה לדוח | גרסה זמנית ב־`Review.report`, עד ש־`reporting.py` ייכתב | `modules/agent/investigator.py` |
 | רשימת האירועים שהמודל קורא ומקבל כ־steer | חוזה מוכן | `AlertLog` ב־`contracts/incidents.py` |
 | שמירת כל קריאה לכלי | עובד | `save_tool_call` ו־`tool_calls` ב־`core/archive.py` |
+| זמן, בדיקות וטוקנים לכל חקירה | עובד. נשמר ב־`Report.usage`, נקרא ב־`GET /api/investigations` | `modules/agent/usage.py` |

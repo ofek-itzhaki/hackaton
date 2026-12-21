@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel
 
-from app.contracts.agent import Finding, Report, Step, ToolCall
+from app.contracts.agent import Finding, Report, Step, ToolCall, Usage
 from app.contracts.connections import ConnectionProvider
 from app.contracts.incidents import Incident, IncidentProvider, Scenario, StoredAlert
 from app.contracts.integrations import IntegrationProvider, LogEntry, Snapshot
@@ -204,6 +204,7 @@ class Review:
         self.draft: Draft | None = None
         self.failure: Exception | None = None
         self.started = time.monotonic()
+        self.usage = Usage()
 
     async def steps(self):
         """Yields each step as it happens, then the report. The model runs in its own task."""
@@ -253,6 +254,7 @@ class Review:
                         last = None
                         continue
                     last = message if uses else None
+                    self.count(message)
                     for use in uses:
                         self.start(use.name)
                     if not uses:
@@ -379,6 +381,16 @@ class Review:
             + [describe(a) for a in arrived]
         )
 
+    def count(self, message) -> None:
+        """Adds one model answer to the usage. Each answer is counted once."""
+        used = message.usage
+        self.usage.model = message.model
+        self.usage.model_calls += 1
+        self.usage.input_tokens += used.input_tokens
+        self.usage.output_tokens += used.output_tokens
+        self.usage.cache_read_tokens += used.cache_read_input_tokens or 0
+        self.usage.cache_write_tokens += used.cache_creation_input_tokens or 0
+
     def report(self) -> Report:
         """Turns the draft and the tool results into one report with five findings.
 
@@ -389,6 +401,17 @@ class Review:
         for name, _, result in self.results:
             if not isinstance(result, Exception):
                 measured[name] = result
+        duration_s = round(time.monotonic() - self.started, 1)
+        # Time and tokens only. Never the request or what the tools returned.
+        log.info(
+            "Investigation of %s: %ss, %d checks, %d model calls, %d input and %d output tokens",
+            self.incident.id,
+            duration_s,
+            len(self.results),
+            self.usage.model_calls,
+            self.usage.input_tokens,
+            self.usage.output_tokens,
+        )
         if self.failure and not measured:
             raise self.failure
         findings: list[Finding | None] = [None] * 5
@@ -428,8 +451,9 @@ class Review:
             else "The review stopped before a recommendation. Run the checks again.",
             scenario=self.draft.classification if self.draft else "unknown",
             missing=missing,
-            duration_s=round(time.monotonic() - self.started, 1),
+            duration_s=duration_s,
             checks=len(self.results),
+            usage=self.usage,
         )
 
 

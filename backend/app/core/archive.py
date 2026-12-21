@@ -96,6 +96,15 @@ class Archive:
             row = c.execute(query).mappings().first()
         return CaseFile(**row) if row else None
 
+    def reports(self) -> dict[str, Report]:
+        """Every stored report, by the investigation that produced it."""
+        query = select(case_files.c.run_id, case_files.c.report).where(
+            case_files.c.report.is_not(None)
+        )
+        with self.db.connect() as c:
+            rows = c.execute(query).all()
+        return {run_id: Report.model_validate(report) for run_id, report in rows}
+
     def save_tool_call(self, run_id: str, call: ToolCall):
         """Stores one call as soon as it ends, so it outlives an investigation that fails."""
         values = call.model_dump(mode="json")

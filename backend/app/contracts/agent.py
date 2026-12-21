@@ -47,6 +47,18 @@ class NextCheck(BaseModel):
     label: str
 
 
+class Usage(BaseModel):
+    """What one investigation cost in model calls and tokens. Summed once per model answer."""
+
+    # The model that answered last. A refused request may continue on another one.
+    model: str | None = None
+    model_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+
+
 class Report(BaseModel):
     incident_id: str
     # The investigation that produced it. Empty before the first one ends.
@@ -65,6 +77,8 @@ class Report(BaseModel):
     # How long the investigation took and how many tools it called. Empty for the rules agent.
     duration_s: float | None = None
     checks: int | None = None
+    # Model calls and tokens of the investigation. Empty for the rules agent.
+    usage: Usage | None = None
 
 
 class Step(BaseModel):
@@ -89,6 +103,27 @@ class ToolCall(BaseModel):
     # None when the call failed. Then `error` says why.
     result: dict | None = None
     error: str | None = None
+
+
+class Investigation(BaseModel):
+    """One investigation, for the page that compares their time, checks and tokens."""
+
+    run_id: str
+    incident_id: str
+    datacenter_id: str
+    # What the alert named. Never the recorded scenario.
+    component: str | None = None
+    service: str | None = None
+    severity: Literal["critical", "warning"]
+    started_at: str
+    run_status: Literal["running", "completed", "failed"]
+    # Empty until the investigation stored a report.
+    report_status: Literal["pending", "partial", "complete", "failed"] | None = None
+    classification: Scenario | None = None
+    duration_s: float | None = None
+    checks: int | None = None
+    failed_checks: int = 0
+    usage: Usage | None = None
 
 
 class AgentProvider(Protocol):
