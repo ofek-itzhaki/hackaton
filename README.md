@@ -174,6 +174,8 @@ make alert CASE=network
 
 ### פתיחת כרטיסים ב־ServiceNow
 
+[מדריך החיבור ל־ServiceNow](docs/servicenow.md) כולל את הגדרות OAuth, משתני הסביבה, מיפוי הצוותים ובדיקת כרטיס מקצה לקצה.
+
 במצב `AGENT_ENGINE=rules` אין צורך במפתח למודל. הגדירו ב־`.env` את `SNOW_ENABLED=true`, שם הסביבה, פרטי OAuth ומיפוי `SNOW_GROUPS` לפי `.env.example`. בחרו `SNOW_SOURCE` שונה לכל מסד נתונים. גם חקירות על מדידות מוקלטות יכולות לפתוח כרטיס אמיתי. `make demo` משבית את השליחה.
 
 בסיום חקירה של תקרית פתוחה, Relay משתמש במסקנה כדי לבחור את קבוצת היעד. ב־`SNOW_GROUPS` הגדירו את ה־sys_id של כל צוות.
