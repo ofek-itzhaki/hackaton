@@ -57,7 +57,8 @@ class NewConnection(BaseModel):
     # An http or https address. The service checks it, so that the check never echoes a token.
     url: str
     # Sent as "Authorization: Bearer <token>". Checked by the service for the same reason.
-    token: SecretStr
+    # None for a server that needs no token: requests then carry no Authorization header.
+    token: SecretStr | None = None
 
 
 class DeviceResult(BaseModel):

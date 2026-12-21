@@ -578,6 +578,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topology/architecture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Architecture
+         * @description The lab as designed: devices, cables and ports. Drawn from the design, not measured.
+         */
+        get: operations["architecture_api_topology_architecture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhooks/grafana": {
         parameters: {
             query?: never;
@@ -622,6 +642,15 @@ export interface components {
             ans: string;
             /** Sources */
             sources: components["schemas"]["Evidence"][];
+        };
+        /** Architecture */
+        Architecture: {
+            /** Devices */
+            devices: components["schemas"]["LabDevice"][];
+            /** Links */
+            links: components["schemas"]["LabLink"][];
+            /** Site */
+            site: string;
         };
         /** Body_add_api_knowledge_documents_post */
         Body_add_api_knowledge_documents_post: {
@@ -859,6 +888,56 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** LabDevice */
+        LabDevice: {
+            /** Id */
+            id: string;
+            /** Mgmt Ip */
+            mgmt_ip?: string | null;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Rack */
+            rack?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "upstream" | "gateway" | "switch" | "storage" | "server" | "management" | "oob_switch" | "core" | "power";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "a" | "b" | "shared";
+            /** Unit */
+            unit?: string | null;
+        };
+        /** LabLink */
+        LabLink: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ethernet" | "standby" | "vpc_peer" | "ha_sync" | "cluster" | "fc_a" | "fc_b" | "oob" | "uplink";
+            /** Label */
+            label?: string | null;
+            /**
+             * Plane
+             * @enum {string}
+             */
+            plane: "data" | "san" | "management";
+            /** Source */
+            source: string;
+            /** Source Port */
+            source_port?: string | null;
+            /** Target */
+            target: string;
+            /** Target Port */
+            target_port?: string | null;
+        };
         /** Link */
         Link: {
             /** Origin */
@@ -983,11 +1062,8 @@ export interface components {
              * @enum {string}
              */
             kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "cisco_server" | "netapp_storage" | "cisco_switch";
-            /**
-             * Token
-             * Format: password
-             */
-            token: string;
+            /** Token */
+            token?: string | null;
             /** Url */
             url: string;
         };
@@ -2329,6 +2405,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    architecture_api_topology_architecture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Architecture"];
                 };
             };
         };

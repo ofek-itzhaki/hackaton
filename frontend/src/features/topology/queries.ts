@@ -1,9 +1,16 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getTopology, getDevice } from "./api";
+import { getArchitecture, getTopology, getDevice } from "./api";
 export const topologyKeys = {
   incident: (incident: string) => ["topology", incident] as const,
 };
 export const topologyQueries = {
+  // The lab as designed. It changes only with a deploy, so it is never refetched.
+  architecture: () =>
+    queryOptions({
+      queryKey: ["topology", "architecture"] as const,
+      queryFn: ({ signal }) => getArchitecture(signal),
+      staleTime: Infinity,
+    }),
   map: (incident: string) =>
     queryOptions({
       queryKey: topologyKeys.incident(incident),

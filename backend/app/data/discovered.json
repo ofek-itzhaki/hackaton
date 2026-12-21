@@ -4,6 +4,7 @@
   {"id":"CP-MGMT-01","kind":"checkpoint_management","datacenter_id":"DC-01","found_by":"lab"},
   {"id":"SW-01","kind":"cisco_switch","datacenter_id":"DC-01","found_by":"lab"},
   {"id":"SW-02","kind":"cisco_switch","datacenter_id":"DC-01","found_by":"lab"},
+  {"id":"SW-MGMT","kind":"cisco_switch","datacenter_id":"DC-01","found_by":"lab"},
   {"id":"NA-01","kind":"netapp_storage","datacenter_id":"DC-01","found_by":"lab"},
   {"id":"NA-02","kind":"netapp_storage","datacenter_id":"DC-01","found_by":"lab"},
   {"id":"SRV-01","kind":"cisco_server","datacenter_id":"DC-01","found_by":"lab"},

@@ -1,19 +1,51 @@
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button, Pressable } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { LabDrawing, layout } from "../topology/LabDrawing";
+import { topologyQueries } from "../topology/queries";
 import { DeviceMenu, DevicePreview, MapOptions, vendors } from "./devices";
+import { ROWS, X, dataPlane, fallback, standing } from "./labMap";
 import { Routes } from "./routes";
 import { MapNotes } from "./SidePanel";
 import { Control, Icon } from "./ui";
 
 /**
- * The map: six devices, the links between them and what Atlas noted on them.
- * Everything drawn here comes from the measured moment passed in.
+ * The map: every device of the lab design, the cables between them and what Atlas noted.
+ * The six devices the investigation reads carry the measured moment passed in.
  */
+// The vendor mark of each role of the design.
+const marks = {
+  gateway: 0,
+  management: 0,
+  switch: 1,
+  oob_switch: 1,
+  storage: 2,
+};
 function DeviceMark({ column }) {
   return (
     <svg className="vendor" viewBox="0 0 48 48" aria-hidden="true">
-      {column === 0 ? (
+      {column === "server" ? (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          className="text-muted-foreground"
+        >
+          <rect x="6" y="9" width="36" height="12" rx="3" />
+          <rect x="6" y="27" width="36" height="12" rx="3" />
+          <path d="M13 15h8M13 33h8" strokeLinecap="round" />
+        </g>
+      ) : column === "upstream" ? (
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinejoin="round"
+          className="text-muted-foreground"
+          d="M14 36a9 9 0 0 1-1-18 12 12 0 0 1 23 3 7.5 7.5 0 0 1-1 15Z"
+        />
+      ) : column === 0 ? (
         <g fill="none" stroke="#c8326e" strokeWidth="3" strokeLinejoin="round">
           <path fill="#ffedf6" d="M24 4 40 10v11q0 14-16 22Q8 35 8 21V10Z" />
           <path d="m17 23 5 5 10-11" strokeLinecap="round" />
@@ -64,7 +96,16 @@ export function MapCanvas({
   go,
   hold,
   notes,
+  topology,
 }) {
+  const design = useQuery(topologyQueries.architecture()).data ?? fallback;
+  const plane = dataPlane(design.devices, design.links);
+  const measured = new Map(topology.devices.map((d) => [d.id, d]));
+  const reads = new Set(devices.map((d) => d.id));
+  const others = design.devices.filter(
+    (d) => plane.spots.has(d.id) && !reads.has(d.id),
+  );
+  const [picked, pick] = useState(null);
   const [prefs, setPrefs] = useState({
     previews: true,
     spares: true,
@@ -80,7 +121,7 @@ export function MapCanvas({
     setPan([0, 0]);
   }
   function adjust(next) {
-    const z = Math.min(2, Math.max(0.6, Math.round(next * 10) / 10));
+    const z = Math.min(2, Math.max(0.4, Math.round(next * 10) / 10));
     zoom(z);
     setPan((p) => p.map((c) => (c * z) / scale));
   }
@@ -137,12 +178,33 @@ export function MapCanvas({
           aria-label="Map view"
           value={mode}
           options={[
-            { value: "network", label: "Topology" },
+            { value: "network", label: "Data and HA" },
+            { value: "san", label: "SAN" },
+            { value: "management", label: "Out-of-band" },
             { value: "routes", label: "Agent routes" },
           ]}
           onChange={(m) => {
             setMode(m);
-            fit();
+            pick(null);
+            if (m !== "san" && m !== "management") return fit();
+            // A plane drawn at its own size starts small enough to be seen whole.
+            const box = viewport.current.getBoundingClientRect();
+            const size = layout(m, design.devices, design.links);
+            setPan([0, 0]);
+            zoom(
+              Math.max(
+                0.4,
+                Math.min(
+                  1,
+                  Math.floor(
+                    Math.min(
+                      (box.width * 0.9) / size.width,
+                      (box.height * 0.8) / size.height,
+                    ) * 10,
+                  ) / 10,
+                ),
+              ),
+            );
           }}
         />
       </div>
@@ -179,6 +241,27 @@ export function MapCanvas({
               live={live}
               pause={pause}
             />
+          ) : mode !== "network" ? (
+            <LabDrawing
+              // Centred on the map whatever its size, so zooming keeps it in view.
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+              map={layout(mode, design.devices, design.links)}
+              focus={picked}
+              onSelect={pick}
+              marks={Object.fromEntries(
+                design.devices.map((d) => {
+                  const s = standing(measured.get(d.id));
+                  return [
+                    d.id,
+                    {
+                      tone: s.bad ? "danger" : s.known ? "success" : "neutral",
+                      label: s.text,
+                      line: s.text,
+                    },
+                  ];
+                }),
+              )}
+            />
           ) : (
             <DeviceMenu devices={devices} go={go} hold={hold}>
               <div className="diagram">
@@ -189,54 +272,94 @@ export function MapCanvas({
                   fill="none"
                   aria-hidden="true"
                 >
-                  <path data-link="primary" d="M112 84H400" />
-                  <path data-link="cross" d="M112 84C296 84 216 320 400 320" />
-                  <path
-                    data-link="files-b"
-                    className={
-                      snapshot.errorsB || snapshot.portDownB ? "fault" : ""
-                    }
-                    d="M400 320H688"
-                  />
-                  <path
-                    style={{ display: prefs.spares ? undefined : "none" }}
-                    className={"spare" + disabled}
-                    data-link="backup"
-                    d="M112 320H400"
-                  />
-                  <path
-                    style={{ display: prefs.spares ? undefined : "none" }}
-                    className={"spare" + disabled}
-                    data-link="alternate"
-                    d="M112 320C296 320 216 84 400 84"
-                  />
-                  <path
-                    data-link="sync"
-                    className={"sync" + disabled}
-                    d="M112 84V320"
-                  />
-                  <path
-                    data-link="files-a"
-                    className={
-                      snapshot.errors || snapshot.portDown ? "fault" : ""
-                    }
-                    d="M400 84H688"
-                  />
+                  {plane.wires.map((w) => {
+                    const spare = w.kind === "standby";
+                    const fault =
+                      (w.key === "files-a" &&
+                        (snapshot.errors || snapshot.portDown)) ||
+                      (w.key === "files-b" &&
+                        (snapshot.errorsB || snapshot.portDownB));
+                    return (
+                      <path
+                        key={w.source + w.target}
+                        data-link={w.key}
+                        d={w.d}
+                        style={{
+                          display: spare && !prefs.spares ? "none" : undefined,
+                          strokeWidth: w.kind === "vpc_peer" ? 3.4 : undefined,
+                        }}
+                        className={
+                          fault
+                            ? "fault"
+                            : spare
+                              ? "spare" + disabled
+                              : w.kind === "ha_sync"
+                                ? "sync" + disabled
+                                : w.kind === "cluster"
+                                  ? "sync"
+                                  : undefined
+                        }
+                      />
+                    );
+                  })}
                   {!!snapshot.errors && !pause && live === 2 && (
-                    <path className="flow" d="M400 84H688" />
+                    <path
+                      className="flow"
+                      d={plane.wires.find((w) => w.key === "files-a")?.d}
+                    />
                   )}
                 </svg>
-                <span className={"pair" + disabled}>
+                <span
+                  className={"pair" + disabled}
+                  style={{ left: X[1] + "%" }}
+                >
                   {snapshot.down ? "Sync lost" : "HA sync"}
                 </span>
                 {(!!snapshot.errors || snapshot.portDown) && (
                   <Pressable
                     className="faultLabel"
+                    style={{
+                      left: (X[2] + X[3]) / 2 + "%",
+                      top: ROWS[0] + "%",
+                    }}
                     onClick={() => select(2, 2)}
                   >
                     {devices[2].facts.port ?? "Port"}
                   </Pressable>
                 )}
+                {others.map((d) => {
+                  const spot = plane.spots.get(d.id);
+                  const s = standing(measured.get(d.id));
+                  return (
+                    <Pressable
+                      key={d.id}
+                      data-equipment={d.id}
+                      style={{ left: spot.x + "%", top: spot.y + "%" }}
+                      aria-label={d.id + " · " + d.model + " · " + s.text}
+                      title={d.name + " · " + d.model}
+                      onClick={() => inspect("devices")}
+                      className={
+                        "device" +
+                        (s.bad ? " bad" : s.known ? "" : " unmeasured")
+                      }
+                    >
+                      <span className="unit">
+                        <DeviceMark column={marks[d.role] ?? d.role} />
+                        <span className="health">
+                          {s.bad ? (
+                            "!"
+                          ) : s.known ? (
+                            <Icon name="check" size={12} />
+                          ) : (
+                            "?"
+                          )}
+                        </span>
+                      </span>
+                      <strong>{d.name}</strong>
+                      <small>{s.text}</small>
+                    </Pressable>
+                  );
+                })}
                 {devices.map(({ id, col, i, bad, known, status }) => {
                   const highlighted =
                     focus === i || (focus === null && stage === col + 1);
@@ -249,8 +372,8 @@ export function MapCanvas({
                       <Pressable
                         data-equipment={id}
                         style={{
-                          left: 14 + col * 36 + "%",
-                          top: i % 2 ? "76.19%" : "20%",
+                          left: X[col + 1] + "%",
+                          top: ROWS[i % 2] + "%",
                         }}
                         aria-pressed={highlighted}
                         aria-label={id + " · " + vendors[col] + " · " + status}
@@ -288,7 +411,7 @@ export function MapCanvas({
                     </DevicePreview>
                   );
                 })}
-                <MapNotes notes={notes} />
+                <MapNotes notes={notes} columns={X.slice(1, 4)} />
               </div>
             </DeviceMenu>
           )}
@@ -300,7 +423,7 @@ export function MapCanvas({
           label="Zoom out"
           name="minus"
           action={() => adjust(scale - 0.2)}
-          disabled={scale <= 0.6}
+          disabled={scale <= 0.4}
         />
         <Pressable className="percent" onClick={fit} aria-label="Reset zoom">
           {Math.round(scale * 100)}%
@@ -322,7 +445,7 @@ export function MapCanvas({
           ) : (
             "No measurements yet"
           )
-        ) : mode === "network" ? (
+        ) : mode !== "routes" ? (
           <>
             {prefs.spares && (
               <>

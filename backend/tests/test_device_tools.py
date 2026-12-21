@@ -85,6 +85,17 @@ async def test_the_model_reads_a_connected_component_and_learns_which_are_not(cf
 
 
 @pytest.mark.anyio
+async def test_a_server_without_a_token_is_read_without_an_authorization_header(cfg):
+    async with device_server(None) as (devices, called):
+        with TestClient(create_app(cfg.model_copy(update={"connection_key": None}))) as client:
+            provider = connections.build(settings=cfg, db=client.app.state.db, devices=devices)
+            added = provider.connect("SW-01", NewConnection(kind="cisco_switch", url=URL))
+            result = await provider.read("SW-01", "cisco_switch", "read_status", {})
+    assert added.connection is not None and added.connection.token_set is False
+    assert result is not None and called == ["read_status"]
+
+
+@pytest.mark.anyio
 async def test_a_tool_that_may_write_is_never_called():
     async with device_server(TOKEN) as (devices, called):
         with pytest.raises(DeviceError, match="not declared read-only"):

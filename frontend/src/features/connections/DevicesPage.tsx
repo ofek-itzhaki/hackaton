@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LabTopology } from "./LabTopology";
 import { Monitoring } from "./Monitoring";
 import type { Schema } from "@/lib/api";
 import { useConnectionActions } from "./mutations";
@@ -36,20 +38,31 @@ const kinds: Record<Kind, string> = {
 
 /** The components discovery found, and the MCP server Atlas reads each one through. */
 export function DevicesPage() {
+  const [tab, setTab] = useState("components");
   return (
     <div className="h-(--page) overflow-y-auto bg-canvas">
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12">
+      {/* The drawing needs the width of four columns. */}
+      <div
+        className={cn(
+          "mx-auto flex flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12",
+          tab === "topology" ? "max-w-6xl" : "max-w-4xl",
+        )}
+      >
         <h1 className="font-display text-xl font-semibold">Devices</h1>
-        <Tabs defaultValue="components" className="gap-6">
+        <Tabs value={tab} onValueChange={setTab} className="gap-6">
           <TabsList variant="line" aria-label="Connections">
             <TabsTrigger value="components">Components</TabsTrigger>
             <TabsTrigger value="monitoring">Monitoring</TabsTrigger>
+            <TabsTrigger value="topology">Topology</TabsTrigger>
           </TabsList>
           <TabsContent value="components">
             <Components />
           </TabsContent>
           <TabsContent value="monitoring">
             <Monitoring />
+          </TabsContent>
+          <TabsContent value="topology">
+            <LabTopology />
           </TabsContent>
         </Tabs>
       </div>
@@ -190,7 +203,7 @@ function Row({
             {connection.kind !== component.kind &&
               kinds[connection.kind] + " · "}
             {connection.url}
-            {connection.token_set && " · token stored"}
+            {connection.token_set ? " · token stored" : " · no token"}
           </span>
         )}
       </span>
@@ -251,7 +264,11 @@ function ConnectForm({
         onSubmit={(e) => {
           e.preventDefault();
           connect.mutate(
-            { component_id: component.id, body: { kind, url, token } },
+            {
+              component_id: component.id,
+              // An empty field means the server needs no token.
+              body: token ? { kind, url, token } : { kind, url },
+            },
             { onSuccess: onDone },
           );
         }}
@@ -260,7 +277,7 @@ function ConnectForm({
           <DialogTitle>Connect {component.id}</DialogTitle>
           <DialogDescription>
             Atlas reads this component through its vendor&apos;s MCP server,
-            with a fixed token.
+            with a fixed token or none.
           </DialogDescription>
         </DialogHeader>
         <Field>
@@ -295,16 +312,17 @@ function ConnectForm({
           <Input
             id={id + "-token"}
             type="password"
-            required
             autoComplete="off"
             maxLength={4096}
             value={token}
             onChange={(e) => setToken(e.target.value)}
           />
           <FieldDescription>
-            Sent as a bearer token. It is stored on the server and never shown
-            again
-            {component.connection && ", so enter it again to save a change"}.
+            Leave it empty if the server needs no token. A token is sent as a
+            bearer token, stored on the server and never shown again
+            {component.connection?.token_set &&
+              ", so enter it again to keep it when you save a change"}
+            .
           </FieldDescription>
         </Field>
         {connect.error && (

@@ -104,6 +104,14 @@ def test_the_token_is_encrypted_in_the_database(cfg):
     assert TOKEN not in stored
 
 
+def test_a_server_that_needs_no_token_connects_without_one(cfg):
+    body = {"kind": "netapp_storage", "url": "http://10.0.0.9:37595/mcp"}
+    with TestClient(create_app(cfg.model_copy(update={"connection_key": None}))) as client:
+        added = client.put("/api/components/NA-01/connection", json=body)
+    assert added.status_code == 200
+    assert added.json()["connection"]["token_set"] is False
+
+
 def test_without_a_key_no_token_is_stored(cfg):
     with TestClient(create_app(cfg.model_copy(update={"connection_key": None}))) as client:
         response = connect(client)
