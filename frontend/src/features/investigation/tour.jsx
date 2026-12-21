@@ -1,3 +1,4 @@
+import { AlertList } from "../incidents/AlertList";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty";
@@ -486,7 +487,9 @@ export default function Tour({
           focus={asked}
           onClose={closeSheet}
         >
-          {shown === "sources" ? (
+          {shown === "alerts" ? (
+            <AlertList id={incident.id} />
+          ) : shown === "sources" ? (
             <SourcePanel id={incident.id} />
           ) : shown === "devices" ? (
             <Explorer

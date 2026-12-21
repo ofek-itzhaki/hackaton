@@ -9,7 +9,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 port = int(os.getenv("API_PORT", "8010"))
-# 0.0.0.0 lets Grafana in a container reach the webhook. Set WEBHOOK_TOKEN with it.
+# Grafana polling needs only an outbound connection.
 host = os.getenv("API_HOST", "127.0.0.1")
 web = int(os.getenv("WEB_PORT", "3010"))
 env = {**os.environ, "RELAY_API_URL": f"http://127.0.0.1:{port}"}
@@ -17,7 +17,7 @@ demo = "--demo" in sys.argv
 # A reload stops a running review, so the demo does not watch files.
 reload = [] if demo else ["--reload", "--reload-dir", "app"]
 if demo:
-    env |= {"MEASUREMENTS": "recorded", "AGENT_ENGINE": "rules"}
+    env |= {"MEASUREMENTS": "recorded", "AGENT_ENGINE": "rules", "GRAFANA_URL": ""}
     env["DATABASE_URL"] = f"sqlite:///{root}/backend/relay.db"
 
 

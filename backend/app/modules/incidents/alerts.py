@@ -1,72 +1,129 @@
+"""Store deliveries in the same transaction as their incident and run."""
+
 import hashlib
-import json
 from datetime import UTC, datetime
 
-from sqlalchemy import Engine, insert, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import Connection, insert, select, tuple_
 
-from app.contracts.incidents import Alert, AlertMatch, StoredAlert
-
-from .models import alerts
-
-
-def delivery_id(alert: Alert) -> str:
-    key = json.dumps([alert.fingerprint, alert.startsAt, alert.status])
-    return hashlib.sha256(key.encode()).hexdigest()
+from app.contracts.incidents import Alert, IncidentAlert, PolledAlert, StoredAlert
+from app.core.errors import InvalidInput, NotFound
+from app.modules.incidents.models import alerts, incidents
 
 
-class DatabaseAlertLog:
-    def __init__(self, db: Engine):
-        self.db = db
-
-    def save(self, alert: Alert, match: AlertMatch | None) -> tuple[StoredAlert, bool]:
-        row = StoredAlert(
-            id=delivery_id(alert),
+def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | None, bool]:
+    source = alert if isinstance(alert, PolledAlert) else None
+    explicit = alert.labels.get("incident_id")
+    if explicit is not None and not c.scalar(
+        select(incidents.c.id).where(incidents.c.id == explicit)
+    ):
+        raise NotFound(explicit)
+    identity = (explicit, alert.fingerprint, alert.startsAt)
+    # Keep the existing demo's run key for firing notifications.
+    key = hashlib.sha256(
+        str(identity if alert.status == "firing" else (*identity, alert.status)).encode()
+    ).hexdigest()
+    if source:
+        key = hashlib.sha256(
+            f"grafana:{source.fingerprint}:{source.annotation_id}:{source.changed_at}".encode()
+        ).hexdigest()
+    previous = c.execute(select(alerts.c.incident_id).where(alerts.c.id == key)).first()
+    if previous:
+        return key, previous.incident_id, False
+    incident_id = explicit
+    starts_at = alert.startsAt
+    if source and alert.status == "resolved":
+        opening = c.execute(
+            select(alerts.c.incident_id, alerts.c.starts_at)
+            .where(
+                alerts.c.fingerprint == alert.fingerprint,
+                alerts.c.status == "firing",
+                alerts.c.changed_at <= source.changed_at,
+            )
+            .order_by(alerts.c.changed_at.desc())
+        ).first()
+        if opening:
+            incident_id, starts_at = opening
+    elif alert.status == "resolved" and explicit is None:
+        incident_id = c.scalar(
+            select(alerts.c.incident_id).where(
+                alerts.c.fingerprint == alert.fingerprint,
+                alerts.c.starts_at == alert.startsAt,
+                alerts.c.status == "firing",
+            )
+        )
+    c.execute(
+        insert(alerts).values(
+            id=key,
+            incident_id=incident_id,
             fingerprint=alert.fingerprint,
             status=alert.status,
-            starts_at=alert.startsAt,
-            received_at=datetime.now(UTC).isoformat(),
+            starts_at=starts_at,
+            annotation_id=source.annotation_id if source else None,
+            changed_at=source.changed_at if source else None,
+            received_at=now.isoformat(),
             labels=alert.labels,
-            severity=alert.labels.get("severity"),
             component=alert.labels.get("component"),
-            **(match.model_dump() if match else {}),
+            severity=alert.labels.get("severity"),
         )
-        try:
-            with self.db.begin() as c:
-                c.execute(insert(alerts).values(**row.model_dump()))
-        except IntegrityError:
-            with self.db.connect() as c:
-                existing = c.execute(select(alerts).where(alerts.c.id == row.id)).mappings().first()
-                if existing is None:
-                    raise
-                return StoredAlert(**existing), False
-        return row, True
+    )
+    return key, incident_id, True
 
-    def of_incident(self, incident_id: str) -> list[StoredAlert]:
-        with self.db.connect() as c:
-            query = select(alerts).where(alerts.c.incident_id == incident_id)
-            return [
-                StoredAlert(**r)
-                for r in c.execute(
-                    query.order_by(alerts.c.starts_at, alerts.c.received_at)
-                ).mappings()
-            ]
 
-    def recent(self, since: str) -> list[StoredAlert]:
-        with self.db.connect() as c:
-            query = (
-                select(alerts).where(alerts.c.received_at >= since).order_by(alerts.c.received_at)
+def current_alerts(c: Connection, incident_id: str) -> list[IncidentAlert]:
+    """Keep both deliveries in storage and show one current state per alert."""
+    rows = c.execute(
+        select(alerts)
+        .where(alerts.c.incident_id == incident_id)
+        .order_by(alerts.c.starts_at, alerts.c.received_at, alerts.c.status)
+    )
+    result = {}
+    for row in rows:
+        key = (row.fingerprint, row.starts_at)
+        if key not in result or row.status == "resolved":
+            result[key] = IncidentAlert(
+                confidence=result[key].confidence if key in result else row.confidence,
+                reason=result[key].reason if key in result else row.reason,
+                fingerprint=row.fingerprint,
+                startsAt=row.starts_at,
+                labels=row.labels,
+                status=row.status,
             )
-            return [StoredAlert(**r) for r in c.execute(query).mappings()]
+    return list(result.values())
 
-    def take(self, incident_id: str, run_id: str) -> list[StoredAlert]:
-        with self.db.begin() as c:
-            query = (
-                update(alerts)
-                .where(alerts.c.incident_id == incident_id, alerts.c.seen_by.is_(None))
-                .values(seen_by=run_id)
-                .returning(alerts)
-            )
-            return sorted(
-                [StoredAlert(**r) for r in c.execute(query).mappings()], key=lambda a: a.starts_at
-            )
+
+def utc_time(value: str) -> str:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise InvalidInput("Expected an ISO timestamp") from exc
+    if parsed.tzinfo is None:
+        raise InvalidInput("Include a timezone in the timestamp")
+    return parsed.astimezone(UTC).isoformat()
+
+
+def recent(
+    c: Connection,
+    since: str,
+    *,
+    until: str | None,
+    unassigned: bool,
+    after: str | None,
+    limit: int | None,
+) -> list[StoredAlert]:
+    """Read a half-open UTC interval. A whole batch can share a receipt time."""
+    start = utc_time(since)
+    query = select(alerts).where(alerts.c.received_at >= start)
+    if until is not None:
+        end = utc_time(until)
+        if end <= start:
+            raise InvalidInput("until must be later than since")
+        query = query.where(alerts.c.received_at < end)
+    if unassigned:
+        query = query.where(alerts.c.incident_id.is_(None))
+    if after is not None:
+        timestamp = c.scalar(select(alerts.c.received_at).where(alerts.c.id == after))
+        if timestamp is None:
+            raise InvalidInput("Unknown alert cursor")
+        query = query.where(tuple_(alerts.c.received_at, alerts.c.id) > (timestamp, after))
+    query = query.order_by(alerts.c.received_at, alerts.c.id).limit(limit)
+    return [StoredAlert.model_validate(row) for row in c.execute(query).mappings()]

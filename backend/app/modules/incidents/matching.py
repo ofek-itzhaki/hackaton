@@ -1,8 +1,9 @@
 import re
 from datetime import UTC, datetime
 
-from app.contracts.incidents import Alert, AlertLog, AlertMatch, Incident, StoredAlert
-from app.contracts.topology import Topology
+from app.contracts.incidents import Alert, AlertMatch, Incident, StoredAlert
+from app.contracts.integrations import Snapshot
+from app.contracts.topology import TopologyProvider
 from app.core.config import Settings
 from app.core.errors import InvalidInput
 from app.core.llm import LLM, LLMError
@@ -53,12 +54,12 @@ def family(labels: dict[str, str]) -> str | None:
 
 
 class Matcher:
-    def __init__(self, settings: Settings, log: AlertLog, topology: Topology, llm: LLM):
+    def __init__(self, settings: Settings, topology: TopologyProvider, llm: LLM):
         self.settings = settings
-        self.log = log
+        self.topology = topology
         self.llm = llm
-        self.paths = {d.id: d.path for d in topology.devices}
-        self.links = {frozenset((link.source, link.target)) for link in topology.links}
+        mapping = topology.build(Snapshot.empty(settings.measurements))
+        self.links = {frozenset((link.source, link.target)) for link in mapping.links}
 
     def score(self, alert: Alert, case: Incident, rows: list[StoredAlert]) -> AlertMatch | None:
         component = alert.labels["component"]
@@ -74,8 +75,11 @@ class Matcher:
                 return None
         devices = {a.component for a in rows if a.component}
         linked = any(frozenset((component, d)) in self.links for d in devices)
-        path = self.paths[component]
-        same_path = path != "shared" and any(self.paths.get(d) == path for d in devices)
+        location = self.topology.locate(component)
+        if not location:
+            return None
+        path = location.path
+        same_path = path != "shared" and any(self.topology.locate(d) == location for d in devices)
         if any(a.fingerprint == alert.fingerprint for a in local):
             score, reason = 1.0, "Same fingerprint"
         elif local:
@@ -96,7 +100,7 @@ class Matcher:
             score, reason = CONNECTED_SERVICE, "Same service and connected devices"
         elif service in services:
             score, reason = 0.65, "Same service on different paths"
-        elif linked:
+        elif linked and same_path:
             score, reason = 0.8, "Neighbor of an affected device"
         elif same_path:
             score, reason = 0.75, f"Same path {path}"
@@ -104,13 +108,9 @@ class Matcher:
             score, reason = 0.1, "Same site only"
         return AlertMatch(incident_id=case.id, confidence=score, reason=reason)
 
-    async def match(self, alert: Alert, candidates: list[Incident]) -> AlertMatch | None:
-        if not candidates:
-            return None
-        history = {
-            c.id: [a for a in self.log.of_incident(c.id) if a.status == "firing"]
-            for c in candidates
-        }
+    def match(
+        self, alert: Alert, candidates: list[Incident], history: dict[str, list[StoredAlert]]
+    ) -> AlertMatch | None:
         scores = [s for c in candidates if (s := self.score(alert, c, history[c.id]))]
         if not scores:
             return None
@@ -142,7 +142,7 @@ class Matcher:
         criteria = {s.incident_id: f"Same fault as {s.incident_id}" for s in ranked}
         criteria["new"] = "No listed incident explains this alert"
         try:
-            answer = await self.llm.classify(
+            answer = self.llm.classify(
                 state,
                 "Choose the incident with the same underlying fault or new. Compare timing, "
                 "service, component and symptoms. A shared device alone is insufficient. "

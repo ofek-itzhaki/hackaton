@@ -26,7 +26,7 @@ async def investigate(deps: Services, run: Run):
         deps.archive.save_snapshot(case.id, run.id, snapshot)
         report = None
         async for update in deps.agent.investigate(
-            case, snapshot, news=lambda: deps.incidents.alerts.take(case.id, run.id)
+            case, snapshot, news=lambda: deps.incidents.take(case.id, run.id)
         ):
             if isinstance(update, Step):
                 emit(update.type, update.label, update.step, update.detail)

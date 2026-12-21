@@ -17,7 +17,7 @@ const glyphs: Partial<Record<Status, string>> = {
 
 function Brand() {
   return (
-    <a className="brand" href={links.home} aria-label="Relay, newest incident">
+    <a className="brand" href={links.home} aria-label="Relay home">
       <svg
         width="26"
         height="24"
@@ -240,6 +240,21 @@ function Row({
         </i>
         <span className="chat-text">
           <b>{incident.title}</b>
+          {incident.component && (
+            <span className="block truncate text-xs text-muted-foreground">
+              {[
+                incident.component,
+                incident.service,
+                incident.path === "shared"
+                  ? "Shared path"
+                  : incident.path && "Path " + incident.path.toUpperCase(),
+                (incident.alert_count ?? 0) > 1 &&
+                  incident.alert_count + " alerts",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          )}
           <small>
             <span className="chat-status">{label}</span>
             <span>{incident.datacenter_id}</span>

@@ -71,6 +71,8 @@
     --side: clamp(354px, 29vw, 436px);
     /* The bar holds the menu button. It only exists when the sidebar is a drawer. */
     --bar: 0px;
+    /* The height a page has below the bar. */
+    --page: calc(100dvh - var(--bar));
     --nav: clamp(268px, 21vw, 304px);
     --sheet: clamp(320px, 27vw, 400px);
     --space-4: 4px;

@@ -54,15 +54,15 @@ class LLM:
         if "client" in self.__dict__:
             await self.client.close()
 
-    async def classify(self, state: dict, instructions: str, criteria: dict[str, str]) -> Choice:
+    def classify(self, state: dict, instructions: str, criteria: dict[str, str]) -> Choice:
         """TypeSafe System One returns a single named choice with calibrated confidence."""
         key = self.settings.jev_api_key
         if not key:
             raise LLMError("Missing classifier credentials")
         question = {"type": "choice", "instructions": instructions, "criteria": criteria}
         try:
-            async with httpx.AsyncClient(timeout=5) as client:
-                response = await client.post(
+            with httpx.Client(timeout=5) as client:
+                response = client.post(
                     "https://api.typesafe.ai/v1/systemone",
                     headers={"Authorization": f"Bearer {key.get_secret_value()}"},
                     json={"model": "jev-latest", "state": state, "questions": {"match": question}},

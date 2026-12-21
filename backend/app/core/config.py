@@ -37,5 +37,10 @@ class Settings(BaseSettings):
     match_far_s: int = Field(default=3600, gt=0)
     match_far_confidence: float = Field(default=0.9, ge=0, le=1)
 
-    # When set, Grafana must send "Authorization: Bearer <token>".
+    # Empty in offline demos. Grafana is read from the backend only.
+    grafana_url: str | None = None
+    grafana_token: SecretStr | None = None
+    grafana_poll_seconds: int = Field(default=10, ge=1, le=300)
+
+    # Optional authentication for manual demo notifications.
     webhook_token: SecretStr | None = None

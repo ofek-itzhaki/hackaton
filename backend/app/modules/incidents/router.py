@@ -1,12 +1,23 @@
 import asyncio
 import hmac
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
+from pydantic import AwareDatetime
 
 from app.contracts.agent import Report
-from app.contracts.incidents import Datacenter, Event, Incident, Run, Start, StoredAlert, Webhook
+from app.contracts.incidents import (
+    Datacenter,
+    Event,
+    Incident,
+    IncidentAlert,
+    Run,
+    Start,
+    StoredAlert,
+    Webhook,
+)
 from app.core.dependencies import case_file, services
 from app.modules.incidents.investigation import investigate
 
@@ -26,12 +37,6 @@ def incidents(request: Request, datacenter_id: str | None = None) -> list[Incide
 @router.get("/incidents/{incident_id}")
 def incident(request: Request, incident_id: str) -> Incident:
     return services(request).incidents.get(incident_id)
-
-
-@router.get("/incidents/{incident_id}/alerts")
-def incident_alerts(request: Request, incident_id: str) -> list[StoredAlert]:
-    repo = services(request).incidents
-    return repo.alerts.of_incident(repo.get(incident_id).id)
 
 
 @router.get("/incidents/{incident_id}/report")
@@ -65,13 +70,44 @@ def verify_webhook(request: Request, authorization: Annotated[str, Header()] = "
 
 
 @router.post("/webhooks/grafana", status_code=202, dependencies=[Depends(verify_webhook)])
-async def grafana(request: Request, body: Webhook, bg: BackgroundTasks) -> list[Run]:
+def grafana(request: Request, body: Webhook, bg: BackgroundTasks) -> list[Run]:
     deps = services(request)
-    runs = await deps.incidents.receive(body.alerts)
-    for run, created in runs:
+    if request.app.state.settings.grafana_url and any(
+        not a.labels.get("incident_id") for a in body.alerts
+    ):
+        raise HTTPException(409, "Polling enabled. Only explicit demo incidents are accepted.")
+    results = deps.incidents.receive(body.alerts)
+    for run, created in results:
         if created:
             bg.add_task(investigate, deps, run)
-    return [run for run, _ in runs]
+    return [run for run, _ in results]
+
+
+@router.get("/alerts")
+def recent_alerts(
+    request: Request,
+    since: AwareDatetime | None = None,
+    until: AwareDatetime | None = None,
+    unassigned: bool = False,
+    after: Annotated[str | None, Query(max_length=64)] = None,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+) -> list[StoredAlert]:
+    """Deliveries received in [since, until), defaulting to the last hour.
+    Pass the last alert id as after to continue reading the same interval.
+    """
+    start = since or (until or datetime.now(UTC)) - timedelta(hours=1)
+    return services(request).incidents.recent(
+        start.isoformat(),
+        until=until.isoformat() if until else None,
+        unassigned=unassigned,
+        after=after,
+        limit=limit,
+    )
+
+
+@router.get("/incidents/{incident_id}/alerts")
+def incident_alerts(request: Request, incident_id: str) -> list[IncidentAlert]:
+    return services(request).incidents.alerts(incident_id)
 
 
 @router.get("/investigations/{run_id}/events")

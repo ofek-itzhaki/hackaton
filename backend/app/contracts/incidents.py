@@ -34,6 +34,7 @@ class Incident(BaseModel):
     telemetry_run_id: str | None = None
     # "Under investigation" is derived from latest_run.status == "running".
     latest_run: Run | None = None
+    alert_count: int | None = None
     # When the last alert joined. An alert can join until MATCH_FAR_S after it.
     last_alert_at: str | None = None
     resolved_at: str | None = None
@@ -71,6 +72,18 @@ class Alert(BaseModel):
     status: Literal["firing", "resolved"] = "firing"
 
 
+class IncidentAlert(Alert):
+    confidence: float | None = None
+    reason: str | None = None
+
+
+class PolledAlert(Alert):
+    """An observed state change, with a stable source identity."""
+
+    annotation_id: int
+    changed_at: str
+
+
 class Webhook(BaseModel):
     alerts: list[Alert] = Field(min_length=1, max_length=30)
 
@@ -83,6 +96,8 @@ class StoredAlert(BaseModel):
     status: Literal["firing", "resolved"]
     starts_at: str
     received_at: str
+    annotation_id: int | None = None
+    changed_at: str | None = None
     labels: dict[str, str]
     # Copied from the labels. Empty when the alert did not say.
     severity: str | None = None
@@ -106,7 +121,9 @@ class AlertMatch(BaseModel):
 class AlertMatcher(Protocol):
     """Decides whether an alert belongs to an incident. In modules/incidents/matching.py."""
 
-    async def match(self, alert: Alert, candidates: list[Incident]) -> AlertMatch | None:
+    def match(
+        self, alert: Alert, candidates: list[Incident], history: dict[str, list[StoredAlert]]
+    ) -> AlertMatch | None:
         """The most likely candidate, or None when none fits.
 
         `candidates` are the incidents whose last alert, or resolution, is at most
@@ -134,10 +151,18 @@ class AlertLog(Protocol):
 
 
 class IncidentProvider(Protocol):
-    alerts: AlertLog
-
-    async def receive(self, alerts: list[Alert]) -> list[tuple[Run, bool]]: ...
-    def open(self, alert: Alert) -> Incident: ...
+    def recent(
+        self,
+        since: str,
+        *,
+        until: str | None = None,
+        unassigned: bool = False,
+        after: str | None = None,
+        limit: int | None = None,
+    ) -> list[StoredAlert]: ...
+    def receive(self, batch: list[Alert]) -> list[tuple[Run, bool]]: ...
+    def alerts(self, incident_id: str) -> list[IncidentAlert]: ...
+    def take(self, incident_id: str, run_id: str) -> list[StoredAlert]: ...
     def datacenters(self) -> list[Datacenter]: ...
     def list(self, datacenter_id: str | None = None) -> list[Incident]: ...
     def get(self, incident_id: str) -> Incident: ...

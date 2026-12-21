@@ -1,4 +1,15 @@
-from sqlalchemy import JSON, Column, Float, ForeignKey, Integer, String, Table, insert, select
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Column,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    insert,
+    select,
+)
 
 from app.core.database import metadata
 
@@ -45,6 +56,13 @@ events = Table(
     Column("seq", Integer, primary_key=True),
     Column("payload", JSON, nullable=False),
 )
+poll_positions = Table(
+    "poll_positions",
+    metadata,
+    Column("source", String(64), primary_key=True),
+    Column("through_ms", BigInteger, nullable=False),
+)
+
 # Every alert as received, including those that match no incident.
 alerts = Table(
     "alerts",
@@ -54,7 +72,9 @@ alerts = Table(
     Column("fingerprint", String(128), nullable=False),
     Column("status", String(20), nullable=False),
     Column("starts_at", String(64), nullable=False),
-    Column("received_at", String(40), nullable=False),
+    Column("received_at", String(40), nullable=False, index=True),
+    Column("annotation_id", BigInteger),
+    Column("changed_at", String(40)),
     Column("labels", JSON, nullable=False),
     # Copied from the labels, to find alerts by severity and by component.
     Column("severity", String(20)),

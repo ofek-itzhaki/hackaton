@@ -89,15 +89,15 @@ def test_distinct_faults_on_one_device(
             {**a, "fingerprint": "repeat", "startsAt": (START + timedelta(seconds=5)).isoformat()},
         )
         repo = client.app.state.services.incidents
-        assert len(repo.alerts.of_incident(first["incident_id"])) == 2
-        assert len(repo.alerts.of_incident(second["incident_id"])) == 1
+        assert len(repo.alerts(first["incident_id"])) == 2
+        assert len(repo.alerts(second["incident_id"])) == 1
 
 
 def test_linked_service_does_not_need_jev(cfg: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg.jev_api_key = SecretStr("fixture")
     with TestClient(create_app(cfg)) as client:
 
-        async def unexpected(*args: object) -> None:
+        def unexpected(*args: object) -> None:
             pytest.fail("Strong structural evidence should be sufficient")
 
         monkeypatch.setattr(client.app.state.services.llm, "classify", unexpected)
@@ -105,7 +105,7 @@ def test_linked_service_does_not_need_jev(cfg: Settings, monkeypatch: pytest.Mon
         for e in (a, b, c):
             e["labels"]["svc"] = "checkout"
         (run,) = send(client, a, b, c)
-        assert len(client.app.state.services.incidents.alerts.of_incident(run["incident_id"])) == 3
+        assert len(client.app.state.services.incidents.alerts(run["incident_id"])) == 3
 
 
 @pytest.mark.parametrize(
@@ -130,8 +130,8 @@ def test_jev_decision(
     cfg.jev_api_key = SecretStr("fixture")
     calls = []
 
-    async def respond(
-        self: httpx.AsyncClient, request: httpx.Request, **kwargs: object
+    def respond(
+        self: httpx.HTTPTransport, request: httpx.Request, **kwargs: object
     ) -> httpx.Response:
         assert str(request.url) == "https://api.typesafe.ai/v1/systemone"
         assert request.headers["authorization"] == "Bearer fixture"
@@ -148,7 +148,7 @@ def test_jev_decision(
         }
         return httpx.Response(200, json={"answers": {"match": answer}}, request=request)
 
-    monkeypatch.setattr(httpx.AsyncClient, "send", respond)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", respond)
     with TestClient(create_app(cfg)) as client:
         initial = seed("write", "SRV-01")
         initial["labels"]["private-label"] = "omit"
@@ -167,7 +167,7 @@ def test_storm_uses_no_model(cfg: Settings, monkeypatch: pytest.MonkeyPatch) -> 
     cfg.jev_api_key = SecretStr("fixture")
     with TestClient(create_app(cfg)) as client:
 
-        async def unexpected(*args: object) -> None:
+        def unexpected(*args: object) -> None:
             pytest.fail("Repeated component reached classifier")
 
         monkeypatch.setattr(client.app.state.services.llm, "classify", unexpected)
@@ -185,7 +185,7 @@ def test_jev_can_select_an_older_incident(cfg: Settings, monkeypatch: pytest.Mon
         second = send(client, seed("overload", "SRV-02", 2))[0]["incident_id"]
         cfg.jev_api_key = SecretStr("fixture")
 
-        async def choose(state: dict, instructions: str, criteria: dict) -> Choice:
+        def choose(state: dict, instructions: str, criteria: dict) -> Choice:
             assert set(state["incidents"]) == {first, second}
             return Choice(type="choice", choice=first, confidence=0.98)
 
@@ -194,10 +194,10 @@ def test_jev_can_select_an_older_incident(cfg: Settings, monkeypatch: pytest.Mon
         event = seed("storage", "NA-02", 3)
         (run,) = send(client, event)
         assert run["incident_id"] == first
-        assert len(repo.alerts.of_incident(first)) == 2
-        assert len(repo.alerts.of_incident(second)) == 1
-        assert len(repo.alerts.take(first, run["id"])) == 2
-        assert not repo.alerts.take(first, run["id"])
+        assert len(repo.alerts(first)) == 2
+        assert len(repo.alerts(second)) == 1
+        assert len(repo.take(first, run["id"])) == 2
+        assert not repo.take(first, run["id"])
 
 
 def test_live_starts_without_demo_incidents(cfg: Settings) -> None:
@@ -211,10 +211,10 @@ def test_unavailable_classifier_uses_topology(
 ) -> None:
     cfg.jev_api_key = SecretStr("fixture")
 
-    async def timeout(*args: object, **kwargs: object) -> None:
+    def timeout(*args: object, **kwargs: object) -> None:
         raise httpx.ReadTimeout("unreachable")
 
-    monkeypatch.setattr(httpx.AsyncClient, "send", timeout)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", timeout)
     with TestClient(create_app(cfg)) as client:
         (run,) = send(client, seed("write", "SRV-01"), seed("port", "SW-01", 15))
         rows = client.get(f"/api/incidents/{run['incident_id']}/alerts").json()

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /*
@@ -16,7 +16,7 @@ function files(dir: string): string[] {
     return statSync(path).isDirectory() ? files(path) : [path];
   });
 }
-const all = files(src).map((path) => path.slice(src.length + 1).split(sep).join("/"));
+const all = files(src).map((path) => relative(src, path).split(sep).join("/"));
 const code = all.filter(
   (f) => /\.(tsx|jsx|ts)$/.test(f) && !/\.test\./.test(f),
 );
@@ -36,7 +36,11 @@ describe("one design system", () => {
   it("does not grow the old stylesheets", () => {
     const bytes = all
       .filter((f) => f.startsWith("app/legacy/"))
-      .reduce((sum, f) => sum + Buffer.byteLength(read(f).replaceAll("\r\n", "\n")), 0);
+      // Measure the bytes committed to Git, independent of Windows CRLF checkout.
+      .reduce(
+        (sum, f) => sum + Buffer.byteLength(read(f).replaceAll("\r\n", "\n")),
+        0,
+      );
     expect(bytes).toBeLessThanOrEqual(LEGACY_CSS_BYTES);
   });
 

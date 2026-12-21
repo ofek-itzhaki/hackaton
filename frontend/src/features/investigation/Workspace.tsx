@@ -11,6 +11,7 @@ import { useCalls, type Call } from "../incidents/calls";
 import { useInvestigation } from "../incidents/live";
 import { incidentQueries } from "../incidents/queries";
 import { integrationQueries } from "../integrations/queries";
+import { HomePage } from "../home/HomePage";
 import { KnowledgePanel } from "../knowledge/KnowledgePanel";
 import { topologyQueries } from "../topology/queries";
 import { nothing } from "./measured";
@@ -27,13 +28,6 @@ export default function Workspace() {
   const incident = list.data?.find((i) => i.id === openId);
   const { call, queue, stage, finish } = useCalls(list.data, openId);
   const calling = list.data?.find((i) => i.id === call?.id);
-
-  // The address without an incident opens the newest chat.
-  const newest = list.data?.[0]?.id;
-  useEffect(() => {
-    if (route.page === "home" && newest)
-      location.replace(links.incident(newest));
-  }, [route.page, newest]);
 
   // Every chat is ready before it is opened, so switching never shows a blank.
   useEffect(() => {
@@ -118,7 +112,9 @@ export default function Workspace() {
                 : (incident?.title ?? "Relay")}
           </b>
         </header>
-        {route.page === "library" ? (
+        {route.page === "home" ? (
+          <HomePage incidents={list.data} />
+        ) : route.page === "library" ? (
           <KnowledgePanel />
         ) : route.page === "chat" ? (
           <InfrastructureChat key={route.id} id={route.id} />
