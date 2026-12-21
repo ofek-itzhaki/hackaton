@@ -3,6 +3,7 @@ import "boopface";
 import { Pressable } from "@/components/ui/button";
 import { useAutoScroll } from "../investigation/autoscroll";
 import { Composer, Conversation } from "../investigation/Conversation";
+import { SoundToggle } from "../investigation/SoundToggle";
 import { patchThread, sendQuestion, useThread } from "../investigation/thread";
 import { useAskInfrastructure } from "./mutations";
 
@@ -57,6 +58,9 @@ export function InfrastructureChat({ id }: { id: string }) {
           <strong>Atlas</strong>
           <small>Logs from every datacenter</small>
         </div>
+        <span className="ms-auto">
+          <SoundToggle />
+        </span>
       </header>
       <div className="thread" ref={scroll}>
         <div className="infra-column">

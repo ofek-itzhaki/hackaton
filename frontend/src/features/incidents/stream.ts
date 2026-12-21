@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Schema } from "@/lib/api";
+import { play } from "@/lib/sound";
 import { integrationKeys } from "../integrations/queries";
 import { topologyKeys } from "../topology/queries";
 import { incidentKeys } from "./queries";
@@ -58,6 +59,7 @@ export function useRunStream(run: Schema["Run"] | undefined, ready: boolean) {
       if (
         ["investigation.completed", "investigation.failed"].includes(event.type)
       ) {
+        play(event.type === "investigation.completed" ? "done" : "fail");
         es.close();
         void refresh();
       }
@@ -88,6 +90,10 @@ export function useAlertStream(incident: string, ready: boolean) {
     );
     es.onmessage = (msg) => {
       const alert = JSON.parse(msg.data) as Delivery;
+      const known = client
+        .getQueryData<Delivery[]>(key)
+        ?.some((row) => row.id === alert.id);
+      if (!known) play("alert");
       client.setQueryData<Delivery[]>(key, (old) => mergeDelivery(old, alert));
       void client.invalidateQueries({
         queryKey: incidentKeys.alerts(incident),
