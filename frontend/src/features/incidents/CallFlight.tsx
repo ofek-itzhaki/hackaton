@@ -22,7 +22,7 @@ const TRIP_MS = 820;
 const READ_MS = 1500;
 const GOT_IT_MS = 620;
 const DOCK_WAIT_MS = 5000;
-const FACE = 46;
+const FACE = 60;
 const ROW_FACE = 34;
 
 const spot = (el: Element | null | undefined, size: number): Spot | null => {
@@ -211,7 +211,7 @@ export function CallFlight({
       </div>
       <div className="call-face">
         <boop-face
-          size="46"
+          size="60"
           auto-sleep="0"
           petting="false"
           press-squeeze="false"
