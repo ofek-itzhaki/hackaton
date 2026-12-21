@@ -45,7 +45,11 @@
 
 **כלים מקומיים** קוראים את המידע של Relay עצמה. הם נרשמים ב־`backend/app/modules/agent/tools/`, קובץ אחד לכל מקור. הרישום בודק שלכל כלי יש שם תקין, תיאור שמסביר מתי להשתמש בו, קלט מתואר ותחנה.
 
-**כלי ספק** קוראים את שרת ה־MCP של רכיב מסוים: שער או שרת ניהול של Check Point, שרת Dell או Cisco, מערכת NetApp או מתג Cisco. אדם מחבר לרכיב שרת MCP עם כתובת וטוקן קבוע (`modules/connections`). לכל ספק יש קובץ ב־`tools/`, כמו `cisco_switch.py`, ובו רק רשימת הפונקציות. `tools/devices.py` עושה את השאר: המודל נותן רק שם רכיב, נקראים רק כלים שמוצהרים כקריאה בלבד, ורכיב בלי שרת מחזיר `connected=false`, כלומר לא נמדד. הפונקציות של שרתי Dell ו־Cisco נכתבו. שרתי ה־MCP שלהם נמצאים ב־repo של הסימולטור, `hackaton-simulations`, בתיקיות `dell_mcp` ו־`cisco_mcp`. תהליך אחד משרת את כל השרתים של ה־vendor, ו־Relay מעביר לו את שם הרכיב ב־`server_id` (`component_argument` ב־`devices.py`). הם קוראים את ה־API של הרכיבים בסימולטור, ושומרים את הדגימות של הריצה כדי לענות גם לשנייה שעברה (`at_s`).
+**כלי ספק** קוראים את שרת ה־MCP של רכיב מסוים: שער או שרת ניהול של Check Point, שרת Dell, מערכת NetApp או מתג Cisco. אדם מחבר לרכיב שרת MCP עם כתובת וטוקן קבוע (`modules/connections`). לכל ספק יש קובץ ב־`tools/`, כמו `cisco_switch.py`, ובו רק רשימת הפונקציות. `tools/devices.py` עושה את השאר: המודל נותן רק שם רכיב, נקראים רק כלים שמוצהרים כקריאה בלבד, ורכיב בלי שרת מחזיר `connected=false`, כלומר לא נמדד. בחקירה חיה, חיבור לרכיב באתר התקרית מציע לסוכן את כלי היצרן במקום כלי המדידות החופפים. הקריאות לסימולטור נשלחות לשניית הפגיעה או לדגימה האחרונה כשאין סימון פגיעה. תוצאה מהרצה אחרת או מזמן אחר נפסלת.
+
+להפעלה מקומית הגדירו ב־`.env` את `MEASUREMENTS=live`, ‏`AGENT_ENGINE=llm`, הרשאות למודל ו־`CONNECTION_KEY` לפי `.env.example`. הפעילו את שרת המדידות בפורט 8100 עם `make telemetry` וחברו במסך הרכיבים את SW-01 ו־SW-02 כמתגי Cisco, את CP-01 ו־CP-02 כשערי Check Point ואת CP-MGMT-01 כשרת הניהול. כתובת ה־MCP לכולם היא `http://127.0.0.1:8100/mcp`, שרת המדידות עצמו, שחושף את כל כלי היצרן באותם שמות. חברו את שני המתגים ואת שני השערים: חיבור של רכיב אחד מסתיר את כלי המדידות החופפים לכל האתר, ורכיב שלא חובר נקרא אז כלא נמדד. השרת המקומי אינו דורש אימות, אך מסך החיבור דורש טוקן. השתמשו בערך מעבדה ייעודי בלבד. חקירות מוקלטות לא פונות לסימולטור.
+
+שרתי Dell ו־Cisco נקראים משרתי ה־MCP שב־repo של הסימולטור, `hackaton-simulations`, בתיקיות `dell_mcp` ו־`cisco_mcp`. תהליך אחד משרת את כל השרתים של ה־vendor, וכל השרתים שלו מתחברים לאותה כתובת: `http://127.0.0.1:8201/mcp` ל־Dell ו־`http://127.0.0.1:8301/mcp` ל־Cisco. Relay מעביר את שם השרת ב־`server_id` ואת שניית הפגיעה ב־`at_s`. כלי השרתים לא מחליפים אף כלי מדידות, ומוצעים רק כששרת מאותו סוג מחובר באתר התקרית.
 
 כלי חדש כותבים לפי ה־skill [add-agent-tool](../.claude/skills/add-agent-tool/SKILL.md). סוכן קוד טוען אותו לבד כשמבקשים ממנו להוסיף כלי.
 
@@ -59,6 +63,18 @@
 | `read_service_metrics` | Grafana MCP · Mimir | השפעה | האם איסוף המדדים הצליח ומה היה קצב שגיאות HTTP 5xx | נכתב, `tools/grafana.py` |
 | `search_error_traces` | Grafana MCP · Tempo | רשת ושרתים | אילו בקשות כללו שגיאה בשירות שנפגע | נכתב, `tools/grafana.py` |
 | `servers_compare_writes`, ‏`servers_get_status` | מדידות | השפעה | האם שרת אחד איטי או שניהם | קיים בשרת המדידות |
+| `switch_fabric`, `switch_details`, `switch_topology` | Cisco MCP | רשת | מה מצב המתג ולאילו שכנים הוא מחובר | פעיל |
+| `switch_crc`, `switch_rates`, `switch_queues`, `switch_optics` | Cisco MCP | רשת | האם שגיאות, עומס או רמות האות מסבירים עיכוב | פעיל |
+| `switch_anomalies`, `switch_anomaly`, `switch_syslog` | Cisco MCP | רשת | אילו חריגות נרשמו ומתי | פעיל |
+| `switch_resources`, `switch_environment` | Cisco MCP | רשת | מה מצב המשאבים והחומרה | פעיל |
+| `gateway_health`, `gateway_sync`, `gateway_compare`, `gateway_snapshot` | Check Point MCP | שערים | מה מצב חברי האשכול והסנכרון | פעיל |
+| `gateway_range`, `gateway_events`, `gateway_system_events` | Check Point MCP | שערים | מתי השתנו המדדים ומצב האשכול | פעיל |
+| `gateway_denies`, `gateway_policy`, `gateway_vpn` | Check Point MCP | שערים | האם היו חסימות ומה מצב המדיניות והמנהרות | פעיל |
+| `management_logs`, `management_gateways` | Check Point Management MCP | שערים | אילו שערים מנוהלים ואיזו תעבורה נחסמה | פעיל |
+| `dell_server_read_system`, ‏`dell_server_read_hardware`, ‏`dell_server_read_cpu_usage` | Dell MCP | רשת ושרתים | האם השרת דלוק, איזה חלק בחומרה שלו נפל, והאם הוא עצמו עמוס, ברגע התקלה | פעיל |
+| `dell_server_read_network_ports`, ‏`dell_server_read_changes` | Dell MCP | רשת ושרתים | האם פורט של השרת למטה או קופץ ולאיזה פורט במתג הוא מחובר, ומה השתנה ומתי | פעיל |
+| `cisco_server_read_system`, ‏`cisco_server_read_hardware`, ‏`cisco_server_read_cpu_usage` | Cisco server MCP | רשת ושרתים | האם השרת דלוק, איזה חלק בחומרה שלו נפל, והאם הוא עצמו עמוס, ברגע התקלה | פעיל |
+| `cisco_server_read_network_ports`, ‏`cisco_server_read_changes` | Cisco server MCP | רשת ושרתים | האם פורט של השרת למטה או קופץ ולאיזה פורט במתג הוא מחובר, ומה השתנה ומתי | פעיל |
 | `health_summary`, ‏`checkpoint_get_sync`, ‏`checkpoint_get_denies` | מדידות | שערים | האם שער נפל או יצא מסנכרון | קיים בשרת המדידות |
 | `get_nd_fabric_network_analytics`, ‏`get_nd_unified_topology`, ‏`cisco_get_transceiver`, ‏`get_cpu_information` | מדידות | רשת ושרתים | האם העיכוב ברשת או בשרת | קיים בשרת המדידות |
 | `get_volume_performance`, ‏`get_lifs`, ‏`get_network_ports`, ‏`get_lldp_neighbors` | מדידות | אחסון | האם האחסון איטי | קיים בשרת המדידות |
@@ -75,8 +91,6 @@
 | `list_past_incidents` | תקריות ודוחות | החלטה | אילו תקריות קודמות באותו אתר נגעו ברכיב או בשירות | נכתב, `tools/history.py` |
 | `read_past_incident` | תקריות ודוחות | החלטה | מה נבדק בתקרית עבר, ומה אדם אישר כסיבה | נכתב, `tools/history.py` |
 | `read_current_report` | תקריות ודוחות | החלטה | מה חקירה קודמת של התקרית הזאת כבר מצאה, כדי לא לחזור על בדיקות | נכתב, `tools/reports.py` |
-| `cisco_server_read_system`, ‏`cisco_server_read_hardware`, ‏`cisco_server_read_cpu_usage` | שרת ה־MCP של שרת Cisco | רשת ושרתים | האם השרת דלוק, איזה חלק בחומרה שלו נפל, והאם הוא עצמו עמוס, גם ברגע התקלה | נכתב, `tools/cisco_server.py` |
-| `cisco_server_read_network_ports`, ‏`cisco_server_read_changes` | שרת ה־MCP של שרת Cisco | רשת ושרתים | האם פורט של השרת למטה או קופץ ולאיזה פורט במתג הוא מחובר, ומה השתנה ומתי | נכתב, `tools/cisco_server.py` |
 
 כללים לכל כלי:
 

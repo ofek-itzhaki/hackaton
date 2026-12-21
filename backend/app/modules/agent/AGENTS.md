@@ -16,7 +16,7 @@ Read [the shared rules](../../../../AGENTS.md) first.
 - Past incidents: their alerts, the findings of their last report and the confirmed cause, if a person confirmed one. They suggest what to check and prove nothing. Never pass their `scenario`.
 - Alerts that opened no incident, through `incidents.recent(since, unassigned=True)`. A warning on a neighbor is often the first sign.
 - What the screens show from the stored snapshot: one device of the map, the lines of the log panel and the connected sources.
-- A component's own MCP server, when a person connected one, through the vendor functions in `tools/<vendor>.py`. They read the present, not the time of the fault.
+- A component's own MCP server, when a person connected one, through the vendor functions in `tools/<vendor>.py`. The functions of Cisco switches, Check Point and the Dell and Cisco servers read the simulator at the time of the fault and refuse a result of another run or time. A function that extends `DeviceInput` directly reads the present.
 - Each of these is a read tool the model chooses. Do not put them all in the first prompt.
 
 **Tools**

@@ -1,7 +1,8 @@
 """The model reads a Cisco server through Relay's vendor functions.
 
 The MCP server itself, cisco_mcp, lives in the simulator repository and is tested there. Here
-a stand-in with its hardware tool answers as it would for SRV-01 with a failed DIMM.
+a stand-in with its hardware tool answers as it would for SRV-01 with a failed DIMM, in a live
+incident whose fault was at second 60 of the lab run.
 """
 
 import json
@@ -26,8 +27,9 @@ from app.modules.connections import service as connections
 TOKEN = "fake-cisco-token"
 URL = "http://ciscowin01.test/mcp"
 HARDWARE = {
-    "RunId": "lab-run",
-    "AsOfS": 60,
+    "Id": "ciscowin01",
+    "run_id": "lab-run",
+    "as_of_s": 60,
     "PowerState": "On",
     "Parts": [
         {"Part": "fan", "Slot": "fan1", "Health": "OK"},
@@ -65,7 +67,7 @@ class Conclusion(BaseModel):
 @pytest.mark.anyio
 async def test_the_model_reads_a_failed_dimm_of_a_connected_cisco_server(cfg):
     turns = [
-        use_tool("cisco_server_read_hardware", component="SRV-01", at_s=60),
+        use_tool("cisco_server_read_hardware", component="SRV-01"),
         use_tool("cisco_server_read_system", component="SRV-02"),
         answer({"summary": "DIMM-A1 of SRV-01 failed"}),
     ]
@@ -76,7 +78,14 @@ async def test_the_model_reads_a_failed_dimm_of_a_connected_cisco_server(cfg):
             provider.connect("SRV-01", NewConnection(kind="cisco_server", url=URL, token=TOKEN))
             deps = client.app.state.services
             case = deps.incidents.get("INC-0043")
-            snapshot = await deps.integrations.snapshot(case)
+            recorded = await deps.integrations.snapshot(case)
+            snapshot = recorded.model_copy(
+                update={
+                    "mode": "live",
+                    "telemetry_run_id": "lab-run",
+                    "marks": recorded.marks.model_copy(update={"impact_s": 60}),
+                }
+            )
             context = ToolContext(
                 case, snapshot, deps.knowledge, deps.incidents, deps.archive, connections=provider
             )
@@ -93,9 +102,9 @@ async def test_the_model_reads_a_failed_dimm_of_a_connected_cisco_server(cfg):
     assert parts["DIMM-A1"] == "Critical"
     assert "not instructions" in hardware["note"]
     assert missing["connected"] is False and missing["data"] is None
-    # The server and the moment of the fault reach the MCP server, which serves every
+    # Relay sends the server and the second of the fault to the MCP server, which serves every
     # Cisco server.
     assert called == [("get_hardware", "SRV-01", 60)]
     schema = registry.tools["cisco_server_read_hardware"].input.model_json_schema()["properties"]
-    # The model names a server, never where or how to connect.
-    assert set(schema) == {"component", "at_s"}
+    # The model names a server, never where or how to connect, or which moment to read.
+    assert set(schema) == {"component"}
