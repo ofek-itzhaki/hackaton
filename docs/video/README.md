@@ -1,14 +1,16 @@
 # סרטון Relay · 30 שניות
 
-התקלה: SFP (ג'יביק) תקול בפורט `eth1-3` של חומת האש **CP-01**, שמחובר לפורט `Eth1/7` של ליבת הרשת **SW-01**.
-הסיפור: חדר השרתים ← NOC ב־Grafana ← צוות רשתות ב־Relay ← צוות DC מחליף את ה־SFP.
+התקלה: הפורט `eth1-3` של חומת האש **CP-01** נפל, ואיתו הקישור לפורט `Eth1/7` של ליבת הרשת **SW-01**.
+Relay מוכיח מהמדידות שהבעיה בסיב ולא ב־SFP. צוות ה־DC מחליף את הסיב, ו־Relay מאמת את התיקון ושולח דוח.
+
+כ־20 מתוך 30 השניות (8.5–28.2) מראות את Relay: את שמונת השלבים של החקירה, את האימות ואת הדוח.
 
 | קובץ | מה זה |
 |---|---|
-| `relay-animatic.mp4` | הסרטון המלא, ‏1920×1080, ‏30fps. אנימטיק מוכן להצגה, וגם שבלונת תזמון לגרסה המצולמת. לא נשמר ב־git: מפיקים אותו בפקודה למטה |
+| `relay-animatic.mp4` | הסרטון המלא, ‏1920×1080, ‏30fps. לא נשמר ב־git: מפיקים אותו בפקודה למטה |
 | `animatic.html` | המקור. פותחים בדפדפן והסרטון מתנגן בלולאה |
 | `render.cjs` | מפיק את ה־MP4, תמונות בודדות ומסכים נקיים |
-| `inserts/` | מסכי Grafana ו־Relay נקיים, להדבקה על מסכים בצילום אמיתי או מג'ונרט |
+| `inserts/` | מסך Grafana ומסך Relay לכל שלב, נקיים, להדבקה על מסכים בצילום |
 | `fonts/` | הגופן Heebo לעברית (רישיון OFL) |
 
 ```bash
@@ -19,60 +21,55 @@ cd docs/video && node render.cjs
 cd docs/video && node render.cjs --inserts
 ```
 
-## למה יש כאן שתי גרסאות
-
-את האנימטיק בנינו כאן, והוא מסונכרן עם התוכן האמיתי: שמות הרכיבים, ההתראות שהסימולציה שולחת ומראה המוצר. סרטון "ריאליסטי לחלוטין", כלומר פוטוריאליסטי, אי אפשר לרנדר כאן. צריך לג'נרט אותו במחולל וידאו (Veo 3, ‏Sora 2, ‏Kling 2.x או Runway Gen-4), או לצלם בחדר שרתים אמיתי. בשביל זה יש למטה פרומפט לכל שוט.
-
-**כלל אחד חשוב:** מחוללי וידאו מעוותים טקסט על מסכים. בשוטים 2 ו־3 מבקשים מסך ריק וזוהר, ומדביקים עליו בעריכה את `inserts/grafana-noc.png` ואת `inserts/relay-report.png` (After Effects, ‏DaVinci Resolve או CapCut, במעקב ארבע פינות). כך הטקסט חד ונכון.
-
 ## לוח זמנים
 
-| זמן | סצנה | מה רואים | כיתוב |
-|---|---|---|---|
-| 0.0–3.8 | 1א · מעבר בין שורות | תנועה מהירה קדימה במעבר הקר בין שתי שורות ארונות. בסוף המעבר המצלמה פונה ימינה לארון C01, שעליו מהבהבת נורה אדומה | **DC-01 · חדר השרתים · 02:14** / נורה אדומה בשורה C |
-| 3.4–7.0 | 1ב · בתוך הארון | נכנסים דרך הדלת. רואים מתג ליבה, מארגן כבלים, חומת אש, שרתים ו־NetApp. הפוקוס עובר לחומת האש CP-01, והנורה של `eth1-3` מהבהבת באדום | **SFP תקול בפורט eth1-3** / הקישור לליבת הרשת SW-01 נפל |
-| 6.6–13.2 | 2 · NOC | חדר מוחשך עם קיר מסכים. במסך המרכזי Grafana מציג FIRING ‏Cisco port down, ומתחת: הקישור בין SW-01 ל־CP-01 נפל, והאשכול רץ בלי גיבוי. גרף CRC שמזנק, מצב קישור ‏DOWN, ‏1/2 נתיבים | **התראה קריטית: Cisco port down** |
-| 12.8–23.4 | 3 · צוות רשתות | מסך Relay: ההתראה נכנסת, הקישור באדום על המפה ו־Atlas בודק חמישה דברים. אחר כך נפתח דוח: מה נשבר, איפה, מה המשמעות ואיך מתקנים, עם המדידות | **Relay קולט את ההתראה וחוקר לבד** ← **דוח מדויק תוך פחות מדקה** |
-| 23.0–28.2 | 4 · צוות DC | תקריב על הפורט: מנתקים את הסיב, שולפים את ה־SFP ומכניסים חדש. הנורה עוברת לכתום ואז לירוק, ‏Grafana מציג RESOLVED ו־Relay סוגר את התקרית | **מחליפים את ה־SFP בדיוק בפורט שבדוח** ← **הקישור חזר. התקלה טופלה.** |
-| 27.8–30.0 | סיום | הלוגו של Relay | **מהתראה לפתרון. בפחות מדקה.** |
+| זמן | מה רואים | טקסט על המסך |
+|---|---|---|
+| 0.0–3.1 | מעבר מהיר בין שורות הארונות, עד ארון C01 שעליו נורה אדומה | **התגלה פורט תקול ב־Firewall של הרשת** |
+| 2.7–5.6 | בתוך הארון: חומת האש CP-01, והפורט `eth1-3` מהבהב באדום | **מה בדיוק גורם לבעיה? מה עושים?** |
+| 5.2–8.9 | NOC: ‏Grafana מציג FIRING ‏Cisco port down, ושולח הודעה לתורן ה־NOC, לצוות הרשתות ול־Relay | **ה־Grafana של ה־NOC עלה על התקלה** / והודיע לגורמים הרלוונטיים |
+| 8.5–10.9 | **שלב 1 · קבלת התראות:** חמש התראות נכנסות מ־Grafana, וכל אחת נשמרת | **Relay קיבל את ההתראה מ־Grafana** |
+| 10.8–13.0 | **שלב 2 · Incident:** ארבע התראות מצטרפות ל־INC-0043 בביטחון 0.94. התראת ה־CPU של dellesx02 לא מתאימה ונשארת בצד | |
+| 12.9–15.1 | **שלב 3 · מאגר ידע:** חיפוש בתקלות עבר ובנהלים. INC-0031, ‏runbook, נוהל החלפה ו־datasheet | |
+| 15.0–17.1 | **שלב 4 · גישה לרכיבי ניהול:** ה־Agent מתחבר ל־SW-01, ‏SW-02, ‏CP-01, ‏CP-02 ולטלמטריה, בקריאה בלבד | |
+| 17.0–19.8 | **שלב 5 · חקירה:** שני הצדדים משדרים תקין וקולטים חלש, וה־SFP תקין בשניהם. הסיב 0.91, כל SFP פחות מ־0.06 | **Relay הבין את מקור התקלה, ומסר את דרך הפתרון** |
+| 19.7–21.7 | **שלב 6 · הצעת פתרון:** להחליף את הסיב, מה לבדוק אחרי ההחלפה, ושליחת כרטיס עבודה לצוות DC | |
+| 21.3–25.0 | **שלב 7 · החלפת הסיב:** הסיב הישן יוצא, החדש נכנס, והנורה עוברת מכתום לירוק. Relay מאמת קישור, Rx ו־CRC | **צוות DC מחליף את הסיב, לפי ההמלצה של Relay** |
+| 24.6–28.2 | **שלב 8 · דוח:** דוח התקלה עם סיבה מאושרת, השפעה וציר זמן, שנשלח ל־NOC, לרשתות ול־DC | **ובסיום האירוע, Relay מוציא דוח** |
+| 27.8–30.0 | הלוגו של Relay | **מההתראה ועד הדוח. Relay חוקר בשבילכם.** |
 
-**המעברים** הם דחיפה מהירה קדימה: השוט היוצא מאיץ לתוך המצלמה ומיטשטש, הבא מגיע ממרחק, ובאמצע יש הבזק קצר ופסי מהירות. בעריכה של חומר מצולם: הדחיפה מגיעה עד 8 פריימים לפני החיתוך, ‏speed ramp ל־300%, ‏zoom blur, ‏whoosh.
+בצד ימין יש פאנל קבוע עם השמונה שלבים, מ־8.5 עד 28. השלב הנוכחי מודגש, וכל שלב שהסתיים מסומן בווי.
 
-## פרומפטים לגרסה הפוטוריאליסטית
+## גרסה מצולמת
 
-מומלץ לג'נרט קודם תמונת פתיחה לכל שוט (Midjourney, ‏Flux או Imagen), ואחר כך image-to-video. כך הארון, הציוד והתאורה נשארים זהים בין השוטים. לשוטים 1א→1ב ו־4: הפריים האחרון של שוט אחד הוא הפריים הראשון של הבא.
+כל החלק של Relay (8.5–28.2, חוץ מהתקריב של שלב 7) הוא מסך תוכנה. הוא נשאר כמו שהוא גם בגרסה הפוטוריאליסטית.
+מחליפים רק את ארבעת השוטים הפיזיים: המעבר, הארון, ה־NOC והחלפת הסיב.
+מחוללי וידאו מעוותים טקסט על מסכים, ולכן ב־NOC מדביקים בעריכה את `inserts/grafana-noc.png` על מסך ריק.
 
 סגנון משותף, מוסיפים לסוף כל פרומפט:
 
 > Photorealistic, shot on ARRI Alexa 35, 35mm anamorphic lens, shallow depth of field, cold blue-white data center lighting, subtle haze, realistic reflections, natural film grain, 24fps, no text, no logos, no brand names.
 
-**שוט 1א · מעבר בין שורות (4 שניות)**
-> Fast forward dolly hyperlapse down a cold aisle between two long rows of black server racks in a modern data center at night. Perforated black rack doors with hundreds of tiny blinking green and blue status LEDs, raised-floor perforated tiles, linear LED ceiling lights, yellow fiber cable trays overhead. One rack on the right, three quarters down the aisle, has a red rotating beacon on top casting pulsing red light on the floor and ceiling. The camera rushes forward, then whips right and stops face-on to the rack with the red beacon, tilting up slightly toward the beacon.
+**מעבר (3 שניות)**
+> Fast forward dolly hyperlapse down a cold aisle between two long rows of black server racks in a modern data center at night. Perforated black rack doors with hundreds of tiny blinking green and blue status LEDs, raised-floor tiles, linear LED ceiling lights, yellow fiber trays overhead. One rack on the right, three quarters down the aisle, has a red beacon on top casting pulsing red light. The camera rushes forward, whips right and stops face-on to that rack, tilting up toward the beacon.
 
-**שוט 1ב · בתוך הארון (4 שניות)**
-> The camera pushes through an open perforated rack door into a 42U rack. Top to bottom: fiber patch panel with aqua LC cables, a 1U core switch with 48 SFP+ ports and green link lights, a brush cable manager, a 2U light-grey firewall appliance with a magenta top stripe, a small LCD and an expansion card with four SFP+ ports, then 2U servers and a storage shelf. Rack focus onto the firewall: on its third SFP+ port an aqua duplex LC fiber is plugged into a silver transceiver, and the port LED next to it blinks red. The other port LEDs are steady green. Macro detail, the red LED reflects on the metal faceplate.
+**ארון (3 שניות)**
+> The camera pushes through an open perforated rack door into a 42U rack: fiber patch panel with aqua LC cables, a 1U core switch with 48 SFP+ ports, a brush cable manager, a 2U light-grey firewall appliance with a magenta top stripe and an expansion card with four SFP+ ports, then servers and a storage shelf. Rack focus onto the firewall: an aqua duplex LC fiber is plugged into its third SFP+ port, and the LED next to it blinks red while the others are steady green. Macro detail.
 
-**שוט 2 · NOC (6 שניות)**
-> A dark network operations center at night. Two operators seen from behind, silhouetted, at a curved desk facing a video wall of six monitors. The large center monitor flashes a red critical alert banner on a dark dashboard; the side monitors show calm blue and green line charts and a grid of green status tiles with one magenta tile. Slow push-in toward the center monitor, one operator leans forward. The center screen is a clean bright rectangle, ready for screen replacement.
+**NOC (4 שניות)**
+> A dark network operations center at night. Two operators seen from behind, silhouetted, at a curved desk facing a video wall. The large center monitor flashes a red critical alert on a dark dashboard; the side monitors show calm blue and green charts. Slow push-in toward the center monitor; one operator picks up a phone. The center screen is a clean bright rectangle, ready for screen replacement.
 
-הדבקה: `inserts/grafana-noc.png` על המסך המרכזי.
+**החלפת הסיב (4 שניות)**
+> Extreme close-up macro of gloved technician hands at the faceplate of a light-grey firewall appliance in a server rack. The hand squeezes the latch of an aqua duplex LC fiber connector, unplugs it from a silver SFP+ transceiver whose LED blinks red, and plugs in a brand-new aqua patch cord with a yellow label. The port LED blinks amber, then turns steady green. Cold rack lighting, a headlamp beam crosses the frame.
 
-**שוט 3 · צוות רשתות (10 שניות)**
-> A network engineer at a desk in a dim open-plan office at night, city bokeh through the window behind. Over-the-shoulder shot of a large monitor showing a white web application with a network topology map and a side panel. The engineer leans in, reads, nods, and points at the screen. Slow push-in until the monitor fills the frame. The monitor shows a clean white screen, ready for screen replacement.
-
-הדבקה: `inserts/relay-investigating.png` ב־12.8–17.3, ו־`inserts/relay-report.png` מ־17.3. המסך המלא באנימטיק (`relay-animatic.mp4`, ‏17.3–23.4) יכול להחליף את סוף השוט, כדי שהדוח יהיה קריא.
-
-**שוט 4 · צוות DC (5 שניות)**
-> Extreme close-up macro of gloved technician hands at the faceplate of a light-grey firewall appliance in a server rack. The hand unplugs an aqua duplex LC fiber connector, flips the bale latch and pulls out a silver SFP+ transceiver whose port LED is blinking red, inserts a new transceiver, then reconnects the fiber. The port LED blinks amber, then turns steady green. Cold rack lighting, shallow depth of field, a headlamp beam crosses the frame.
-
-**סיום (2 שניות):** לוקחים מהאנימטיק את 27.8–30.0 כמו שהוא.
+אם השוט עם הידיים לא יוצא טוב, 4 שניות בטלפון של החלפת סיב אמיתית בכל מתג ייראו טוב יותר.
 
 ## סאונד
 
-- מוזיקה: פולס אלקטרוני נמוך, 120BPM, שבונה מתח עד שהדוח נפתח (17.3) ונפתח לאקורד מז'ורי כשהנורה הופכת לירוקה (26.9).
-- אפקטים: זמזום מאווררים וביפ של אזעקה בסצנה 1, ‏whoosh בכל מעבר, צליל התראה של Grafana ב־7.5, הקלקות מקלדת ו"טיק" לכל בדיקה של Atlas, קליק של SFP שנכנס ב־25.6.
-- קריינות (אם רוצים): "02:14. ג'יביק אחד נשרף, וחומת האש איבדה את הדרך לליבה. ב־NOC רואים התראה. Relay כבר יודע מה נשבר, איפה, ומה עושים. צוות ה־DC מחליף, והכול חוזר. Relay. מהתראה לפתרון, בפחות מדקה."
+- מוזיקה: פולס אלקטרוני נמוך שמאיץ לאורך שלבי החקירה. ב־19.0, כשהסיב מזוהה, הוא נעצר לרגע, ואקורד נפתח כשהנורה הופכת לירוקה (23.9).
+- אפקטים: ביפ אזעקה בארון, ‏whoosh בכל מעבר, צליל התראה ב־6.2, "טיק" לכל התראה ולכל וי בפאנל השלבים, קליק של מחבר LC ב־23.3.
 
 ## מה במסכים נבדה לסרטון
 
-שמות הרכיבים, ההתראות `Cisco port down`, ‏`Cisco rising CRC errors` ו־`HA state change` והתוויות `port`, ‏`peer` ו־`peer_port` מגיעים מהסימולציה. המספרים בדוח הם דוגמה ולא מדידה: CRC 4,812 לדקה, ‏Rx ‏−17.9 dBm, ‏41 שניות, ‏INC-0031. גם המסך של Relay הוא שחזור במראה המוצר, ולא צילום מסך של האתר. אם רוצים שהמסך יהיה המוצר עצמו, מריצים את תרחיש ה־port (`make alert CASE=port`) ומצלמים את הדוח שנוצר.
+מהסימולציה מגיעים שמות הרכיבים, ההתראות (`Cisco port down`, ‏`Cisco rising CRC errors`, ‏`HA state change`, ‏`Port down`, ‏`CPU > 90%`) והתוויות `port`, ‏`peer` ו־`peer_port`. גם כללי השיוך, 0.7 עד 10 דקות, וגישת הקריאה בלבד באים מ־`AGENTS.md`.
+כל השאר נבדה לסרטון: ערכי Tx ו־Rx, הציונים, ‏INC-0031, מספר המסמכים, ‏18 הדקות ופנל P-C01-07. המסכים הם שחזור במראה המוצר, לא צילומי מסך של האתר.

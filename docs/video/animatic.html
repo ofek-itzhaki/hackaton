@@ -97,45 +97,63 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
 .gf .row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-top:1px solid #23262c;font-size:13px}
 .gf .sev{width:10px;height:10px;border-radius:50%}
 
-/* ---------- scene 3: Relay ---------- */
-#s3{background:#07090d}
-#office{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
-.bokeh{position:absolute;border-radius:50%;filter:blur(14px)}
-.rl{position:absolute;left:0;top:0;width:1440px;height:900px;background:#fff;color:#202127;font-family:Inter;overflow:hidden}
-.rl .hdr{height:60px;border-bottom:1px solid #e5e6ea;display:flex;align-items:center;padding:0 22px;gap:16px;font-size:14px}
-.rl .map{position:absolute;left:0;top:60px;width:1022px;bottom:60px;background:radial-gradient(circle,#d9dce3 1px,transparent 1.4px) 0 0/22px 22px,#f8f9fc}
-.rl .bar{position:absolute;left:0;width:1022px;bottom:0;height:60px;border-top:1px solid #e5e6ea;display:flex;align-items:center;justify-content:space-around;font-size:14px;color:#696d76}
-.rl .side{position:absolute;right:0;top:60px;bottom:0;width:418px;border-left:1px solid #e5e6ea;background:#fff}
-.node{position:absolute;width:88px;height:88px;margin:-44px 0 0 -44px;background:#fff;border:1px solid #dfe1e6;border-radius:18px;box-shadow:0 4px 14px rgba(20,22,30,.08);display:flex;align-items:center;justify-content:center}
-.node .nm{position:absolute;top:96px;left:-40px;right:-40px;text-align:center;font-weight:600;font-size:15px}
-.node .sub{position:absolute;top:118px;left:-60px;right:-60px;text-align:center;font-size:13px;color:#696d76}
-.node .bd{position:absolute;right:-6px;bottom:-6px;width:18px;height:18px;border-radius:50%;border:2px solid #fff;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center}
-.step{margin:0 22px 8px;border:1px solid #e5e6ea;border-radius:12px;padding:10px 12px;font-size:13px;opacity:0}
-.step .t{display:flex;align-items:center;gap:8px;font-weight:600}
-.step .d{color:#696d76;margin-top:4px;font-family:'JetBrains Mono';font-size:12px}
-.step .ck{width:16px;height:16px;border-radius:50%;flex:none}
-.rep{position:absolute;left:34px;top:84px;width:954px;background:#fff;border:1px solid #e5e6ea;border-radius:16px;box-shadow:0 24px 70px rgba(20,22,30,.20);padding:26px 30px;opacity:0}
-.rep h2{font-size:27px;line-height:1.25;font-weight:700;margin:10px 0 18px;letter-spacing:-.3px}
-.rep .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.rep .cell{border:1px solid #eceef2;border-radius:12px;padding:14px 16px;background:#fbfbfd;opacity:0}
-.rep .cell>b{display:block;font-size:11px;letter-spacing:1.2px;color:#696d76;margin-bottom:6px}
-.rep .cell p{font-size:16px;line-height:1.42}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600}
-.toast{position:absolute;padding:12px 16px;border-radius:12px;background:#202127;color:#fff;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;opacity:0}
-
-/* ---------- scene 4 HUD ---------- */
-.wo{position:absolute;left:70px;top:90px;width:520px;padding:22px 24px;border-radius:14px;background:rgba(12,14,18,.78);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);font-size:20px}
-.wo h4{font:600 15px 'JetBrains Mono';color:#9aa3b2;margin-bottom:14px;letter-spacing:.5px}
-.wo .it{display:flex;gap:14px;align-items:center;margin:12px 0;color:#d6dae2}
-.wo .bx{width:26px;height:26px;border-radius:6px;border:2px solid #59606b;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;flex:none;color:transparent}
-.wo .done .bx{background:#2bbf7f;border-color:#2bbf7f;color:#04130c}
-.ok{position:absolute;right:70px;padding:16px 20px;border-radius:12px;font-size:19px;display:flex;gap:12px;align-items:center;opacity:0;box-shadow:0 12px 30px rgba(0,0,0,.4)}
-
+/* ---------- Relay scenes (3: steps 1-6, 6: report) ---------- */
+.rbg{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 20%,#1a1f2e,#07080c 70%)}
+.rbg::after{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.05) 1px,transparent 1.5px) 0 0/28px 28px}
+.app{position:absolute;left:40px;top:40px;width:1410px;height:860px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08);color:#202127;font-family:Inter}
+.app .hdr{height:64px;border-bottom:1px solid #e5e6ea;display:flex;align-items:center;padding:0 24px;gap:14px;font-size:16px}
+.app .body{position:absolute;top:64px;left:0;right:0;bottom:0;background:radial-gradient(circle,#dfe2e8 1px,transparent 1.4px) 0 0/22px 22px,#f8f9fc;overflow:hidden}
+.pn{position:absolute;inset:0;padding:30px 40px;display:none}
+.pn .lab{font:600 15px 'JetBrains Mono';color:#6d53f0;letter-spacing:1px}
+.pn h3{font-size:34px;font-weight:700;letter-spacing:-.5px;margin:6px 0 22px}
+.card{background:#fff;border:1px solid #e5e6ea;border-radius:14px;box-shadow:0 6px 20px rgba(20,22,30,.05)}
+.arow{display:grid;grid-template-columns:118px 100px 108px 340px 1fr 124px;align-items:center;gap:10px;padding:22px 22px;margin-bottom:14px;font-size:20px;opacity:0}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:14px;font-weight:600}
+.c-gf{background:#fff1e8;color:#c2410c}.c-crit{background:#fdeceb;color:#b4392d}.c-warn{background:#fff6e0;color:#855007}
+.c-ok{background:#e8f6ef;color:#137055}.c-atl{background:#f1eeff;color:#4f36c4}.c-grey{background:#f0f1f4;color:#696d76}
+.bar{height:12px;border-radius:6px;background:#eef0f4;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.kres{padding:20px 22px;opacity:0}
+.kres .tt{font-size:20px;font-weight:700;margin:10px 0 6px}
+.kres .sn{font-size:17px;line-height:1.45;color:#4a4d55}
+.dev{position:absolute;width:300px;margin-left:-150px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.dev .nm{font-size:19px;font-weight:700}.dev .ap{font-size:14px;color:#696d76}
+.log{position:absolute;left:40px;right:40px;bottom:24px;height:176px;background:#14161b;border-radius:14px;padding:18px 22px;font:16px/1.75 'JetBrains Mono';color:#c9cdd6}
+.ev{display:grid;grid-template-columns:230px 1fr 1fr;gap:0;font-size:18px}
+.ev>div{padding:12px 14px;border-bottom:1px solid #eceef2;opacity:0}
+.hyp{display:grid;grid-template-columns:260px 1fr 60px;gap:14px;align-items:center;font-size:18px;margin:12px 0;opacity:0}
+.why{font-size:14px;color:#696d76;grid-column:1/4;margin-top:-8px}
+.rrow{display:flex;gap:14px;align-items:center;font-size:19px;margin:14px 0;opacity:0}
+.ck{width:24px;height:24px;border-radius:50%;background:#137055;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;flex:none}
+.paper{position:absolute;left:40px;top:26px;width:820px;height:740px;background:#fff;border-radius:6px;box-shadow:0 20px 60px rgba(20,22,30,.16),0 0 0 1px #e5e6ea;padding:40px 46px;font-size:16px;line-height:1.5;color:#2a2c33}
+.paper h4{font-size:13px;letter-spacing:1.2px;color:#696d76;margin:18px 0 6px}
+.paper .tl{display:grid;grid-template-columns:70px 1fr;gap:2px 14px;font-size:15px}
+.paper .tl b{font-family:'JetBrains Mono';font-weight:600;color:#4f36c4}
+/* the eight steps */
+#rail{position:absolute;right:40px;top:40px;width:400px;height:860px;direction:rtl;background:rgba(14,16,22,.86);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:30px 28px;z-index:52;font-family:Heebo;opacity:0;backdrop-filter:blur(10px)}
+#rail h2{font:800 32px Heebo}
+#rail .sb{font:400 18px Heebo;color:#9aa1ad;margin:4px 0 18px}
+#rail .ri{display:flex;gap:14px;align-items:flex-start;padding:10px 12px;border-radius:12px;margin-bottom:4px;opacity:.38;position:relative}
+#rail .ri .n{width:32px;height:32px;border-radius:50%;border:2px solid #555c69;display:flex;align-items:center;justify-content:center;font:700 16px Inter;flex:none;color:#cfd3da}
+#rail .ri .t{font:700 20px/1.25 Heebo}
+#rail .ri .d{font:400 15px/1.35 Heebo;color:#aab1bd;margin-top:3px}
+#rail .ri.on{opacity:1;background:rgba(109,83,240,.20);box-shadow:inset -4px 0 0 #8b74ff}
+#rail .ri.on .n{border-color:#8b74ff;background:#6d53f0;color:#fff}
+#rail .ri.done{opacity:.85}
+#rail .ri.done .n{border-color:#2bbf7f;background:#2bbf7f;color:#04130c}
+.vcard{position:absolute;left:60px;top:60px;width:520px;padding:22px 24px;border-radius:16px;background:#fff;color:#202127;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:Inter;opacity:0}
+.fan{position:absolute;right:60px;width:420px;padding:16px 20px;border-radius:14px;background:rgba(14,16,22,.85);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);display:flex;gap:14px;align-items:center;opacity:0;direction:rtl;font-family:Heebo}
+.fan .ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 18px Inter;flex:none}
+.fan b{font:700 22px Heebo;display:block}.fan span{font:400 16px Heebo;color:#aab1bd}
 /* ---------- end card ---------- */
 #s5{background:radial-gradient(ellipse at 50% 55%,#1a0f0c 0,#050506 60%)}
 
 /* ---------- overlays ---------- */
-#caption{position:absolute;left:0;right:0;bottom:78px;display:flex;justify-content:center;pointer-events:none;z-index:50}
+#caption{position:absolute;inset:0;pointer-events:none;z-index:50}
+#caption .c.big{padding:26px 52px 30px;background:rgba(6,8,12,.55)}
+#caption .c.big .ti{font-size:74px}
+#caption .c.sm{padding:12px 30px 14px}
+#caption .c.sm .ti{font-size:36px}
 #caption .c{direction:rtl;text-align:center;font-family:Heebo,Inter;padding:16px 34px 18px;border-radius:14px;background:rgba(6,8,12,.62);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.10);opacity:0}
 #caption .tg{font:600 20px Heebo;color:#ff8a70;letter-spacing:.5px;margin-bottom:4px}
 #caption .ti{font:800 44px/1.2 Heebo}
@@ -167,21 +185,133 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
       <div class="person" style="left:330px;bottom:-60px"><div class="head"></div><div class="body"></div></div>
       <div class="person" style="left:1310px;bottom:-90px;transform:scale(1.15)"><div class="head"></div><div class="body"></div></div>
     </div>
+    <div class="fan" id="f1" style="top:150px"><div class="ic" style="background:#d10e5c">!</div><div><b>תורן NOC</b><span>SMS ושיחה · critical</span></div></div>
+    <div class="fan" id="f2" style="top:250px"><div class="ic" style="background:#2f6fd6">#</div><div><b>צוות רשתות</b><span>Teams · network-alerts</span></div></div>
+    <div class="fan" id="f3" style="top:350px"><div class="ic" style="background:#dc5036">///</div><div><b>Relay</b><span>Webhook · ההתראה נשלחה</span></div></div>
   </section>
 
-  <!-- 3 · network team: Relay -->
-  <section class="scene" id="s3"><div id="office"></div></section>
+  <!-- 3 · Relay, steps 1 to 6 -->
+  <section class="scene" id="s3"><div class="rbg"></div>
+    <div class="app" id="app3">
+      <div class="hdr"><svg width="30" height="24" viewBox="0 0 150 120"><g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g></svg>
+        <b style="font-size:21px;font-family:'Inter Display',Inter">Relay</b><span style="color:#c5c7cd">|</span><span style="color:#696d76">DC-01</span>
+        <span id="h3inc" style="display:flex;align-items:center;gap:10px;font-weight:600;opacity:0"><span style="color:#c5c7cd">›</span><span style="width:9px;height:9px;border-radius:50%;background:#cf4638"></span>INC-0043 · Port down · CP-01 ↔ SW-01</span>
+        <span style="margin-left:auto" class="chip c-atl" id="h3state">● Atlas · listening</span></div>
+      <div class="body">
 
-  <!-- 4 · DC team swaps the SFP -->
-  <section class="scene" id="s4"><div class="rackwrap"><div class="cam" id="cam4"></div></div>
-    <div class="wo" id="wo" style="opacity:0">
-      <h4>INC-0043 · WORK ORDER · DC TEAM</h4>
-      <div class="it" id="wo1"><div class="bx">✓</div>Replace SFP · CP-01 eth1-3</div>
-      <div class="it" id="wo2"><div class="bx">✓</div>Link up · SW-01 Eth1/7</div>
-      <div class="it" id="wo3"><div class="bx">✓</div>CRC errors · 0 / min</div>
+        <div class="pn" id="p1"><div class="lab">STEP 1 · ALERTS</div><h3>Alerts arrive from Grafana. Every one is stored.</h3>
+          <div style="position:absolute;right:40px;top:40px" class="chip c-grey" id="p1n">Stored · 0</div>
+          <div id="p1rows"></div>
+          <div class="mono" style="margin-top:18px;font-size:16px;color:#696d76">Grafana ─ webhook ─▶ Relay · POST /api/webhooks/grafana</div>
+        </div>
+
+        <div class="pn" id="p2"><div class="lab">STEP 2 · MATCH</div><h3>New incident, or does it belong to one that is open?</h3>
+          <div class="card" style="position:absolute;left:40px;top:130px;width:840px;padding:24px 26px">
+            <div style="display:flex;align-items:center;gap:12px"><span class="chip c-crit">New incident</span><b style="font-size:24px">INC-0043 · Port down · CP-01 ↔ SW-01</b></div>
+            <div style="font-size:16px;color:#696d76;margin:6px 0 14px">Opened by the critical alert. The other alerts join by structure: component, neighbour, path, time.</div>
+            <div id="p2m"></div>
+            <div style="display:flex;justify-content:space-between;font-size:16px;margin:18px 0 8px"><b>Match confidence</b><b id="p2v" class="mono" style="color:#137055">0.00</b></div>
+            <div class="bar" style="height:16px"><i id="p2bar" style="background:#2bbf7f;width:0"></i><span style="position:absolute;left:70%;top:-3px;bottom:-3px;width:2px;background:#202127"></span></div>
+            <div style="font-size:13px;color:#696d76;margin-top:6px;padding-left:calc(70% - 60px)">enough: 0.7 within 10 min</div>
+            <div style="margin-top:14px" id="p2why"><span class="chip c-grey">same link</span> <span class="chip c-grey">neighbours CP-01 ↔ SW-01</span> <span class="chip c-grey">path A</span> <span class="chip c-grey">within 6 min</span></div>
+          </div>
+          <div class="card" id="p2x" style="position:absolute;left:910px;top:130px;width:460px;padding:24px 26px;opacity:0">
+            <span class="chip c-grey">No match · 0.08</span>
+            <div style="font-size:21px;font-weight:700;margin:12px 0 6px">CPU &gt; 90% · dellesx02</div>
+            <div style="font-size:17px;color:#4a4d55;line-height:1.45">Different component, no shared path. Stored, and waits for the agent to read it.</div>
+          </div>
+        </div>
+
+        <div class="pn" id="p3"><div class="lab">STEP 3 · KNOWLEDGE BASE</div><h3>What do past incidents and our procedures say?</h3>
+          <div class="card" style="display:flex;align-items:center;gap:14px;padding:16px 20px;font-size:21px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#696d76" stroke-width="2.2"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg><span id="p3q" class="mono"></span><span id="p3c" style="width:2px;height:24px;background:#6d53f0"></span></div>
+          <div style="font-size:16px;color:#696d76;margin:12px 4px 16px" id="p3s">1,284 documents · 312 past incidents with their alerts · 46 procedures</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" id="p3r"></div>
+        </div>
+
+        <div class="pn" id="p4"><div class="lab">STEP 4 · MANAGEMENT ACCESS</div><h3>The agent connects to the network's management, read-only.</h3>
+          <svg id="p4l" width="1410" height="560" style="position:absolute;left:0;top:0"></svg>
+          <div id="p4d"></div>
+          <div style="position:absolute;left:555px;top:300px;width:300px;height:96px;border-radius:20px;background:#6d53f0;color:#fff;display:flex;align-items:center;justify-content:center;gap:12px;box-shadow:0 0 0 10px #f1eeff,0 20px 50px rgba(109,83,240,.4)"><b style="font-size:26px">Atlas agent</b><span class="chip" style="background:rgba(255,255,255,.2);color:#fff">🔒 read-only</span></div>
+          <div class="log" id="p4log"></div>
+        </div>
+
+        <div class="pn" id="p5"><div class="lab">STEP 5 · INVESTIGATION</div><h3>Is it the optic, the port, or the fiber?</h3>
+          <div class="card" style="position:absolute;left:40px;top:126px;width:540px;height:630px">
+            <svg id="p5map" width="540" height="630"></svg>
+          </div>
+          <div class="card" style="position:absolute;left:610px;top:126px;width:760px;padding:8px 18px 14px">
+            <div class="ev" id="p5ev"></div>
+          </div>
+          <div class="card" style="position:absolute;left:610px;top:396px;width:760px;padding:14px 22px 10px">
+            <b style="font-size:17px;color:#696d76;letter-spacing:.5px">HYPOTHESES</b>
+            <div id="p5h"></div>
+          </div>
+          <div id="p5c" style="position:absolute;left:610px;top:690px;width:760px;padding:14px 20px;border-radius:14px;background:#f1eeff;border:1px solid #ded7ff;font-size:19px;font-weight:600;color:#3b2a99;opacity:0">Both ends send normally and both receive ~15 dB less. The fault is the fiber between them.</div>
+        </div>
+
+        <div class="pn" id="p6"><div class="lab">STEP 6 · PROPOSED FIX</div><h3>The recommendation, with what to check after it.</h3>
+          <div class="card" style="position:absolute;left:40px;top:126px;width:820px;padding:28px 30px;border-color:#bfe3d1;background:#f6fcf9">
+            <span class="chip c-ok">Recommended fix</span> <span class="chip c-atl">Suspected cause · 0.91</span>
+            <div style="font-size:31px;font-weight:700;line-height:1.25;margin:16px 0 18px">Replace the fiber between CP-01 eth1-3 and SW-01 Eth1/7.</div>
+            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">1</span>Patch cord LC–LC OM4, 2 m, through panel P-C01-07</div>
+            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">2</span>Keep both SFPs: they transmit normally</div>
+            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">3</span>Then check: link up, Rx above −8 dBm, CRC at 0</div>
+            <div style="margin-top:24px;display:flex;gap:14px;align-items:center"><span id="p6btn" style="display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;background:#202127;color:#fff;font-size:19px;font-weight:600">Send work order to DC team</span><span style="font-size:15px;color:#696d76">A person confirms the cause.</span></div>
+          </div>
+          <div class="card" style="position:absolute;left:890px;top:126px;width:480px;padding:24px 26px">
+            <b style="font-size:15px;color:#696d76;letter-spacing:1px">SAFE TO DO NOW</b>
+            <div style="font-size:19px;line-height:1.45;margin:8px 0 22px">Traffic runs on <b>CP-02</b>. Unplugging this link causes no outage.</div>
+            <b style="font-size:15px;color:#696d76;letter-spacing:1px">WHY</b>
+            <div style="font-size:18px;line-height:1.5;margin-top:8px">Tx normal on both ends<br>Rx −17.9 / −18.4 dBm on both ends<br>INC-0031: same link, same fix</div>
+          </div>
+        </div>
+
+      </div>
     </div>
-    <div class="ok" id="ok1" style="bottom:300px;background:#0f2a1d;border:1px solid #2bbf7f;color:#c9f5df"><span class="pill" style="background:#2bbf7f;color:#04130c">RESOLVED</span>Grafana · Cisco port down · SW-01 Eth1/7</div>
-    <div class="ok" id="ok2" style="bottom:210px;background:#fff;color:#202127"><b style="color:#dc5036">Relay</b>Cause confirmed by DC team: faulty SFP · INC-0043 closed</div>
+  </section>
+
+  <!-- 4 · step 7: the DC team replaces the fiber -->
+  <section class="scene" id="s4"><div class="rackwrap"><div class="cam" id="cam4"></div></div>
+    <div class="vcard" id="vc">
+      <div style="display:flex;align-items:center;gap:10px"><svg width="26" height="21" viewBox="0 0 150 120"><g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g></svg><b style="font-size:19px">Relay · verifying the fix</b></div>
+      <div class="rrow" id="v1"><span class="ck">✓</span>Fiber replaced · reported by DC team</div>
+      <div class="rrow" id="v2"><span class="ck">✓</span>Link up · SW-01 Eth1/7</div>
+      <div class="rrow" id="v3"><span class="ck">✓</span>Rx −2.6 dBm on both ends</div>
+      <div class="rrow" id="v4"><span class="ck">✓</span>CRC 0/min · CP-HA redundant again</div>
+    </div>
+  </section>
+
+  <!-- 6 · step 8: the report -->
+  <section class="scene" id="s6"><div class="rbg"></div>
+    <div class="app">
+      <div class="hdr"><svg width="30" height="24" viewBox="0 0 150 120"><g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g></svg>
+        <b style="font-size:21px;font-family:'Inter Display',Inter">Relay</b><span style="color:#c5c7cd">|</span><span style="color:#696d76">DC-01</span><span style="color:#c5c7cd">›</span>
+        <span style="display:flex;align-items:center;gap:10px;font-weight:600"><span style="width:9px;height:9px;border-radius:50%;background:#2bbf7f"></span>INC-0043 · Port down · CP-01 ↔ SW-01</span>
+        <span style="margin-left:auto" class="chip c-ok">✓ Resolved · 18 min</span></div>
+      <div class="body">
+        <div class="paper" id="paper">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:13px;color:#696d76">INCIDENT REPORT · INC-0043</span><span class="chip c-ok">Resolved</span></div>
+          <div style="font-size:28px;font-weight:700;line-height:1.2;margin:10px 0 4px">Port down between firewall CP-01 and core switch SW-01</div>
+          <div style="color:#696d76">DC-01 · Rack C01 · 02:14 – 02:32 · 18 minutes</div>
+          <h4>ROOT CAUSE · CONFIRMED BY DC TEAM</h4>
+          <div>A damaged patch fiber between <b>CP-01 eth1-3</b> and <b>SW-01 Eth1/7</b> (panel P-C01-07). Both SFPs were healthy.</div>
+          <h4>IMPACT</h4>
+          <div>CP-01 lost path A. The cluster failed over to CP-02 and ran without redundancy for 17 minutes. No user outage.</div>
+          <h4>TIMELINE</h4>
+          <div class="tl"><b>02:08</b><span>CRC errors rise on SW-01 Eth1/7</span><b>02:14</b><span>Port down · Grafana alerts · Relay opens INC-0043</span><b>02:15</b><span>Relay: fiber suspected (0.91), fix proposed</span><b>02:31</b><span>DC team replaces the fiber</span><b>02:32</b><span>Link up, Rx −2.6 dBm, CRC 0 · resolved</span></div>
+          <h4>FOLLOW-UP</h4>
+          <div>Inspect the other patch cords in panel P-C01.</div>
+        </div>
+        <div class="card" style="position:absolute;left:890px;top:26px;width:480px;padding:24px 26px">
+          <b style="font-size:15px;color:#696d76;letter-spacing:1px">REPORT SENT</b>
+          <div class="rrow" id="r1"><span class="ck">✓</span>NOC</div>
+          <div class="rrow" id="r2"><span class="ck">✓</span>Network team</div>
+          <div class="rrow" id="r3"><span class="ck">✓</span>DC team</div>
+          <div style="margin-top:18px;display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid #e5e6ea;border-radius:12px"><span style="width:40px;height:48px;border-radius:5px;background:#cf4638;color:#fff;font:700 12px Inter;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px">PDF</span><div><b class="mono" style="font-size:15px">INC-0043-report.pdf</b><div style="font-size:14px;color:#696d76">2 pages · with all measurements</div></div></div>
+          <div style="margin-top:16px;display:inline-flex;padding:12px 18px;border:1px solid #d5d7dd;border-radius:10px;font-weight:600">Download report</div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- 5 · end card -->
@@ -191,11 +321,12 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
         <svg width="150" height="120" viewBox="0 0 150 120" id="mark"></svg>
         <div style="font:700 150px 'Inter Display',Inter;letter-spacing:-4px">Relay</div>
       </div>
-      <div id="tag1" style="direction:rtl;font:800 64px Heebo;margin-top:28px">מהתראה לפתרון. בפחות מדקה.</div>
-      <div id="tag2" style="direction:rtl;font:400 32px Heebo;color:#b9bec8;margin-top:14px">חקירת תקלות אוטומטית ל־Data Center · מה נשבר, איפה, ומה עושים עכשיו</div>
+      <div id="tag1" style="direction:rtl;font:800 64px Heebo;margin-top:28px">מההתראה ועד הדוח. Relay חוקר בשבילכם.</div>
+      <div id="tag2" style="direction:rtl;font:400 32px Heebo;color:#b9bec8;margin-top:14px">התראות · Incident · ידע · חקירה · פתרון · דוח</div>
     </div>
   </section>
 
+  <div id="rail"></div>
   <canvas id="streaks" width="1920" height="1080"></canvas>
   <div id="caption"></div>
   <div id="vig"></div>
@@ -220,7 +351,7 @@ const DUR = 30;
 // Scene windows. Neighbours overlap by TR: that overlap is the push-forward transition.
 const TR = .45;
 const SCENES = [
-  ['s1', 0, 3.8], ['s1b', 3.35, 7.0], ['s2', 6.55, 13.2], ['s3', 12.75, 23.4], ['s4', 22.95, 28.2], ['s5', 27.75, 30.01]
+  ['s1', 0, 3.1], ['s1b', 2.65, 5.6], ['s2', 5.15, 8.9], ['s3', 8.45, 21.7], ['s4', 21.25, 25.0], ['s6', 24.55, 28.2], ['s5', 27.75, 30.01]
 ];
 
 // ---------- scene 1: the aisle in CSS 3D ----------
@@ -287,7 +418,8 @@ const redF = el('div', '', `width:600px;height:900px;background:radial-gradient(
 const redC = el('div', '', `width:600px;height:900px;background:radial-gradient(ellipse at 100% 50%,rgba(255,40,20,.45),transparent 60%);transform:translate3d(-300px,-559px,${tz + 600}px) rotateX(-90deg)`, world);
 redF.style.animation = redC.style.animation = 'pulse 1s ease-in-out infinite';
 
-function renderS1(t) {
+function renderS1(t0) {
+  const t = t0 * 3.8 / 3.1; // the dolly is laid out over 3.8 s and played in 3.1 s
   const p = clamp(t / 3.55);
   const tzc = -(200 + (TARGET + .5) * 300);
   let cz = mix(250, tzc, 1 - Math.pow(1 - p, 2.3));
@@ -421,7 +553,7 @@ document.getElementById('lcd101').id = 'lcdA';
 // callout overlay for 1b (screen space, follows the camera)
 const co1 = $('#co1');
 const cFw = el('div', 'callout', '', co1, '<div class="line"></div><div class="box">CP-01 · <span style="color:#9fb4ff">FIREWALL</span> · core path A</div>');
-const cPort = el('div', 'callout', '', co1, '<div class="dot"></div><div class="line"></div><div class="box">eth1-3 · SFP-10G-SR · <span class="k">LINK DOWN</span></div>');
+const cPort = el('div', 'callout', '', co1, '<div class="dot"></div><div class="line"></div><div class="box">eth1-3 → SW-01 Eth1/7 · <span class="k">LINK DOWN</span></div>');
 function camTo(camEl, refs, s, fx, fy, sx, sy) {
   // place rack point (fx,fy) at screen (sx,sy) with scale s
   const rx = 460 + fx, ry = -40 + fy;
@@ -429,7 +561,7 @@ function camTo(camEl, refs, s, fx, fy, sx, sy) {
   return (x, y) => ({ x: sx + (460 + x - rx) * s, y: sy + (-40 + y - ry) * s });
 }
 function renderS1b(t) {
-  const L = t - 3.35;
+  const L = (t - 2.65) * 3.65 / 2.95;
   const p = eOut(lin(L, 0, 3.6));
   const pc = rk1.portC;
   const s = mix(.95, 2.25, p);
@@ -501,9 +633,11 @@ const gAlerts = [
 const gRows = gAlerts.map(a => { const r = el('div', 'row', '', $('#gList'), `<span class="sev" style="background:${a[1]}"></span><b style="color:#fff;width:230px">${a[2]}</b><span class="mono" style="color:#9fa7b3">${a[3]}</span><span style="margin-left:auto" class="chip ${a[4] === 'critical' ? 'firing' : ''}">${a[4]}</span>`); return r; });
 const stRows = [['SW-01 Eth1/7', 'Up', 'DOWN'], ['CP-01 eth1-3', 'Up', 'DOWN'], ['CP-HA active', 'CP-01', 'CP-02']];
 const stEls = stRows.map(([n, a, b], k) => { const r = el('div', '', 'display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px', $('#gState')); el('div', '', 'width:110px;color:#ccccdc', r, n); const bar = el('div', '', 'flex:1;height:34px;display:flex;border-radius:2px;overflow:hidden;font:600 12px Inter;color:#111', r); const g1 = el('div', '', 'background:#73bf69;display:flex;align-items:center;padding-left:6px;flex:1', bar, a); const g2 = el('div', '', `background:${k === 2 ? '#e0a400' : '#f2495c'};display:flex;align-items:center;padding-left:6px;width:0;color:#fff`, bar, b); return g2; });
-function renderS2(t) {
+function renderS2(T0) {
+  const t = T0 + 1.4; // the NOC events are timed for a scene that started 1.4 s later
   const L = t - 6.55;
-  const p = ease(lin(L, 0, 6.6));
+  const p = ease(lin(L, 0, 3.75));
+  [['#f1', 6.7], ['#f2', 7.1], ['#f3', 7.5]].forEach(([id, at]) => { const o = ease(lin(T0, at, at + .3)); $(id).style.opacity = o; $(id).style.transform = `translateX(${(1 - o) * -30}px)`; });
   const s = mix(1.0, 1.5, p);
   const cx = 960, cy = 350;
   $('#noc').style.transform = `translate(${960 - cx * s}px,${mix(540, 468, p) - cy * s + Math.sin(t * 1.3) * 3}px) scale(${s})`;
@@ -525,175 +659,184 @@ function renderS2(t) {
   const st = $('#gStat'); if (t > 8.6) { st.textContent = '1/2'; st.style.color = '#f2495c'; } else { st.textContent = '2/2'; st.style.color = '#73bf69'; }
 }
 
-// ---------- scene 3: Relay ----------
-const office = $('#office');
-office.innerHTML = '<div style="position:absolute;inset:0;background:linear-gradient(#0b0f16,#10141c 60%,#07090c)"></div>';
-const R3 = rng(9);
-for (let i = 0; i < 26; i++) { const c = ['#ffb070', '#7fb0ff', '#ff7060', '#ffd9a0'][Math.floor(R3() * 4)]; el('div', 'bokeh', `left:${R3() * 1920}px;top:${60 + R3() * 380}px;width:${30 + R3() * 70}px;height:${30 + R3() * 70}px;background:${c};opacity:${.12 + R3() * .2}`, office); }
-el('div', '', 'position:absolute;left:0;right:0;bottom:0;height:260px;background:linear-gradient(#1a1714,#0b0a09)', office);
-const mon3 = el('div', '', 'position:absolute;left:400px;top:120px;width:1120px;height:700px;background:#0a0b0d;border:14px solid #15171b;border-radius:10px;box-shadow:0 30px 120px rgba(0,0,0,.7),0 0 140px rgba(200,220,255,.12);overflow:hidden', office);
-el('div', '', 'position:absolute;left:910px;top:820px;width:100px;height:90px;background:linear-gradient(#22252a,#121417)', office);
-el('div', '', 'position:absolute;left:800px;top:900px;width:320px;height:18px;border-radius:9px;background:#1b1d21', office);
-el('div', '', 'position:absolute;left:560px;top:960px;width:800px;height:70px;border-radius:10px;background:#141518;box-shadow:inset 0 2px 0 #24262b', office);
-const rlScale = 1092 / 1440;
-const rl = el('div', 'rl', `transform:scale(${rlScale});transform-origin:0 0`, mon3);
-const ICON = {
-  fw: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#d6336c" stroke-width="1.8"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
-  sw: '<svg width="46" height="30" viewBox="0 0 46 30"><g fill="#1d6fb8">' + [0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${3 + i * 6}" y="${[12, 6, 0, 6, 12, 6, 0][i]}" width="3" height="${30 - [12, 6, 0, 6, 12, 6, 0][i] - 8}" rx="1"/>`).join('') + '</g><text x="23" y="29" font-size="8" font-weight="700" text-anchor="middle" fill="#1d6fb8" font-family="Inter">SWITCH</text></svg>',
-  st: '<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#1557a0" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>'
-};
-rl.innerHTML = `
-<div class="hdr"><svg width="30" height="24" viewBox="0 0 150 120"><g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g></svg>
-<b style="font-size:20px;font-family:'Inter Display',Inter">Relay</b><span style="color:#c5c7cd">|</span><span style="color:#696d76">DC-01</span><span style="color:#c5c7cd">›</span>
-<span id="rTitle" style="display:flex;align-items:center;gap:8px;font-weight:600;opacity:0"><span style="width:8px;height:8px;border-radius:50%;background:#cf4638"></span>Port down · CP-01 ↔ SW-01</span>
-<span style="margin-left:auto;color:#202127">Knowledge</span><span>Runs</span><span style="border:1px solid #e5e6ea;border-radius:8px;padding:8px 14px">Report</span></div>
-<div class="map"><svg id="rLinks" width="1022" height="780" style="position:absolute;left:0;top:0"></svg><div id="rNodes"></div></div>
-<div class="bar" id="rBar"><span>Impact</span><span>Gateways</span><span>Switches</span><span>Storage</span><span>Decision</span></div>
-<div class="side">
-  <div style="display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid #e5e6ea">
-    <div style="width:40px;height:40px;border-radius:50%;background:#f1eeff;border:1px solid #ded7ff;display:flex;align-items:center;justify-content:center;color:#6d53f0;font-weight:800">A</div>
-    <div><b style="font-size:16px">Atlas</b><div id="rState" style="font-size:13px;font-weight:600;color:#4f36c4">Waiting for alerts</div></div></div>
-  <div style="padding:16px 22px 8px;font-size:12px;color:#696d76;font-weight:600;letter-spacing:.6px">INVESTIGATION</div>
-  <div id="rSteps"></div>
-  <div id="rSum" style="padding:10px 22px;opacity:0"><div style="font-size:12px;color:#696d76">Incident summary</div><div style="font-size:19px;font-weight:700;margin:6px 0">A failing optic took CP-01 off path A</div><div style="font-size:14px;line-height:1.5;color:#3a3d45">Report ready. Suspected cause: the SFP in <b>CP-01 eth1-3</b>.</div></div>
-</div>
-<div class="rep" id="rRep">
-  <div style="display:flex;align-items:center;gap:10px"><span style="font:600 13px JetBrains Mono;color:#696d76">REPORT · INC-0043</span>
-    <span class="pill" style="background:#fdeceb;color:#b4392d">● Critical</span><span class="pill" style="background:#f1eeff;color:#4f36c4">Suspected cause · 0.92</span>
-    <span style="margin-left:auto;font-size:13px;color:#696d76">Ready 41 s after the alert</span></div>
-  <h2>A faulty SFP in firewall CP-01, port eth1-3, took down its link to core switch SW-01.</h2>
-  <div class="grid">
-    <div class="cell"><b>WHAT BROKE</b><p>Link <b>CP-01 eth1-3 ↔ SW-01 Eth1/7</b> is down. CRC errors rose to 4,812/min in the 6 minutes before it dropped.</p></div>
-    <div class="cell"><b>WHERE</b><p>DC-01 · Row C · Rack <b>C01</b> · U4–5<br>CP-01, expansion card eth1, port 3 · SFP-10G-SR</p></div>
-    <div class="cell"><b>WHAT IT MEANS</b><p>CP-01 lost path A and the cluster failed over to <b>CP-02</b>. Traffic flows, but the firewall cluster has <b>no redundancy</b> until the link is back.</p></div>
-    <div class="cell" style="border-color:#cfe9dd;background:#f4fbf7"><b style="color:#137055">HOW TO FIX</b><p>1. Replace the SFP in <b>CP-01 eth1-3</b>.<br>2. Confirm the link is up and CRC stays at 0.<br>3. If not: test the fiber to SW-01 Eth1/7.</p></div>
-  </div>
-  <div id="rEv" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;opacity:0">
-    <span class="pill mono" style="background:#f3f4f6;color:#202127;font-weight:500">Rx power CP-01 eth1-3 · −17.9 dBm (min −11.1)</span>
-    <span class="pill mono" style="background:#f3f4f6;color:#202127;font-weight:500">SW-01 Eth1/7 optic · −2.3 dBm · normal</span>
-    <span class="pill mono" style="background:#f3f4f6;color:#696d76;font-weight:500">Not checked: patch panel P-C01-07</span>
-  </div>
-</div>
-<div class="toast" id="rToast" style="left:520px;top:80px"><span class="pill" style="background:#cf4638;color:#fff">Grafana</span>New alert · Cisco port down · SW-01 Eth1/7 · critical</div>`;
-const NODES = {
-  'CP-01': [143, 250, 'fw', 'Active'], 'CP-02': [143, 560, 'fw', 'Standby'],
-  'SW-01': [511, 250, 'sw', 'Core · path A'], 'SW-02': [511, 560, 'sw', 'Core · path B'],
-  'netapp1': [879, 250, 'st', 'NetApp'], 'netapp2': [879, 560, 'st', 'NetApp']
-};
-const nodeEls = {};
-for (const [id, [x, y, ic, sub]] of Object.entries(NODES)) {
-  const n = el('div', 'node', `left:${x}px;top:${y}px`, $('#rNodes'), ICON[ic] + `<div class="nm">${id}</div><div class="sub">${sub}</div><div class="bd" style="background:#369f77">✓</div>`);
-  nodeEls[id] = n;
+// ---------- scene 3: Relay, steps 1 to 6 ----------
+// When each step starts. Steps 7 and 8 are scenes 4 and 6.
+const STEP_AT = [8.6, 10.8, 12.9, 15.0, 17.0, 19.7, 21.3, 24.6];
+const PANELS = [['#p1', 8.45, 10.85], ['#p2', 10.75, 12.95], ['#p3', 12.85, 15.05], ['#p4', 14.95, 17.05], ['#p5', 16.95, 19.8], ['#p6', 19.7, 21.71]];
+function panelFx(sel, t, a, b, first) {
+  const e = $(sel); const vis = t >= a && t < b;
+  e.style.display = vis ? 'block' : 'none'; if (!vis) return;
+  const i = first ? 1 : eOut(lin(t, a, a + .35)), o = eIn(lin(t, b - .3, b));
+  e.style.opacity = Math.min(i, 1 - o);
+  e.style.transform = `scale(${(.9 + .1 * i) * (1 + .1 * o)})`;
+  const bl = (1 - i) * 10 + o * 10; e.style.filter = bl > .05 ? `blur(${bl}px)` : '';
 }
-function renderLinks(t) {
-  const P = NODES;
-  const L = (a, b, st) => { const [x1, y1] = P[a], [x2, y2] = P[b]; return `<path d="M${x1 + 44} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2 - 44} ${y2}" fill="none" ${st}/>`; };
-  const bad = t > 13.35;
-  let s = '';
-  s += L('CP-01', 'SW-02', 'stroke="#a9adb6" stroke-width="2"');
-  s += L('CP-02', 'SW-01', 'stroke="#a9adb6" stroke-width="2" stroke-dasharray="6 6"');
-  s += L('CP-02', 'SW-02', 'stroke="#a9adb6" stroke-width="2" stroke-dasharray="6 6"');
-  s += L('SW-01', 'netapp1', 'stroke="#a9adb6" stroke-width="2"');
-  s += L('SW-02', 'netapp2', 'stroke="#a9adb6" stroke-width="2"');
-  s += `<line x1="143" y1="300" x2="143" y2="510" stroke="#a9adb6" stroke-dasharray="2 5" stroke-width="2"/><text x="122" y="410" font-size="12" fill="#696d76" font-family="Inter">HA sync</text>`;
-  s += `<line x1="187" y1="250" x2="467" y2="250" stroke="${bad ? '#e2604d' : '#a9adb6'}" stroke-width="${bad ? 3 : 2}" ${bad ? 'stroke-dasharray="10 7"' : ''}/>`;
-  if (bad) s += `<rect x="252" y="262" width="150" height="24" rx="6" fill="#fdeceb"/><text x="327" y="279" text-anchor="middle" font-size="12.5" font-weight="600" fill="#cf4638" font-family="JetBrains Mono">eth1-3 ↔ Eth1/7</text>`;
-  // Atlas probe travelling along the failed link while it investigates
-  const pr = lin(t, 13.9, 16.6);
-  if (pr > 0 && pr < 1) { const x = 187 + 280 * (.5 - .5 * Math.cos(pr * Math.PI * 3)); s += `<circle cx="${x}" cy="250" r="16" fill="#6d53f0" opacity=".18"/><circle cx="${x}" cy="250" r="8" fill="#6d53f0"/>`; }
-  $('#rLinks').innerHTML = s;
-}
-const STEPS = [
-  ['Reading the alert', 'Cisco port down · SW-01 Eth1/7 · peer CP-01'],
-  ['Port counters · SW-01 Eth1/7', 'CRC 4,812/min · link down 02:14:07'],
-  ['Optics · CP-01 eth1-3', 'Rx −17.9 dBm · below the −11.1 minimum'],
-  ['Cluster state · CP-HA', 'failover 02:14:09 · CP-02 now active'],
-  ['Past incidents', 'INC-0031 · same symptom · SFP replaced']
+// step 1: the alerts
+const ALERTS = [
+  [8.85, '02:08:12', 'warn', 'Cisco rising CRC errors', 'SW-01 Eth1/7'],
+  [9.15, '02:13:40', 'warn', 'CPU > 90%', 'dellesx02'],
+  [9.45, '02:14:07', 'crit', 'Cisco port down', 'SW-01 Eth1/7 · peer CP-01 eth1-3'],
+  [9.75, '02:14:08', 'crit', 'Port down', 'CP-01 eth1-3 · peer SW-01 Eth1/7'],
+  [10.05, '02:14:09', 'warn', 'HA state change', 'CP-HA · active CP-01 → CP-02']
 ];
-const stepEls = STEPS.map(([a, b]) => el('div', 'step', '', $('#rSteps'), `<div class="t"><span class="ck"></span>${a}</div><div class="d">${b}</div>`));
+const aRows = ALERTS.map(([, tm, sv, nm, lb]) => el('div', 'arow card', '', $('#p1rows'), `<span class="mono" style="color:#696d76">${tm}</span><span class="chip c-gf">Grafana</span><span class="chip ${sv === 'crit' ? 'c-crit' : 'c-warn'}">${sv === 'crit' ? 'critical' : 'warning'}</span><b>${nm}</b><span class="mono" style="font-size:16px;color:#4a4d55">${lb}</span><span class="chip c-ok">✓ stored</span>`));
+// step 2: the incident and its members
+const MEMBERS = [[11.0, 'Cisco port down', 'critical · opened the incident'], [11.25, 'Port down · CP-01 eth1-3', 'critical · same link'], [11.5, 'HA state change · CP-HA', 'warning · neighbour of CP-01'], [11.75, 'Cisco rising CRC errors', 'warning · same port, 6 min before']];
+const mRows = MEMBERS.map(([, a, b]) => el('div', '', 'display:flex;gap:12px;align-items:center;font-size:20px;padding:13px 0;border-top:1px solid #eceef2;opacity:0', $('#p2m'), `<span class="ck">✓</span><b>${a}</b><span style="color:#696d76;font-size:15px;margin-left:auto">${b}</span>`));
+// step 3: knowledge results
+const KB = [
+  [13.75, 'Past incident', 'c-crit', 'INC-0031 · Aug 2026 · same link', 'CRC rose, then the port went down. Cause: a damaged patch fiber. Fixed by replacing it.', .93],
+  [13.95, 'Runbook', 'c-atl', 'Optical link down', 'Compare Tx and Rx on both ends. Weak Rx on both ends points to the fiber, not the optics.', .88],
+  [14.15, 'Procedure', 'c-ok', 'Patch fiber replacement · rack C01', 'Safe while CP-HA runs on the other member. Panel P-C01-07.', .81],
+  [14.35, 'Vendor', 'c-grey', 'SFP-10G-SR datasheet', 'Rx sensitivity −11.1 dBm. Tx −7.3 to −1.0 dBm.', .74]
+];
+const kCards = KB.map(([, ty, c, tt, sn, sc]) => el('div', 'card kres', '', $('#p3r'), `<div style="display:flex;justify-content:space-between;align-items:center"><span class="chip ${c}">${ty}</span><span class="mono" style="font-size:15px;color:#696d76">${sc.toFixed(2)}</span></div><div class="tt">${tt}</div><div class="sn">${sn}</div><div class="bar" style="margin-top:12px;height:8px"><i style="width:${sc * 100}%;background:#6d53f0"></i></div>`));
+const QUERY = 'CP-01 eth1-3 link down after CRC rise';
+// step 4: devices around the agent
+const DEVS = [['SW-01', 'switch management API', 250, 150, 15.2], ['SW-02', 'switch management API', 250, 470, 15.4], ['CP-01', 'firewall management API', 1160, 150, 15.3], ['CP-02', 'firewall management API', 1160, 470, 15.5], ['Telemetry', 'counters, optics history', 705, 150, 15.6]];
+const devEls = DEVS.map(([n, ap, x, y]) => el('div', 'card dev', `left:${x}px;top:${y}px;opacity:0`, $('#p4d'), `<div style="width:42px;height:42px;border-radius:10px;background:#f0f1f4;display:flex;align-items:center;justify-content:center;font:700 13px Inter;color:#4a4d55">${n.slice(0, 2)}</div><div><div class="nm">${n}</div><div class="ap">${ap}</div></div><span class="chip c-ok" style="margin-left:auto;opacity:0">✓</span>`));
+const LOG = [[15.75, 'read  sw-01  interface Eth1/7 · transceiver'], [16.0, 'read  cp-01  interface eth1-3 · optics'], [16.25, 'read  cp-ha  cluster state'], [16.5, 'read  telemetry  crc sw-01 Eth1/7 · at 02:14:00']];
+const logEls = LOG.map(([, s]) => el('div', '', 'opacity:0', $('#p4log'), `<span style="color:#8b74ff">›</span> ${s} <span style="color:#46d18b">✓</span>`));
+// step 5: evidence and hypotheses
+const EV = [
+  [17.2, ['', '<b style="color:#696d76;font-size:15px">SENDS (Tx)</b>', '<b style="color:#696d76;font-size:15px">RECEIVES (Rx)</b>']],
+  [17.45, ['<b>SW-01 Eth1/7</b>', '−2.3 dBm <span class="chip c-ok">ok</span>', '−17.9 dBm <span class="chip c-crit">weak</span>']],
+  [17.7, ['<b>CP-01 eth1-3</b>', '−2.5 dBm <span class="chip c-ok">ok</span>', '−18.4 dBm <span class="chip c-crit">weak</span>']],
+  [17.95, ['<b>SFP health</b>', 'temp, bias, voltage <span class="chip c-ok">ok</span>', 'both ends <span class="chip c-ok">ok</span>']]
+];
+EV.forEach(([, cells]) => cells.forEach(c => el('div', '', '', $('#p5ev'), c)));
+const HYP = [[18.2, 'SFP in CP-01', .05, 'ruled out: it transmits normally'], [18.45, 'SFP in SW-01', .04, 'ruled out: it transmits normally'], [18.7, 'Fiber CP-01 ↔ SW-01', .91, 'both ends lose ~15 dB on the same fiber']];
+const hEls = HYP.map(([, n, v, w]) => el('div', 'hyp', '', $('#p5h'), `<b>${n}</b><div class="bar" style="height:14px"><i style="width:0;background:${v > .5 ? '#6d53f0' : '#c5c8cf'}"></i></div><b class="mono" style="text-align:right">0.00</b><div class="why">${w}</div>`));
+function renderMap5(t) {
+  const N = { 'CP-01': [110, 150], 'SW-01': [430, 150], 'CP-02': [110, 430], 'SW-02': [430, 430] };
+  let s = '';
+  const line = (a, b, st) => `<line x1="${N[a][0]}" y1="${N[a][1]}" x2="${N[b][0]}" y2="${N[b][1]}" ${st}/>`;
+  s += line('CP-01', 'SW-02', 'stroke="#a9adb6" stroke-width="2"') + line('CP-02', 'SW-01', 'stroke="#a9adb6" stroke-width="2" stroke-dasharray="6 6"') + line('CP-02', 'SW-02', 'stroke="#2bbf7f" stroke-width="3"');
+  s += line('CP-01', 'CP-02', 'stroke="#a9adb6" stroke-width="2" stroke-dasharray="2 6"');
+  s += line('CP-01', 'SW-01', 'stroke="#e2604d" stroke-width="5"');
+  // light leaving each end strong and arriving weak
+  for (let k = 0; k < 3; k++) {
+    const p = ((t * .9 + k / 3) % 1);
+    const x1 = 110 + 320 * p, x2 = 430 - 320 * p, r = 9 * (1 - p * .75), o = 1 - p * .8;
+    s += `<circle cx="${x1}" cy="141" r="${r}" fill="#6d53f0" opacity="${o}"/><circle cx="${x2}" cy="159" r="${r}" fill="#6d53f0" opacity="${o}"/>`;
+  }
+  s += `<rect x="190" y="178" width="160" height="28" rx="7" fill="#fdeceb"/><text x="270" y="197" text-anchor="middle" font-size="14" font-weight="600" fill="#cf4638" font-family="JetBrains Mono">fiber · −15 dB</text>`;
+  for (const [n, [x, y]] of Object.entries(N)) {
+    const bad = n === 'CP-01' || n === 'SW-01';
+    s += `<rect x="${x - 42}" y="${y - 42}" width="84" height="84" rx="18" fill="#fff" stroke="${bad ? '#f1b2aa' : '#dfe1e6'}" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="#202127" font-family="Inter">${n}</text>`;
+    s += `<text x="${x}" y="${y + 68}" text-anchor="middle" font-size="14" fill="#696d76" font-family="Inter">${{ 'CP-01': 'standby · eth1-3 down', 'SW-01': 'Eth1/7 down', 'CP-02': 'active · traffic ok', 'SW-02': 'path B · clean' }[n]}</text>`;
+  }
+  s += `<text x="270" y="560" text-anchor="middle" font-size="15" fill="#696d76" font-family="Inter">Path B carries the traffic. Path A is down.</text>`;
+  $('#p5map').innerHTML = s;
+}
 function renderS3(t) {
-  const L = t - 12.75;
-  // camera: from the room into the screen, then onto the report
-  const pin = ease(lin(L, 0, 1.6));
-  const prep = ease(lin(t, 17.6, 19.0));
-  const scrS = 1920 / 1120; // monitor fills the frame
-  let s = mix(1.0, scrS * 1.02, pin);
-  let cx = 960, cy = mix(470, 440, pin);
-  // focus on the report card (in Relay coordinates: centre around x 510, y 400)
-  const repX = 400 + 14 + 510 * rlScale, repY = 120 + 14 + 420 * rlScale;
-  s = mix(s, scrS * 1.24, prep); cx = mix(cx, repX, prep); cy = mix(cy, repY, prep);
-  office.style.transform = `translate(${960 - cx * s + Math.sin(t * 1.1) * 3}px,${mix(540, 575, prep) - cy * s}px) scale(${s})`;
-  renderLinks(t);
-  $('#rTitle').style.opacity = clamp((t - 13.35) / .3);
-  const to = clamp((t - 13.3) / .25) * (1 - clamp((t - 15.4) / .3));
-  $('#rToast').style.opacity = to; $('#rToast').style.transform = `translateY(${(1 - clamp((t - 13.3) / .25)) * -20}px)`;
-  const bad = t > 13.35;
-  nodeEls['SW-01'].querySelector('.bd').style.background = bad ? '#cf4638' : '#369f77';
-  nodeEls['SW-01'].querySelector('.bd').textContent = bad ? '!' : '✓';
-  nodeEls['CP-01'].querySelector('.bd').style.background = bad ? '#cf4638' : '#369f77';
-  nodeEls['CP-01'].querySelector('.bd').textContent = bad ? '!' : '✓';
-  nodeEls['CP-01'].style.borderColor = bad ? '#f1b2aa' : '#dfe1e6';
-  nodeEls['SW-01'].style.borderColor = bad ? '#f1b2aa' : '#dfe1e6';
-  const fo = t > 16.2;
-  nodeEls['CP-01'].querySelector('.sub').textContent = fo ? 'Standby · eth1-3 down' : 'Active';
-  nodeEls['CP-01'].querySelector('.sub').style.color = fo ? '#cf4638' : '';
-  nodeEls['CP-02'].querySelector('.sub').textContent = fo ? 'Active' : 'Standby';
-  let done = 0;
-  stepEls.forEach((e, k) => {
-    const st = 13.9 + k * .55;
-    e.style.opacity = clamp((t - st) / .2);
-    const ok = t > st + .45;
-    if (ok) done++;
-    const ck = e.querySelector('.ck');
-    ck.style.background = ok ? '#137055' : '#6d53f0';
-    ck.style.boxShadow = ok ? 'none' : `0 0 0 ${3 + 2 * Math.sin(t * 12)}px #f1eeff`;
-    ck.innerHTML = ok ? '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4.5 8.2l2.3 2.3 4.7-4.9" stroke="#fff" stroke-width="2" fill="none"/></svg>' : '';
+  PANELS.forEach(([sel, a, b], k) => panelFx(sel, t, a, b, k === 0));
+  // the whole window drifts forward slowly
+  $('#app3').style.transform = `scale(${mix(1, 1.015, lin(t, 8.45, 21.7))})`;
+  $('#h3inc').style.opacity = ease(lin(t, 10.9, 11.2));
+  const hs = $('#h3state');
+  if (t < 9.4) { hs.textContent = '● Atlas · listening'; hs.className = 'chip c-grey'; }
+  else if (t < 20.0) { hs.textContent = '● Atlas · investigating'; hs.className = 'chip c-atl'; }
+  else { hs.textContent = '✓ Fix proposed'; hs.className = 'chip c-ok'; }
+  // 1
+  let n = 0;
+  aRows.forEach((r, k) => { const o = ease(lin(t, ALERTS[k][0], ALERTS[k][0] + .3)); if (o > 0) n++; r.style.opacity = o; r.style.transform = `translateY(${(1 - o) * -24}px)`; r.style.boxShadow = ALERTS[k][2] === 'crit' && o > 0 ? '0 0 0 2px #f6c3bd' : ''; });
+  $('#p1n').textContent = `Stored · ${n}`;
+  // 2
+  mRows.forEach((r, k) => { r.style.opacity = ease(lin(t, MEMBERS[k][0], MEMBERS[k][0] + .25)); });
+  const cv = .94 * ease(lin(t, 11.0, 12.1));
+  $('#p2bar').style.width = cv * 100 + '%'; $('#p2v').textContent = cv.toFixed(2);
+  $('#p2x').style.opacity = ease(lin(t, 12.1, 12.4));
+  // 3
+  const q = Math.floor(QUERY.length * lin(t, 13.0, 13.6));
+  $('#p3q').textContent = QUERY.slice(0, q); $('#p3c').style.opacity = Math.sin(t * 14) > 0 ? 1 : 0;
+  kCards.forEach((c, k) => { const o = ease(lin(t, KB[k][0], KB[k][0] + .3)); c.style.opacity = o; c.style.transform = `translateY(${(1 - o) * 20}px)`; c.style.boxShadow = k === 0 && t > 14.6 ? '0 0 0 3px #f6c3bd' : ''; });
+  // 4
+  let ls = '';
+  devEls.forEach((d, k) => {
+    const [, , x, y, at] = DEVS[k];
+    const o = ease(lin(t, at, at + .3)); d.style.opacity = o;
+    const ok = t > at + .45; d.querySelector('.c-ok').style.opacity = ok ? 1 : 0;
+    const cy = y + 40;
+    ls += `<line x1="705" y1="348" x2="${x}" y2="${cy}" stroke="${ok ? '#2bbf7f' : '#b9a9ff'}" stroke-width="3" ${ok ? '' : `stroke-dasharray="8 8" stroke-dashoffset="${-t * 60}"`} opacity="${o}"/>`;
   });
-  const rs = $('#rState');
-  if (t < 13.4) { rs.textContent = 'Waiting for alerts'; rs.style.color = '#696d76'; }
-  else if (done < 5) { rs.textContent = `● Investigating · ${Math.min(5, done + 1)} of 5`; rs.style.color = '#cf4638'; }
-  else { rs.textContent = '✓ Report ready · 0:41'; rs.style.color = '#137055'; }
-  $('#rSum').style.opacity = clamp((t - 16.9) / .3);
-  const bar = $('#rBar').children;
-  for (let k = 0; k < 5; k++) { bar[k].style.color = done > k ? '#137055' : done === k && t > 13.4 ? '#cf4638' : '#696d76'; bar[k].style.fontWeight = done === k ? 700 : 400; }
-  const rep = $('#rRep');
-  const ro = ease(lin(t, 17.3, 17.8));
-  rep.style.opacity = ro; rep.style.transform = `translateY(${(1 - ro) * 40}px)`;
-  rep.querySelectorAll('.cell').forEach((c, k) => { const o = ease(lin(t, 18.3 + k * .75, 18.7 + k * .75)); c.style.opacity = o; c.style.transform = `translateY(${(1 - o) * 14}px)`; });
-  $('#rEv').style.opacity = ease(lin(t, 21.4, 21.8));
+  $('#p4l').innerHTML = ls;
+  logEls.forEach((e, k) => { e.style.opacity = ease(lin(t, LOG[k][0], LOG[k][0] + .2)); });
+  // 5
+  if (t > 16.9 && t < 19.8) renderMap5(t);
+  const evCells = $('#p5ev').children;
+  EV.forEach(([at], r) => { for (let c = 0; c < 3; c++) evCells[r * 3 + c].style.opacity = ease(lin(t, at, at + .25)); });
+  hEls.forEach((h, k) => {
+    const [at, , v] = HYP[k]; const o = ease(lin(t, at, at + .25)); h.style.opacity = o;
+    const fv = v * ease(lin(t, at + .1, at + .7));
+    h.querySelector('i').style.width = fv * 100 + '%'; h.querySelector('.mono').textContent = fv.toFixed(2);
+    h.querySelector('.mono').style.color = v > .5 ? '#4f36c4' : '#9aa0aa';
+  });
+  $('#p5c').style.opacity = ease(lin(t, 19.05, 19.35));
+  // 6: the button is pressed and the work order goes out
+  const b = $('#p6btn');
+  if (t > 21.0) { b.textContent = '✓ Sent to DC team'; b.style.background = '#137055'; b.style.transform = ''; }
+  else { b.textContent = 'Send work order to DC team'; b.style.background = '#202127'; b.style.transform = t > 20.85 ? 'scale(.96)' : ''; }
 }
 
-// ---------- scene 4: the SFP swap ----------
+// ---------- scene 4: step 7, the fiber is replaced ----------
 function renderS4(t) {
-  const L = t - 22.95;
+  const L = t - 21.25;
   const pc = rk4.portC;
-  const s = mix(3.6, 3.15, ease(lin(L, 0, 5.2)));
-  camTo($('#cam4'), rk4, s, pc.x + 30, pc.y + 20, 1150 + Math.sin(t * 1.8) * 5, 560 + Math.cos(t * 1.3) * 4);
+  const s = mix(3.5, 3.1, ease(lin(L, 0, 3.75)));
+  camTo($('#cam4'), rk4, s, pc.x + 60, pc.y + 60, 800 + Math.sin(t * 1.8) * 5, 660 + Math.cos(t * 1.3) * 4);
   for (const u of rk4.rf.querySelectorAll(':scope>.unit')) if (u !== rk4.fw) u.style.filter = 'blur(4px) brightness(.6)';
-  // fiber out, SFP out, new SFP in, fiber in
-  const fOut = ease(lin(t, 23.55, 24.05)), sOut = ease(lin(t, 24.15, 24.75));
-  const sIn = ease(lin(t, 25.0, 25.6)), fIn = ease(lin(t, 25.7, 26.2));
-  const fiberOff = fOut * (1 - fIn);
-  rk4.lc.style.transform = `translate(${fiberOff * 30}px,${fiberOff * 70}px) scale(${1 + fiberOff * .25})`;
-  rk4.fiber.style.transform = `translate(${fiberOff * 30}px,${fiberOff * 70}px)`;
-  rk4.lc.style.opacity = rk4.fiber.style.opacity = 1;
-  const sfpOff = sOut * (1 - sIn);
-  rk4.sfp.style.transform = `translateY(${sfpOff * 46}px) scale(${1 + sfpOff * .5})`;
-  rk4.sfp.style.opacity = 1 - sfpOff;
-  rk4.sfp.style.background = t > 24.9 ? 'linear-gradient(#e3e7ec,#a4abb4)' : '';
-  // port LED: red until the fiber is back, amber while negotiating, then green
+  // old fiber out, new fiber in
+  const out = ease(lin(t, 21.75, 22.35)), inn = ease(lin(t, 22.75, 23.35));
+  const fresh = t > 22.55;
+  const off = fresh ? 1 - inn : out;
+  const mv = `translate(${off * 40}px,${off * 120}px)`;
+  rk4.lc.style.transform = `${mv} scale(${1 + off * .3})`; rk4.fiber.style.transform = mv;
+  rk4.lc.style.opacity = rk4.fiber.style.opacity = 1 - off * .9;
+  rk4.lc.style.background = fresh ? '#3fe0e6' : '';
+  rk4.fiber.querySelectorAll('path')[0].setAttribute('stroke', fresh ? '#22c4cb' : '#178f95');
+  rk4.newTag.style.opacity = fresh ? ease(lin(t, 23.2, 23.5)) : 0;
   const led = rk4.led;
-  if (t < 24.0) { led.className = 'pled r'; led.style.animation = 'blink .45s steps(1) infinite'; led.style.opacity = ''; }
-  else if (t < 26.35) { led.className = 'pled off'; led.style.animation = 'none'; led.style.opacity = 1; }
-  else if (t < 26.85) { led.className = 'pled a'; led.style.animation = 'none'; led.style.opacity = Math.sin(t * 40) > 0 ? 1 : .2; }
+  if (t < 21.8) { led.className = 'pled r'; led.style.animation = 'blink .45s steps(1) infinite'; led.style.opacity = ''; }
+  else if (t < 23.45) { led.className = 'pled off'; led.style.animation = 'none'; led.style.opacity = 1; }
+  else if (t < 23.85) { led.className = 'pled a'; led.style.animation = 'none'; led.style.opacity = Math.sin(t * 40) > 0 ? 1 : .2; }
   else { led.className = 'pled g'; led.style.animation = 'none'; led.style.opacity = Math.sin(t * 55) > -.3 ? 1 : .25; }
-  rk4.redspill.style.display = t < 24.0 ? '' : 'none';
-  const lcd = document.getElementById('lcdA'); // first rack only; the close-up uses the second
-  const wo = $('#wo');
-  wo.style.opacity = ease(lin(t, 23.3, 23.7));
-  [['#wo1', 25.75], ['#wo2', 26.9], ['#wo3', 27.3]].forEach(([id, at]) => $(id).classList.toggle('done', t > at));
-  $('#ok1').style.opacity = ease(lin(t, 27.0, 27.3)); $('#ok1').style.transform = `translateX(${(1 - ease(lin(t, 27.0, 27.3))) * 40}px)`;
-  $('#ok2').style.opacity = ease(lin(t, 27.35, 27.65)); $('#ok2').style.transform = `translateX(${(1 - ease(lin(t, 27.35, 27.65))) * 40}px)`;
+  rk4.redspill.style.display = t < 21.8 ? '' : 'none';
+  $('#vc').style.opacity = ease(lin(t, 21.6, 21.95));
+  [['#v1', 23.45], ['#v2', 23.9], ['#v3', 24.15], ['#v4', 24.4]].forEach(([id, at]) => { const d = ease(lin(t, at, at + .2)); $(id).style.opacity = .3 + .7 * d; $(id).querySelector('.ck').style.background = d > .5 ? '#137055' : '#c5c8cf'; });
+}
+
+// ---------- scene 6: step 8, the report ----------
+function renderS6(t) {
+  const p = ease(lin(t, 24.55, 25.5));
+  $('#paper').style.transform = `translateY(${(1 - p) * 60}px) rotate(${(1 - p) * -1.5}deg)`;
+  $('#paper').style.opacity = p;
+  [['#r1', 25.6], ['#r2', 25.85], ['#r3', 26.1]].forEach(([id, at]) => { $(id).style.opacity = ease(lin(t, at, at + .2)); });
+  $('#s6 .app').style.transform = `scale(${mix(1, 1.02, lin(t, 24.55, 28.2))})`;
+}
+
+// ---------- the eight steps ----------
+const STEPS8 = [
+  ['קבלת התראות', 'כל התראה נשמרת, מכל חומרה'],
+  ['יצירת Incident או שיוך לקיים', '4 התראות ← INC-0043 · ביטחון 0.94'],
+  ['מאגר ידע: תקלות עבר ונהלים', '1,284 מסמכים · 312 תקלות עבר'],
+  ['גישה לרכיבי ניהול הרשת', 'Agent מתחבר, בקריאה בלבד'],
+  ['חקירה מעמיקה של הרשת', 'שני הצדדים משדרים תקין וקולטים חלש'],
+  ['הצעת פתרון', 'להחליף את הסיב CP-01 ↔ SW-01'],
+  ['החלפת הסיב ואימות', 'צוות DC מחליף · Relay מאמת'],
+  ['דוח תקלה', 'נשלח ל־NOC, לרשתות ול־DC']
+];
+const rail = $('#rail');
+rail.innerHTML = '<h2>איך Relay חושב</h2><div class="sb">8 שלבים, מההתראה ועד הדוח</div>';
+const railItems = STEPS8.map(([a, b], k) => el('div', 'ri', '', rail, `<div class="n">${k + 1}</div><div><div class="t">${a}</div><div class="d">${b}</div></div>`));
+function renderRail(t) {
+  const o = ease(lin(t, 8.5, 8.9)) * (1 - ease(lin(t, 27.6, 27.95)));
+  rail.style.opacity = o; rail.style.transform = `translateX(${(1 - ease(lin(t, 8.5, 8.9))) * 40}px)`;
+  railItems.forEach((e, k) => {
+    const cur = t >= STEP_AT[k] && (k === 7 || t < STEP_AT[k + 1]);
+    e.className = 'ri' + (cur ? ' on' : t >= STEP_AT[k] ? ' done' : '');
+    e.querySelector('.n').textContent = !cur && t >= STEP_AT[k] ? '✓' : k + 1;
+  });
 }
 
 // ---------- scene 5 ----------
@@ -708,19 +851,24 @@ function renderS5(t) {
 }
 
 // ---------- captions ----------
+// pos: big = title in the middle, low = bottom centre, app = under the Relay window
 const CAPS = [
-  [0.35, 3.25, 'DC-01 · חדר השרתים · 02:14', 'נורה אדומה בשורה C', ''],
-  [4.25, 6.7, 'ארון C01 · חומת האש CP-01', 'SFP תקול בפורט eth1-3', 'הקישור לליבת הרשת SW-01 נפל'],
-  [7.3, 12.9, 'צוות NOC · Grafana', 'התראה קריטית: Cisco port down', 'הקישור בין חומת האש לליבה נפל. האשכול רץ בלי גיבוי'],
-  [13.25, 17.2, 'צוות רשתות · Relay', 'Relay קולט את ההתראה וחוקר לבד', 'מונים, אופטיקה, מצב האשכול ותקלות עבר'],
-  [17.5, 23.0, 'צוות רשתות · Relay', 'דוח מדויק תוך פחות מדקה', 'מה נשבר · איפה · מה המשמעות · איך מתקנים'],
-  [23.45, 26.6, 'צוות DC · ארון C01', 'מחליפים את ה־SFP בדיוק בפורט שבדוח', ''],
-  [26.7, 27.75, 'צוות DC · ארון C01', 'הקישור חזר. התקלה טופלה.', '']
+  [0.25, 2.85, 'big', '', 'התגלה פורט תקול ב־Firewall של הרשת', ''],
+  [3.05, 5.35, 'big2', '', 'מה בדיוק גורם לבעיה? מה עושים?', ''],
+  [5.75, 8.55, 'low', 'NOC · Grafana', 'ה־Grafana של ה־NOC עלה על התקלה', 'והודיע לגורמים הרלוונטיים'],
+  [8.7, 10.7, 'app', '', 'Relay קיבל את ההתראה מ־Grafana', ''],
+  [17.2, 21.5, 'app', '', 'Relay הבין את מקור התקלה, ומסר את דרך הפתרון', ''],
+  [21.6, 24.5, 'app', '', 'צוות DC מחליף את הסיב, לפי ההמלצה של Relay', ''],
+  [24.9, 27.8, 'app', '', 'ובסיום האירוע, Relay מוציא דוח', '']
 ];
+const POS = { big: 'left:0;right:0;top:440px', big2: 'left:0;right:0;top:770px', low: 'left:0;right:0;bottom:78px', app: 'left:40px;width:1410px;bottom:34px' };
 const capWrap = $('#caption');
-const capEls = CAPS.map(([, , tg, ti, su, pos]) => el('div', 'c', pos === 'top' ? 'position:absolute;bottom:840px' : 'position:absolute;bottom:0', capWrap, `<div class="tg">${tg}</div><div class="ti">${ti}</div>${su ? `<div class="su">${su}</div>` : ''}`));
+const capEls = CAPS.map(([, , pos, tg, ti, su]) => {
+  const w = el('div', '', `position:absolute;display:flex;justify-content:center;${POS[pos]}`, capWrap);
+  return el('div', 'c' + (pos.startsWith('big') ? ' big' : pos === 'app' ? ' sm' : ''), '', w, `${tg ? `<div class="tg">${tg}</div>` : ''}<div class="ti">${ti}</div>${su ? `<div class="su">${su}</div>` : ''}`);
+});
 function renderCaps(t) {
-  CAPS.forEach(([a, b], k) => { const o = ease(lin(t, a, a + .3)) * (1 - ease(lin(t, b - .25, b))); capEls[k].style.opacity = o; capEls[k].style.transform = `translateY(${(1 - ease(lin(t, a, a + .3))) * 18}px)`; capEls[k].style.display = o > 0 ? '' : 'none'; });
+  CAPS.forEach(([a, b], k) => { const i = ease(lin(t, a, a + .3)); const o = i * (1 - ease(lin(t, b - .25, b))); capEls[k].style.opacity = o; capEls[k].style.transform = `translateY(${(1 - i) * 18}px)`; capEls[k].parentNode.style.display = o > 0 ? 'flex' : 'none'; });
 }
 
 // ---------- film grain and speed streaks ----------
@@ -742,10 +890,13 @@ function renderStreaks(k, seed) {
 }
 
 // ---------- the timeline ----------
-const RENDER = { s1: renderS1, s1b: renderS1b, s2: renderS2, s3: renderS3, s4: renderS4, s5: renderS5 };
+const RENDER = { s1: renderS1, s1b: renderS1b, s2: renderS2, s3: renderS3, s4: renderS4, s6: renderS6, s5: renderS5 };
 let fiberDone = false;
 function seek(t) {
-  if (!fiberDone) { drawFiber(rk1); drawFiber(rk4); fiberDone = true; }
+  if (!fiberDone) {
+    drawFiber(rk1); drawFiber(rk4); fiberDone = true;
+    rk4.newTag = el('div', 'lbl', `left:${rk4.portC.x + 34}px;top:${rk4.portC.y + 64}px;z-index:9;font-size:11px;background:#fff3b0;opacity:0`, rk4.rf, 'NEW · OM4 2 m');
+  }
   let rush = 0;
   SCENES.forEach(([id, a, b], i) => {
     const s = document.getElementById(id);
@@ -764,7 +915,8 @@ function seek(t) {
     s.style.zIndex = outP > 0 ? 3 : 2;
     rush = Math.max(rush, Math.sin(outP * Math.PI) * (outP > 0 ? 1 : 0), i > 0 ? Math.sin(inP * Math.PI) * .7 : 0);
   });
-  $('#vig').style.opacity = t > 13.4 && t < 23.2 ? .35 : 1;
+  $('#vig').style.opacity = (t > 8.45 && t < 21.7) || (t > 24.55 && t < 28.2) ? .5 : 1;
+  renderRail(t);
   $('#flash').style.opacity = rush * .32;
   renderStreaks(rush, t);
   renderCaps(t);

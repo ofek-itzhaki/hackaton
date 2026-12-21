@@ -32,7 +32,9 @@ const frames = process.env.FRAMES_DIR || path.join(here, '.frames');
     await p2.evaluate(() => document.fonts.ready);
     const dir = path.join(here, 'inserts');
     fs.mkdirSync(dir, { recursive: true });
-    for (const [t, sel, name] of [[12.5, '.gf', 'grafana-noc'], [16.4, '.rl', 'relay-investigating'], [22.5, '.rl', 'relay-report']]) {
+    for (const [t, sel, name] of [
+      [8.4, '.gf', 'grafana-noc'], [10.6, '#app3', 'relay-1-alerts'], [12.6, '#app3', 'relay-2-match'], [14.7, '#app3', 'relay-3-knowledge'],
+      [16.8, '#app3', 'relay-4-access'], [19.6, '#app3', 'relay-5-investigation'], [21.0, '#app3', 'relay-6-fix'], [27.5, '#s6 .app', 'relay-8-report']]) {
       await p2.evaluate(([t, sel]) => {
         window.seek(t);
         document.getElementById('vig').style.display = 'none';
