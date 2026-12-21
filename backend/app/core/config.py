@@ -74,7 +74,8 @@ class Settings(BaseSettings):
     snow_scope: str = "relay_incidents"
     snow_source: str = Field(default="relay", pattern=r"^[a-zA-Z0-9_-]{1,40}$")
     snow_groups: dict[
-        Literal["network", "server", "ha"], Annotated[str, Field(pattern=r"^[a-fA-F0-9]{32}$")]
+        Literal["network", "server", "ha", "storage"],
+        Annotated[str, Field(pattern=r"^[a-fA-F0-9]{32}$")],
     ] = Field(default_factory=dict)
     @model_validator(mode="after")
     def offline_only_in_demo(self) -> "Settings":

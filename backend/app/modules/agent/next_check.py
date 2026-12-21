@@ -55,7 +55,7 @@ def _no_optics() -> Answer:
 def _standby(last: Sample) -> Answer:
     state, sync = (last.model_extra or {}).get("CP-02"), last.sync
     if state is None or sync is None:
-        ans = "CP-02 was not measured. Ask the NOC to check it."
+        ans = "CP-02 was not measured. Ask the network team to check it."
     elif state == "standby" and sync == "in_sync":
         ans = (
             f"At +{last.t_s} s, CP-02 is in standby and in sync. Why it went down is still unknown."
@@ -63,7 +63,7 @@ def _standby(last: Sample) -> Answer:
     else:
         ans = (
             f"At +{last.t_s} s, CP-02 is {state} and sync is {sync.replace('_', ' ')}. "
-            "There is no working standby. Call the NOC."
+            "There is no working standby. Call the network team."
         )
     result = {"t_s": last.t_s, "observed_at": last.observed_at, "CP-02": state, "sync": sync}
     return Answer(ans=ans, sources=[Evidence(title="standby_state", result=result)])
@@ -72,13 +72,13 @@ def _standby(last: Sample) -> Answer:
 def _load(last: Sample) -> Answer:
     cpu, wait = last.cpu_pct, last.local_wait_ms
     if cpu is None or wait is None:
-        ans = "The load on SRV-01 was not measured. Ask the server team to check it."
+        ans = "The load on SRV-01 was not measured. Ask the DC team to check it."
     else:
         ans = f"At +{last.t_s} s, SRV-01 is at {cpu}% CPU and writes wait {wait} ms locally. "
         ans += (
-            "Writes still wait. Call the server team."
+            "Writes still wait. Call the DC team."
             if wait
-            else "Writes no longer wait. Ask the server team what ran during the incident."
+            else "Writes no longer wait. Ask the DC team what ran during the incident."
         )
     result = {
         "t_s": last.t_s,

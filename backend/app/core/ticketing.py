@@ -86,7 +86,9 @@ class Ticketing:
             or not report.run_id
         ):
             return
-        group = cfg.snow_groups.get(report.scenario)
+        # Firewall HA belongs to Networking, including installations with a legacy HA group.
+        route = "network" if report.scenario == "ha" else report.scenario
+        group = cfg.snow_groups.get(route)
         if not group or not cfg.snow_instance:
             log.warning(
                 "Ticket withheld for %s: missing route or configuration", report.incident_id

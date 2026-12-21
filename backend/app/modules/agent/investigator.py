@@ -143,7 +143,8 @@ You may check a station again.
 - Never state a physical cause as a fact. Say what the measurements show and what was not checked.
 
 When you have enough evidence, answer with a draft:
-- classification: network, server, ha (a gateway failed over) or unknown.
+- classification: network, server, ha (firewall or gateway), storage (NetApp) or unknown.
+- Network owns switches and firewalls, Storage owns NetApp, and DC owns servers.
 - decisive_tool: the exact tool of the finding that establishes the fault in one domain. \
 Leave empty for a hypothesis, conflicting evidence, an affected component alone, or no \
 direct measurement. Explain the conclusion in that finding.
@@ -175,7 +176,12 @@ def supports_conclusion(domain: Scenario, tool: str, result: BaseModel | None) -
     if isinstance(result, Samples):
         return bool(result.samples)
     if isinstance(result, ToolResult):
-        source = {"network": "cisco", "server": "servers", "ha": "checkpoint"}.get(domain)
+        source = {
+            "network": "cisco",
+            "server": "servers",
+            "ha": "checkpoint",
+            "storage": "netapp",
+        }.get(domain)
         return any(
             item.source == source and item.quality == "ok" and item.data for item in result.items
         )

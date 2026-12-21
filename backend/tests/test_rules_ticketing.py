@@ -16,7 +16,7 @@ def rules(cfg, monkeypatch):
     cfg.snow_enabled = True
     cfg.snow_instance = "example"
     cfg.snow_token = SecretStr("test")
-    cfg.snow_groups = {"network": "a" * 32, "ha": "b" * 32, "server": "c" * 32}
+    cfg.snow_groups = {"network": "a" * 32, "ha": "b" * 32, "server": "c" * 32, "storage": "d" * 32}
     tickets = []
 
     async def send(self, request: httpx.Request, **kwargs) -> httpx.Response:
@@ -37,7 +37,7 @@ def rules(cfg, monkeypatch):
     "case,group,signal",
     [
         ("INC-0043", "a", "CRC errors"),
-        ("INC-0044", "b", "CP-02 is down"),
+        ("INC-0044", "a", "CP-02 is down"),
         ("INC-0045", "c", "235 ms"),
     ],
 )
@@ -62,6 +62,34 @@ def test_measured_rules_ticket_without_a_model(rules, case: str, group: str, sig
     report = client.get(f"/api/incidents/{case}/report").json()
     assert all(f["text"] in body for f in report["findings"])
     assert report["recovery"] in body
+
+
+@pytest.mark.parametrize("volume,status", [(120, "up"), (None, "down")])
+def test_netapp_routes_to_storage_only_with_direct_evidence(
+    rules, monkeypatch, volume: int | None, status: str
+) -> None:
+    client, tickets = rules
+    deps = client.app.state.services
+    case = deps.incidents.get("INC-0043")
+    snapshot = deps.integrations.preview(case)
+    point = incident_sample(snapshot)
+    point.volume_ms = volume
+    snapshot.interfaces = [{"lif": "lif-a", "status": status}]
+
+    async def measured(incident) -> Snapshot:
+        return snapshot
+
+    monkeypatch.setattr(deps.integrations, "snapshot", measured)
+    # CRC and storage faults compete, so no automatic assignment yet.
+    client.post("/api/investigations", json={"incident_id": case.id})
+    assert not tickets
+    point.sw01_crc = snapshot.samples[0].sw01_crc
+    client.post("/api/investigations", json={"incident_id": case.id})
+    (ticket,) = tickets
+    assert ticket["assignment_group"] == "d" * 32
+    assert "Assessment: storage" in ticket["description"]
+    assert "storage team" in ticket["description"]
+    assert ("120 ms" if volume else "lif-a down") in ticket["description"]
 
 
 def test_rules_use_only_direct_unambiguous_measurements(rules) -> None:

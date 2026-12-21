@@ -6,7 +6,7 @@ from app.contracts.incidents import Scenario
 from app.contracts.integrations import Sample, Snapshot
 from app.contracts.knowledge import Search
 from app.core.errors import InvalidInput
-from app.core.samples import GATEWAYS, SERVERS, SWITCHES, incident_sample, new_errors, slow
+from app.core.samples import GATEWAYS, SERVERS, STORAGE, SWITCHES, incident_sample, new_errors, slow
 
 from . import next_check
 from .readings import (
@@ -21,6 +21,7 @@ from .readings import (
     recovery,
     standby_answer,
     storage,
+    storage_fault,
 )
 
 THOUGHTS = [
@@ -61,11 +62,14 @@ def measured_conclusion(
     if snapshot.marks.impact_s is not None and point.t_s != snapshot.marks.impact_s:
         return None
     network_issue = fault[0] in ("errors", "port")
-    if sum((ha, local, network_issue, slow(point.volume_ms))) != 1:
+    storage_issue = storage_fault(snapshot, point)
+    if sum((ha, local, network_issue, storage_issue)) != 1:
         return None
     if snapshot.missing and snapshot.mode != "live":
         return None
     missing = set(snapshot.missing)
+    if storage_issue and not missing.intersection(STORAGE):
+        return "storage", storage_tool(snapshot, point)
     if ha and not missing.intersection(GATEWAYS):
         return "ha", "health_summary"
     if network_issue and not missing.intersection(SWITCHES):
@@ -73,6 +77,12 @@ def measured_conclusion(
     if local and slow(point.probe_a_ms) and not missing.intersection(SERVERS):
         return "server", "servers_compare_writes"
     return None
+
+
+def storage_tool(snapshot: Snapshot, point: Sample) -> str:
+    if snapshot.mode == "recorded":
+        return "ontap_get"
+    return "get_volume_performance" if slow(point.volume_ms) else "get_lifs"
 
 
 class RulesAgent:
@@ -150,26 +160,28 @@ class RulesAgent:
                 "switch": findings[-1].result,
                 "host": snapshot.hosts.get("SRV-01", {}),
             }
+        netapp = storage_fault(snapshot, point)
         add(
             storage(snapshot, point),
-            "ontap_get",
-            {"volume_ms": point.volume_ms},
+            storage_tool(snapshot, point),
+            {"volume_ms": point.volume_ms, "interfaces": snapshot.interfaces},
             "Why check NetApp?",
-            "Both servers share its volume, but it was not measured here."
+            "A NetApp interface is down. Check its status with the storage team."
+            if any(x.get("status") == "down" for x in snapshot.interfaces)
+            else "Both servers share its volume, but it was not measured here."
             if point.volume_ms is None
             else "Both servers share its volume. Slow storage would delay both."
             if slow(point.volume_ms)
             else "Both servers share its volume. Steady latency makes it an unlikely cause.",
         )
         section = 5 if ha else 3
-        refs = self.knowledge.search(
-            Search(query="יתירות" if ha else "שרת" if local else "אופטיקה", scope=incident.id)
-        )
+        query = "אחסון" if netapp else "יתירות" if ha else "שרת" if local else "אופטיקה"
+        refs = self.knowledge.search(Search(query=query, scope=incident.id))
         add(
-            decision(snapshot, ha, local, fault),
+            decision(snapshot, ha, local, fault, netapp),
             "read_runbook",
             {
-                "section": section if not local else None,
+                "section": section if not local and not netapp else None,
                 "references": [r.model_dump() for r in refs if r.id != "history"],
             },
             "Do I need to travel?",

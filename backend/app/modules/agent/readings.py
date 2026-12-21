@@ -3,6 +3,7 @@
 Each function returns (title, text) for one finding.
 """
 
+from app.contracts.integrations import Sample, Snapshot
 from app.core.samples import GATEWAYS, SWITCHES, before, new_errors, slow
 
 NOT_MEASURED = "not measured"
@@ -142,13 +143,22 @@ def cable_answer(fault):
     }[fault[0]]
 
 
+def storage_fault(snapshot: Snapshot, point: Sample) -> bool:
+    return slow(point.volume_ms) or any(x.get("status") == "down" for x in snapshot.interfaces)
+
+
 def storage(snapshot, point):
+    broken = [
+        x.get("lif") or "NetApp interface" for x in snapshot.interfaces if x.get("status") == "down"
+    ]
+    if broken:
+        return (
+            "Storage interface down",
+            f"{', '.join(broken)} down. NetApp latency: {milliseconds(point.volume_ms)}.",
+        )
     if point.volume_ms is None:
         return "Storage was not checked", "There is no NetApp measurement for this incident."
-    broken = [x["lif"] for x in snapshot.interfaces if x.get("status") != "up"]
-    if broken:
-        interfaces = f"{', '.join(broken)} is not up."
-    elif len(snapshot.interfaces) == 2:
+    if len(snapshot.interfaces) == 2 and all(x.get("status") == "up" for x in snapshot.interfaces):
         interfaces = "Both interfaces are up."
     else:
         interfaces = "The interfaces were not all measured."
@@ -156,13 +166,15 @@ def storage(snapshot, point):
     return title, f"NetApp takes {point.volume_ms} ms. {interfaces}"
 
 
-def decision(snapshot, ha, local, fault):
+def decision(snapshot, ha, local, fault, netapp):
+    if netapp:
+        return "Check NetApp", "Ask the storage team to check volume latency and interface status."
     if ha:
         down = next(g for g in GATEWAYS if snapshot.gateway.get(g) == "down")
         title = "Restore the standby path" if down == "CP-02" else "Restore the gateway"
-        return title, f"Check {down} and its sync with the NOC."
+        return title, f"Ask the network team to check {down} and its sync."
     if local:
-        return "Check the server first", "Ask the server team to check CPU pressure on SRV-01."
+        return "Check the server first", "Ask the DC team to check CPU pressure on SRV-01."
     kind, switch = fault
     if kind == "errors":
         return (

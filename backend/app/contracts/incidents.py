@@ -5,7 +5,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, Field
 
 # A new incident is "unknown" until the evidence classifies it.
-Scenario = Literal["network", "ha", "server", "unknown"]
+Scenario = Literal["network", "ha", "server", "storage", "unknown"]
 
 
 class Start(BaseModel):
