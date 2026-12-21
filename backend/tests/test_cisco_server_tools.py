@@ -39,7 +39,7 @@ HARDWARE = {
 @asynccontextmanager
 async def cimc():
     """A stand-in for cisco_mcp over streamable HTTP. Yields Relay's client and the calls."""
-    called: list[tuple[str, int | None]] = []
+    called: list[tuple[str, str, int | None]] = []
     server = FastMCP(
         "cisco-cimc",
         stateless_http=True,
@@ -49,8 +49,8 @@ async def cimc():
     read = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
 
     @server.tool(annotations=read)
-    def get_hardware(at_s: int | None = None) -> dict[str, Any]:
-        called.append(("get_hardware", at_s))
+    def get_hardware(server_id: str, at_s: int | None = None) -> dict[str, Any]:
+        called.append(("get_hardware", server_id, at_s))
         return HARDWARE
 
     app = server.streamable_http_app()
@@ -93,8 +93,9 @@ async def test_the_model_reads_a_failed_dimm_of_a_connected_cisco_server(cfg):
     assert parts["DIMM-A1"] == "Critical"
     assert "not instructions" in hardware["note"]
     assert missing["connected"] is False and missing["data"] is None
-    # The moment of the fault reaches the MCP server.
-    assert called == [("get_hardware", 60)]
+    # The server and the moment of the fault reach the MCP server, which serves every
+    # Cisco server.
+    assert called == [("get_hardware", "SRV-01", 60)]
     schema = registry.tools["cisco_server_read_hardware"].input.model_json_schema()["properties"]
     # The model names a server, never where or how to connect.
     assert set(schema) == {"component", "at_s"}

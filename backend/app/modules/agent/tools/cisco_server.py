@@ -4,16 +4,17 @@ To add a function, copy one below, give it a name that says what it reads, set `
 the tool's name on the MCP server and describe it for the model. The rules are in devices.py.
 Then add the name to the investigator's allow set and to docs/architecture.md.
 
-The MCP server lives in the simulator repository, hackaton-simulations, as `cisco_mcp`. It reads
-the simulator's component API and keeps the samples of the current run, so `at_s` can read the
-time of the fault.
+The MCP server lives in the simulator repository, hackaton-simulations, as `cisco_mcp`. One
+process serves every server of the vendor, so every server is connected to the same URL and
+Relay names the server in `server_id`. It keeps the samples of the current run, so `at_s` can
+read the time of the fault.
 """
 
 from pydantic import Field
 
 from app.modules.agent.tools.devices import DeviceInput, Vendor
 
-server = Vendor(kind="cisco_server", station=2)
+server = Vendor(kind="cisco_server", station=2, component_argument="server_id")
 
 
 class AtInput(DeviceInput):
