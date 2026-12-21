@@ -341,6 +341,17 @@ class IncidentService:
                 raise NotFound(incident_id)
             return current_alerts(c, incident_id)
 
+    def delivered(self, ids: list[str]) -> dict[str, str | None]:
+        found = {}
+        with self.db.connect() as c:
+            # Keep each query under the bound parameter limit of SQLite.
+            for i in range(0, len(ids), 500):
+                query = select(alerts.c.id, alerts.c.incident_id).where(
+                    alerts.c.id.in_(ids[i : i + 500])
+                )
+                found.update({row.id: row.incident_id for row in c.execute(query)})
+        return found
+
     def close_interrupted(self):
         """Background tasks do not survive a restart. Do not leave their runs open."""
         with self.db.connect() as c:

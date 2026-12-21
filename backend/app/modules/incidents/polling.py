@@ -87,7 +87,7 @@ async def poll_alerts(
             while True:
                 try:
                     runs = (
-                        await asyncio.to_thread(deliver, db, deps.log_feed, deps.incidents)
+                        await asyncio.to_thread(deliver, deps.log_events, deps.incidents)
                         if logs
                         else await poll_once(
                             client, db, deps.incidents, read, time.time_ns() // 1000000

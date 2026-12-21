@@ -4,10 +4,12 @@ import hashlib
 import json
 from datetime import UTC, datetime
 
-from sqlalchemy import Engine, Select
-
 from app.contracts.incidents import ClassifiedAlert, IncidentProvider, Run
-from app.contracts.log_events import LogEvent
+from app.contracts.log_events import LogEvent, LogEventFeed
+
+# Faults and recoveries. "other" is informational and stays in the log.
+DELIVERED = ("network", "gateway", "storage", "host", "recovery")
+BATCH = 25
 
 
 def delivery(event: LogEvent) -> ClassifiedAlert:
@@ -61,18 +63,9 @@ def delivery(event: LogEvent) -> ClassifiedAlert:
     )
 
 
-def deliver(db: Engine, feed: Select, repo: IncidentProvider) -> list[Run]:
+def deliver(feed: LogEventFeed, repo: IncidentProvider) -> list[Run]:
     """The alert itself is the durable acknowledgement, even when still unassigned."""
-    cols = feed.selected_columns
-    query = (
-        feed.where(
-            cols.status == "classified",
-            cols.delivery_id.is_(None),
-            cols.category.in_(("network", "gateway", "storage", "host", "recovery")),
-        )
-        .order_by(cols.timestamp_ns, cols.id)
-        .limit(25)
-    )
-    with db.connect() as c:
-        batch = [delivery(LogEvent.model_validate(row)) for row in c.execute(query).mappings()]
+    events = feed.classified(DELIVERED)
+    stored = repo.delivered([event.id for event in events])
+    batch = [delivery(event) for event in events if event.id not in stored][:BATCH]
     return [run for run, created in repo.receive(batch) if created] if batch else []

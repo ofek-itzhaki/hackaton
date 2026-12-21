@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -8,6 +9,7 @@ from sqlalchemy import insert
 from app.contracts.incidents import Alert
 from app.main import create_app
 from app.modules.incidents.log_delivery import deliver
+from app.modules.incidents.polling import poll_alerts
 from app.modules.integrations.grafana import read_changes
 from app.modules.integrations.models import log_events
 
@@ -35,7 +37,7 @@ def add(api, key, category, at, run="lab", **details):
 
 def drain(api):
     deps = api.app.state.services
-    return deliver(api.app.state.db, deps.log_feed, deps.incidents)
+    return deliver(deps.log_events, deps.incidents)
 
 
 def critical(at):
@@ -132,3 +134,39 @@ async def test_lab_alert_and_log_share_a_case_only_within_one_run(cfg):
         rows = api.get("/api/log-events?telemetry_run_id=lab").json()
         assert rows[0]["incident_id"] == new.incident_id
         assert len(repo.alerts(new.incident_id)) == 2
+
+
+@pytest.mark.anyio
+async def test_polling_delivers_classified_events_to_incident_events(cfg):
+    """With Grafana and Loki configured, the running server delivers on its own."""
+    at = datetime.now(UTC)
+    live = cfg.model_copy(
+        update={
+            "grafana_url": "http://grafana",
+            "loki_datasource_uid": "loki",
+            "grafana_poll_seconds": 1,
+        }
+    )
+
+    async def no_changes(client, start, end):
+        return []
+
+    with TestClient(create_app(cfg)) as api:
+        add(api, "one", "network", at, severity="critical")
+        deps = api.app.state.services
+        async with poll_alerts(live, api.app.state.db, deps, no_changes):
+            for _ in range(50):
+                (event,) = api.get("/api/log-events").json()
+                if event["incident_id"]:
+                    break
+                await asyncio.sleep(0.1)
+        case = event["incident_id"]
+        assert case
+        # The Events tab reads these deliveries and then follows the stream.
+        (row,) = api.get("/api/alerts", params={"incident_id": case}).json()
+        assert row["id"] == "one"
+        assert row["status"] == "firing"
+        assert row["severity"] == "critical"
+        assert row["component"] == "SW-01"
+        assert row["labels"]["alertname"]
+        assert row["labels"]["port"] == "Eth1/7"

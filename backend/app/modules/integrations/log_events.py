@@ -10,7 +10,7 @@ from datetime import datetime
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import Engine, Select, insert, select, update
+from sqlalchemy import Engine, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.contracts.log_events import LogEvent
@@ -151,10 +151,28 @@ async def collect(client: httpx.AsyncClient, db: Engine, uid: str, now: int):
         )
 
 
-def recent(
-    db: Engine, telemetry_run_id: str | None, limit: int, *, feed: Select | None = None
-) -> list[LogEvent]:
-    query = feed if feed is not None else select(log_events)
+class StoredLogEvents:
+    """Implements LogEventFeed over the `log_events` table."""
+
+    def __init__(self, db: Engine) -> None:
+        self.db = db
+
+    def recent(self, telemetry_run_id: str | None, limit: int) -> list[LogEvent]:
+        return recent(self.db, telemetry_run_id, limit)
+
+    def classified(self, categories: tuple[str, ...]) -> list[LogEvent]:
+        cols = log_events.c
+        query = (
+            select(log_events)
+            .where(cols.status == "classified", cols.category.in_(categories))
+            .order_by(cols.timestamp_ns, cols.id)
+        )
+        with self.db.connect() as c:
+            return [LogEvent.model_validate(row) for row in c.execute(query).mappings()]
+
+
+def recent(db: Engine, telemetry_run_id: str | None, limit: int) -> list[LogEvent]:
+    query = select(log_events)
     if telemetry_run_id:
         query = query.where(log_events.c.telemetry_run_id == telemetry_run_id)
     with db.connect() as c:
