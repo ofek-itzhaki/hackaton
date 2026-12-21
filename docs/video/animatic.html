@@ -347,7 +347,21 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 function el(tag, cls, css, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css; if (html) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
 const blinkCss = (R, slow) => `animation:blink ${(slow ? 1.2 : .18) + R() * (slow ? 1.6 : .9)}s steps(1) ${-R() * 3}s infinite`;
 
-const DUR = 30;
+// Content runs on a 30-second clock. HOLDS slow it down inside each step, away from the
+// push transitions, so the film lasts 38 seconds: [content from, content to, seconds added].
+const HOLDS = [[9.0, 10.45, 1.0], [11.15, 12.55, 1.0], [13.25, 14.65, 1.2], [15.35, 16.65, 1.0],
+  [17.35, 19.4, 1.6], [20.1, 21.2, .8], [23.4, 24.5, .6], [25.0, 27.7, .8]];
+const DUR = 30 + HOLDS.reduce((s, h) => s + h[2], 0);
+function contentAt(T) {
+  let shift = 0;
+  for (const [a, b, x] of HOLDS) {
+    const wa = a + shift, wb = b + shift + x;
+    if (T < wa) return T - shift;
+    if (T < wb) return a + (T - wa) * (b - a) / (b - a + x);
+    shift += x;
+  }
+  return T - shift;
+}
 // Scene windows. Neighbours overlap by TR: that overlap is the push-forward transition.
 const TR = .45;
 const SCENES = [
@@ -892,7 +906,9 @@ function renderStreaks(k, seed) {
 // ---------- the timeline ----------
 const RENDER = { s1: renderS1, s1b: renderS1b, s2: renderS2, s3: renderS3, s4: renderS4, s6: renderS6, s5: renderS5 };
 let fiberDone = false;
-function seek(t) {
+// seek(T) takes film time. seek(t, true) takes content time, for the screen inserts.
+function seek(T, content) {
+  const t = content ? T : contentAt(T);
   if (!fiberDone) {
     drawFiber(rk1); drawFiber(rk4); fiberDone = true;
     rk4.newTag = el('div', 'lbl', `left:${rk4.portC.x + 34}px;top:${rk4.portC.y + 64}px;z-index:9;font-size:11px;background:#fff3b0;opacity:0`, rk4.rf, 'NEW · OM4 2 m');
@@ -920,8 +936,8 @@ function seek(t) {
   $('#flash').style.opacity = rush * .32;
   renderStreaks(rush, t);
   renderCaps(t);
-  gctx.putImageData(grainFrames[Math.floor(t * 24) % 6], 0, 0);
-  document.getAnimations().forEach(a => { a.pause(); a.currentTime = t * 1000; });
+  gctx.putImageData(grainFrames[Math.floor(T * 24) % 6], 0, 0);
+  document.getAnimations().forEach(a => { a.pause(); a.currentTime = T * 1000; });
 }
 window.seek = seek;
 window.DURATION = DUR;

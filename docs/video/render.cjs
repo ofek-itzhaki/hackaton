@@ -36,7 +36,7 @@ const frames = process.env.FRAMES_DIR || path.join(here, '.frames');
       [8.4, '.gf', 'grafana-noc'], [10.6, '#app3', 'relay-1-alerts'], [12.6, '#app3', 'relay-2-match'], [14.7, '#app3', 'relay-3-knowledge'],
       [16.8, '#app3', 'relay-4-access'], [19.6, '#app3', 'relay-5-investigation'], [21.0, '#app3', 'relay-6-fix'], [27.5, '#s6 .app', 'relay-8-report']]) {
       await p2.evaluate(([t, sel]) => {
-        window.seek(t);
+        window.seek(t, true);
         document.getElementById('vig').style.display = 'none';
         const c = document.querySelector(sel).cloneNode(true);
         c.id = 'insert'; c.style.transform = 'none';
