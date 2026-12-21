@@ -2,7 +2,7 @@
 
 Relay receives a datacenter alert, investigates it with read-only tools, and shows the person on call what broke, the measurements behind that conclusion and what to check next.
 
-One FastAPI server (`backend/`), one Next.js app (`frontend/`), SQLite by default. Everything runs offline until you choose otherwise.
+One FastAPI server (`backend/`), one Next.js app (`frontend/`), SQLite by default. It works against live systems. `DEMO=true` runs the offline demo instead.
 
 ## Commands
 
@@ -16,7 +16,7 @@ One FastAPI server (`backend/`), one Next.js app (`frontend/`), SQLite by defaul
 | `make types` | Regenerate the API types after a contract change |
 | `make check` | Lint, tests and build. Must pass before you push and before you merge |
 
-Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Live measurements come from the Grafana metrics of a datacenter when Devices → Monitoring names its Prometheus data source, and otherwise from the telemetry service. They cover servers, switches and whether a gateway is up. Storage shows as not measured. `llm` lets the language model choose the read tools. It needs a key or `ant auth login`. A recorded incident gives it the stored samples only, never live telemetry, and when telemetry is unreachable it still reads documents, alerts and history.
+Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Unset, they are `live` and `llm`. `recorded` and `rules` belong to the demo: they need `DEMO=true`, which also makes them the default, seeds the example incidents INC-0043 to INC-0045 and lets an alert name its incident with an `incident_id` label. Without the demo the server refuses to start with either, and the label has no effect. Live measurements come from the Grafana metrics of a datacenter when Devices → Monitoring names its Prometheus data source, and otherwise from the telemetry service. They cover servers, switches and whether a gateway is up. Storage shows as not measured. `llm` lets the language model choose the read tools. It needs a key or `ant auth login`. A recorded incident gives it the stored samples only, never live telemetry, and when telemetry is unreachable it still reads documents, alerts and history.
 
 ## How an alert becomes a report
 
@@ -49,8 +49,6 @@ Grafana ─alerts─▶ match ─incident─▶ investigation ─▶ one report
 | Register a read tool for the model | Works | `agent/tools/`, `read_tool` in `core/llm.py` |
 | Connect a component to its vendor's MCP server, read it from a vendor tool | Works for Cisco switches, Check Point gateways and management, and Dell and Cisco servers, in a live investigation. No NetApp function yet. Discovery is a lab list | `modules/connections/`, `core/devices.py`, `agent/tools/devices.py` |
 | Steer a running investigation | Works: alerts that join reach the model between checks as one note | `incidents/investigation.py`, `agent/investigator.py` |
-
-Until the matcher is written, an alert without an `incident_id` label lands on INC-0043.
 
 How the model investigates, and the catalog of its tools, is in [docs/architecture.md](docs/architecture.md).
 
