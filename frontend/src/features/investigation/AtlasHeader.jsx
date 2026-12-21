@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { panels } from "./devices";
 import { AtlasFlight } from "./flight";
+import { play } from "@/lib/sound";
+import { SoundToggle } from "./SoundToggle";
 import { Icon } from "./ui";
 
 /** Atlas, what it is doing now, and the tools of the incident. */
@@ -26,6 +28,10 @@ export function AtlasHeader({
   closeSheet,
   tools,
 }) {
+  const open = (panel) => {
+    play("tick");
+    inspect(panel);
+  };
   return (
     <>
       <div className="agent">
@@ -43,6 +49,7 @@ export function AtlasHeader({
           </Pressable>
         </div>
         <span className="spacer" />
+        <SoundToggle />
         <Options inspect={inspect} hold={hold} again={again} />
       </div>
       <nav ref={tools} className="chat-tools" aria-label="Incident tools">
@@ -53,7 +60,7 @@ export function AtlasHeader({
           aria-expanded={sheet === "report"}
           className="px-2.5"
           onClick={() =>
-            sheet === "report" ? closeSheet() : inspect("report")
+            sheet === "report" ? closeSheet() : open("report")
           }
         >
           <Icon name="report" />
@@ -66,7 +73,7 @@ export function AtlasHeader({
           aria-expanded={sheet === "knowledge"}
           className="px-2.5"
           onClick={() =>
-            sheet === "knowledge" ? closeSheet() : inspect("knowledge")
+            sheet === "knowledge" ? closeSheet() : open("knowledge")
           }
         >
           <Icon name="link" />
@@ -79,7 +86,7 @@ export function AtlasHeader({
           aria-expanded={sheet === "events"}
           className="px-2.5"
           onClick={() =>
-            sheet === "events" ? closeSheet() : inspect("events")
+            sheet === "events" ? closeSheet() : open("events")
           }
         >
           <Icon name="list" />
