@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+import time
 
 import httpx
 
@@ -38,6 +39,35 @@ class Ticketing:
         self.cfg = cfg
         self.incidents = incidents
         self.lock = asyncio.Lock()
+        self._token = ""
+        self._expires = 0.0
+
+    async def _authorize(self, client: httpx.AsyncClient, base: str) -> None:
+        cfg = self.cfg
+        if cfg.snow_client_id and cfg.snow_client_secret:
+            now = time.monotonic()
+            if not self._token or now >= self._expires:
+                response = await client.post(
+                    base + "/oauth_token.do",
+                    data={
+                        "grant_type": "client_credentials",
+                        "client_id": cfg.snow_client_id,
+                        "client_secret": cfg.snow_client_secret.get_secret_value(),
+                        "scope": cfg.snow_scope,
+                    },
+                )
+                response.raise_for_status()
+                data = response.json()
+                token = data.get("access_token") if isinstance(data, dict) else None
+                if not isinstance(token, str) or not token.strip():
+                    raise ValueError("Missing OAuth access token")
+                self._expires = now + int(str(data.get("expires_in", 0))) - 60
+                self._token = token
+            client.headers["Authorization"] = f"Bearer {self._token}"
+        elif cfg.snow_token:
+            client.headers["Authorization"] = f"Bearer {cfg.snow_token.get_secret_value()}"
+        else:
+            raise ValueError("Missing credentials")
 
     async def publish(self, report: Report) -> None:
         cfg = self.cfg
@@ -46,7 +76,7 @@ class Ticketing:
         if report.status != "complete" or not report.recovery.strip() or not report.run_id:
             return
         group = cfg.snow_groups.get(report.scenario)
-        if not group or not cfg.snow_instance or not cfg.snow_token:
+        if not group or not cfg.snow_instance:
             log.warning(
                 "Ticket withheld for %s: missing route or configuration", report.incident_id
             )
@@ -54,8 +84,8 @@ class Ticketing:
         if not re.fullmatch(r"INC-[0-9]+", report.incident_id):
             return
         key = f"{cfg.snow_source}:{report.incident_id}"
-        url = f"https://{cfg.snow_instance}.service-now.com/api/now/table/incident"
-        headers = {"Authorization": f"Bearer {cfg.snow_token.get_secret_value()}"}
+        base = f"https://{cfg.snow_instance}.service-now.com"
+        url = base + "/api/now/table/incident"
 
         async def exists(client: httpx.AsyncClient) -> bool:
             existing = await client.get(
@@ -73,7 +103,8 @@ class Ticketing:
             return bool(data["result"])
 
         try:
-            async with self.lock, httpx.AsyncClient(headers=headers, timeout=30) as client:
+            async with self.lock, httpx.AsyncClient(timeout=30) as client:
+                await self._authorize(client, base)
                 if await exists(client):
                     return
                 case = self.incidents.get(report.incident_id)

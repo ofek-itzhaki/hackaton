@@ -434,23 +434,41 @@ def test_an_investigation_through_the_api(cfg):
 
 
 @pytest.mark.parametrize("lost_response", [False, True])
+@pytest.mark.parametrize("oauth_ttl", [None, 30, 1800])
 def test_ticket_requires_a_measured_conclusion(
-    cfg, monkeypatch, caplog, lost_response: bool
+    cfg, monkeypatch, caplog, lost_response: bool, oauth_ttl: int | None
 ) -> None:
     from pydantic import SecretStr
 
     cfg.agent_engine = "llm"
     cfg.snow_enabled = True
     cfg.snow_instance = "example"
-    cfg.snow_token = SecretStr("test")
+    if oauth_ttl:
+        cfg.snow_client_id = "lab"
+        cfg.snow_client_secret = SecretStr("test-secret")
+    else:
+        cfg.snow_token = SecretStr("test")
     cfg.snow_groups = {"network": "a" * 32}
     requests = []
     tickets = []
+    exchanges = []
 
     async def send(client: httpx.AsyncClient, request: httpx.Request, **kwargs) -> httpx.Response:
-        requests.append(request.method)
         assert request.url.host == "example.service-now.com"
-        assert request.headers["authorization"] == "Bearer test"
+        if request.url.path == "/oauth_token.do":
+            assert oauth_ttl and request.method == "POST"
+            assert b"grant_type=client_credentials" in request.content
+            assert b"scope=relay_incidents" in request.content
+            assert "authorization" not in request.headers
+            exchanges.append("test-token-" + str(len(exchanges)))
+            return httpx.Response(
+                200, json={"access_token": exchanges[-1], "expires_in": oauth_ttl}, request=request
+            )
+        requests.append(request.method)
+        assert b"test-secret" not in request.content
+        assert request.headers["authorization"] == "Bearer " + (
+            exchanges[-1] if oauth_ttl else "test"
+        )
         latest = services.incidents.get("INC-0043").latest_run
         assert latest.status == "completed"
         assert services.archive.latest("INC-0043").run_id == latest.id
@@ -484,12 +502,13 @@ def test_ticket_requires_a_measured_conclusion(
         review("server", "read_samples")
         cfg.snow_enabled = False
         review("network", "read_samples")
-        assert not requests
+        assert not requests and not exchanges
         cfg.snow_enabled = True
         review("network", "read_samples")
         review("network", "read_samples")
         assert requests == ["GET", "POST", "GET"] + (["GET"] if lost_response else [])
         assert "Ticket delivery" not in caplog.text
+        assert len(exchanges) == {None: 0, 30: 2, 1800: 1}[oauth_ttl]
         (ticket,) = tickets
         assert ticket["assignment_group"] == "a" * 32
         assert ticket["correlation_id"] == "relay:INC-0043"

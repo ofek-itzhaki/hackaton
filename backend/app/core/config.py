@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     snow_enabled: bool = False
     snow_instance: str = Field(default="", pattern=r"^[a-zA-Z0-9-]*$")
     snow_token: SecretStr | None = None
+    snow_client_id: str = ""
+    snow_client_secret: SecretStr | None = None
+    snow_scope: str = "relay_incidents"
     snow_source: str = Field(default="relay", pattern=r"^[a-zA-Z0-9_-]{1,40}$")
     snow_groups: dict[
         Literal["network", "server", "ha"], Annotated[str, Field(pattern=r"^[a-fA-F0-9]{32}$")]
