@@ -75,7 +75,10 @@ def verify_webhook(request: Request, authorization: Annotated[str, Header()] = "
 @router.post("/webhooks/grafana", status_code=202, dependencies=[Depends(verify_webhook)])
 def grafana(request: Request, body: Webhook, bg: BackgroundTasks) -> list[Run]:
     deps = services(request)
-    polling = request.app.state.settings.grafana_polling and deps.connections.grafana_sources()
+    settings = request.app.state.settings
+    polling = settings.grafana_polling and deps.connections.grafana_sources()
+    if polling and not settings.demo:
+        raise HTTPException(409, "Polling enabled. Alerts are read from Grafana.")
     if polling and any(not a.labels.get("incident_id") for a in body.alerts):
         raise HTTPException(409, "Polling enabled. Only explicit demo incidents are accepted.")
     results = deps.incidents.receive(body.alerts)

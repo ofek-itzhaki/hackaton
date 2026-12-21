@@ -17,8 +17,10 @@ def cfg(tmp_path):
     url = "sqlite:///" + str(tmp_path / "test.db")
     key = Fernet.generate_key().decode()
     # A test that polls Grafana turns polling on and saves a monitoring server itself.
+    # The suite is written against the demo: its example incidents and recorded runs.
     return Settings(
         _env_file=None,
+        demo=True,
         database_url=url,
         agent_step_seconds=0,
         connection_key=key,
