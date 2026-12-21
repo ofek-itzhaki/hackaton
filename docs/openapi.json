@@ -1422,6 +1422,35 @@
         "title": "Snapshot",
         "type": "object"
       },
+      "Solved": {
+        "description": "A person confirms that the report solved the fault. It becomes a Knowledge document.",
+        "properties": {
+          "cause": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "note": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "Solved",
+        "type": "object"
+      },
       "Source": {
         "properties": {
           "devices": {
@@ -2490,6 +2519,59 @@
         "summary": "Snapshot",
         "tags": [
           "integrations"
+        ]
+      }
+    },
+    "/api/incidents/{incident_id}/solved": {
+      "post": {
+        "description": "A person confirms the report solved the fault. Later reviews find it in Knowledge.",
+        "operationId": "solved_api_incidents__incident_id__solved_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Solved"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Solved",
+        "tags": [
+          "agent"
         ]
       }
     },

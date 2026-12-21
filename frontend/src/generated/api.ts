@@ -281,6 +281,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/solved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solved
+         * @description A person confirms the report solved the fault. Later reviews find it in Knowledge.
+         */
+        post: operations["solved_api_incidents__incident_id__solved_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations": {
         parameters: {
             query?: never;
@@ -1015,6 +1035,16 @@ export interface components {
             /** Telemetry Run Id */
             telemetry_run_id: string;
         };
+        /**
+         * Solved
+         * @description A person confirms that the report solved the fault. It becomes a Knowledge document.
+         */
+        Solved: {
+            /** Cause */
+            cause?: string | null;
+            /** Note */
+            note: string;
+        };
         /** Source */
         Source: {
             /** Devices */
@@ -1605,6 +1635,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Snapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    solved_api_incidents__incident_id__solved_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Solved"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description Validation Error */

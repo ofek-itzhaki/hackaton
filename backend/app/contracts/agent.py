@@ -21,6 +21,15 @@ class InfrastructureQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
+class Solved(BaseModel):
+    """A person confirms that the report solved the fault. It becomes a Knowledge document."""
+
+    # What was done, in the person's words.
+    note: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    # The cause the person confirmed, if they know it. Stored as the report's confirmed_cause.
+    cause: str | None = Field(default=None, max_length=500)
+
+
 class Evidence(BaseModel):
     title: str
     result: dict

@@ -1,8 +1,13 @@
-from fastapi import APIRouter, Request
+from datetime import UTC, datetime
 
-from app.contracts.agent import Answer, ChatRequest, InfrastructureQuestion
+from fastapi import APIRouter, Request, Response
+
+from app.contracts.agent import Answer, ChatRequest, InfrastructureQuestion, Solved
+from app.contracts.knowledge import Document
 from app.core.dependencies import case_file, infrastructure_logs, services
 from app.core.errors import InvalidInput
+
+from .learning import document_name, solved_document
 
 router = APIRouter(tags=["agent"])
 
@@ -27,3 +32,21 @@ async def next_check(incident_id: str, request: Request) -> Answer:
     if not report.next_check:
         raise InvalidInput("This report has no next check")
     return await deps.agent.run_next_check(report.next_check, snapshot)
+
+
+@router.post("/incidents/{incident_id}/solved", status_code=201)
+def solved(incident_id: str, body: Solved, request: Request, response: Response) -> Document:
+    """A person confirms the report solved the fault. Later reviews find it in Knowledge."""
+    deps = services(request)
+    incident, _, report = case_file(deps, incident_id)
+    if report.run_id is None or report.status not in ("complete", "partial"):
+        raise InvalidInput("Investigate this incident before adding it to Knowledge")
+    name = document_name(report)
+    if existing := next((d for d in deps.knowledge.list() if d.name == name), None):
+        response.status_code = 200
+        return existing
+    if body.cause:
+        report = report.model_copy(update={"confirmed_cause": body.cause.strip()})
+        deps.archive.save_report(report.run_id, report)
+    today = datetime.now(UTC).date().isoformat()
+    return deps.knowledge.upload(name, "global", solved_document(incident, report, body, today))
