@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<title>Relay · 30s animatic</title>
+<style>
+@font-face{font-family:Heebo;src:url(fonts/heebo-hebrew.woff2) format('woff2');font-weight:100 900;unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Heebo;src:url(fonts/heebo-latin.woff2) format('woff2');font-weight:100 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;overflow:hidden}
+body{font-family:Inter,Heebo,sans-serif;color:#fff}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#000;transform-origin:0 0}
+.scene{position:absolute;inset:0;overflow:hidden;visibility:hidden;will-change:transform,filter,opacity}
+.mono{font-family:'JetBrains Mono',monospace}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.12}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ---------- scene 1: aisle ---------- */
+#s1{background:#02040a}
+#aisle{position:absolute;inset:0;perspective:1000px;perspective-origin:50% 50%}
+#world{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
+#world>div{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:hidden}
+.rack{width:300px;height:1000px;background:#07090c;border:5px solid #14171c;border-top-width:9px;overflow:hidden}
+.rack .door{position:absolute;inset:6px 8px;background:radial-gradient(circle,rgba(140,160,190,.10) 1.1px,transparent 1.6px) 0 0/6px 6px,#0a0c10}
+.rack .dev{position:absolute;left:14px;right:14px;height:18px;background:#101318;border-top:1px solid #1d2128}
+.rack .led{position:absolute;width:4px;height:4px;border-radius:1px}
+.rack .handle{position:absolute;right:16px;top:430px;width:6px;height:120px;background:#2a2f37;border-radius:3px}
+.rack .fog{position:absolute;inset:0;background:#02040a;pointer-events:none}
+.rack .tag{position:absolute;left:20px;top:16px;font:600 13px 'JetBrains Mono';color:#8a93a3;opacity:.7}
+.floor{width:600px;height:300px;background:
+  linear-gradient(90deg,rgba(255,255,255,.06) 2px,transparent 2px) 0 0/300px 300px,
+  linear-gradient(0deg,rgba(255,255,255,.06) 2px,transparent 2px) 0 0/300px 300px,
+  radial-gradient(circle,rgba(0,0,0,.35) 2px,transparent 2.5px) 0 0/14px 14px,
+  linear-gradient(90deg,#3a4250,#59636f 50%,#3a4250)}
+.ceil{width:600px;height:300px;background:linear-gradient(90deg,#090b10 0,#0e1117 30%,#0e1117 70%,#090b10)}
+.ceil .lamp{position:absolute;left:250px;width:100px;top:20px;height:260px;background:linear-gradient(90deg,#9fc4ff,#f2f7ff 50%,#9fc4ff);box-shadow:0 0 60px 20px rgba(150,190,255,.45)}
+.ceil .tray{position:absolute;width:40px;top:0;bottom:0;background:#c9a41a;opacity:.55}
+.fog2{position:absolute;inset:0;pointer-events:none}
+.endwall{width:600px;height:1360px;background:linear-gradient(#0b0e14,#151a22)}
+.endwall .door{position:absolute;left:190px;top:640px;width:220px;height:720px;background:#1c222c;border:6px solid #2b323d}
+.endwall .exit{position:absolute;left:250px;top:560px;width:100px;height:44px;background:#0f6b3a;box-shadow:0 0 50px 12px rgba(30,200,110,.5);font:700 24px Inter;color:#d8ffe8;text-align:center;line-height:44px}
+.beacon{position:absolute;left:30px;right:30px;top:0;height:10px;background:#ff2a1a;box-shadow:0 0 40px 18px rgba(255,40,20,.85),0 0 120px 50px rgba(255,30,10,.45)}
+#redcast{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen}
+#s1 .haze{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(120,160,230,.16),transparent 60%);pointer-events:none}
+
+/* ---------- rack front (scenes 1b and 4) ---------- */
+.rackwrap{position:absolute;inset:0;background:#030507}
+.cam{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.rf{position:absolute;left:460px;top:-40px;width:1000px;height:1240px;background:#0b0d11}
+.rail{position:absolute;top:0;bottom:0;width:46px;background:
+  repeating-linear-gradient(180deg,#15181d 0 22px,#05070a 22px 34px,#15181d 34px 46px),#15181d;border-left:2px solid #22262d;border-right:2px solid #22262d}
+.rail.lft{left:-46px}.rail.rgt{right:-46px}
+.unit{position:absolute;left:0;right:0}
+.ear{position:absolute;top:0;bottom:0;width:34px;background:linear-gradient(90deg,#3a3f47,#555b64 40%,#30343b)}
+.ear.el{left:0}.ear.er{right:0}
+.ear i{position:absolute;left:10px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#b9bec6,#5b6068 70%)}
+.lbl{position:absolute;background:#f1f1ec;color:#111;font:700 15px 'JetBrains Mono';padding:3px 8px;border-radius:2px;letter-spacing:.5px}
+.sfpcage{position:absolute;width:38px;height:30px;background:#7d838c;border:2px solid #a8aeb6;border-radius:2px}
+.sfpcage::after{content:'';position:absolute;inset:4px;background:#07080a}
+.sfp{position:absolute;inset:3px;background:linear-gradient(#c6ccd3,#8e959e);z-index:2;border-radius:1px}
+.sfp .bale{position:absolute;left:3px;right:3px;bottom:-5px;height:7px;border:3px solid #cdb68a;border-top:0;border-radius:0 0 4px 4px}
+.lc{position:absolute;left:4px;top:5px;width:26px;height:18px;background:#25b7bd;border-radius:2px;z-index:3;box-shadow:0 2px 3px rgba(0,0,0,.6)}
+.lc::before,.lc::after{content:'';position:absolute;top:4px;width:8px;height:9px;background:#0e5f63;border-radius:1px}
+.lc::before{left:3px}.lc::after{right:3px}
+.pled{position:absolute;width:7px;height:5px;border-radius:1px}
+.g{background:#46ff86;box-shadow:0 0 8px 2px rgba(70,255,134,.7)}
+.a{background:#ffb52e;box-shadow:0 0 8px 2px rgba(255,181,46,.7)}
+.r{background:#ff2b1c;box-shadow:0 0 12px 4px rgba(255,43,28,.9)}
+.b{background:#4aa3ff;box-shadow:0 0 8px 2px rgba(74,163,255,.7)}
+.off{background:#2a2d31}
+.rj{position:absolute;width:34px;height:30px;background:#0a0b0d;border:2px solid #5d636b;border-radius:2px}
+.rj::after{content:'';position:absolute;left:9px;right:9px;bottom:-2px;height:8px;background:#5d636b}
+.callout{position:absolute;font:600 22px 'JetBrains Mono';color:#fff;white-space:nowrap;opacity:0}
+.callout .box{padding:10px 16px;background:rgba(10,12,16,.72);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px);border-radius:6px}
+.callout .k{color:#ff6b5b}
+.callout .line{position:absolute;height:2px;background:rgba(255,255,255,.7);transform-origin:0 50%}
+.callout .dot{position:absolute;width:12px;height:12px;border-radius:50%;border:2px solid #fff;margin:-6px 0 0 -6px}
+
+/* ---------- scene 2: NOC ---------- */
+#s2{background:#03060c}
+#noc{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.wall{position:absolute;inset:0;background:linear-gradient(#060a12,#0a1220 55%,#05080d)}
+.mon{position:absolute;background:#04070c;border:10px solid #101318;border-radius:4px;box-shadow:0 0 60px rgba(60,120,220,.18);overflow:hidden}
+.mon .scr{position:absolute;inset:0;transform-origin:0 0}
+.person{position:absolute;bottom:-40px}
+.person .head{position:absolute;width:150px;height:180px;border-radius:50% 50% 46% 46%;background:radial-gradient(ellipse at 50% 0%,#1b2a44 0,#05070b 45%);left:85px;top:0;filter:blur(1.5px)}
+.person .body{position:absolute;width:320px;height:260px;border-radius:140px 140px 0 0;background:radial-gradient(ellipse at 50% 0%,#152238,#030407 55%);top:150px;filter:blur(1.5px)}
+.desk{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(#0d121b,#020305)}
+/* Grafana-like screen, design 1280x720 */
+.gf{position:absolute;left:0;top:0;width:1280px;height:720px;background:#111217;font-family:Inter;color:#ccccdc;overflow:hidden}
+.gf .top{height:40px;background:#181b1f;border-bottom:1px solid #2a2d33;display:flex;align-items:center;padding:0 14px;gap:10px;font-size:14px;color:#9fa7b3}
+.gf .top .lg{width:18px;height:18px;border-radius:50%;background:conic-gradient(#f05a28,#fbca0a,#f05a28)}
+.gf .panel{position:absolute;background:#181b1f;border:1px solid #2a2d33;border-radius:3px;overflow:hidden}
+.gf .ptitle{font-size:13px;font-weight:600;color:#ccccdc;padding:8px 10px}
+.gf .chip{display:inline-block;padding:2px 8px;border-radius:3px;font-size:12px;margin:0 4px 4px 0;background:#22252b;color:#ccccdc;font-family:'JetBrains Mono'}
+.gf .firing{background:#d10e5c;color:#fff;font-weight:700}
+.gf .row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-top:1px solid #23262c;font-size:13px}
+.gf .sev{width:10px;height:10px;border-radius:50%}
+
+/* ---------- scene 3: Relay ---------- */
+#s3{background:#07090d}
+#office{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.bokeh{position:absolute;border-radius:50%;filter:blur(14px)}
+.rl{position:absolute;left:0;top:0;width:1440px;height:900px;background:#fff;color:#202127;font-family:Inter;overflow:hidden}
+.rl .hdr{height:60px;border-bottom:1px solid #e5e6ea;display:flex;align-items:center;padding:0 22px;gap:16px;font-size:14px}
+.rl .map{position:absolute;left:0;top:60px;width:1022px;bottom:60px;background:radial-gradient(circle,#d9dce3 1px,transparent 1.4px) 0 0/22px 22px,#f8f9fc}
+.rl .bar{position:absolute;left:0;width:1022px;bottom:0;height:60px;border-top:1px solid #e5e6ea;display:flex;align-items:center;justify-content:space-around;font-size:14px;color:#696d76}
+.rl .side{position:absolute;right:0;top:60px;bottom:0;width:418px;border-left:1px solid #e5e6ea;background:#fff}
+.node{position:absolute;width:88px;height:88px;margin:-44px 0 0 -44px;background:#fff;border:1px solid #dfe1e6;border-radius:18px;box-shadow:0 4px 14px rgba(20,22,30,.08);display:flex;align-items:center;justify-content:center}
+.node .nm{position:absolute;top:96px;left:-40px;right:-40px;text-align:center;font-weight:600;font-size:15px}
+.node .sub{position:absolute;top:118px;left:-60px;right:-60px;text-align:center;font-size:13px;color:#696d76}
+.node .bd{position:absolute;right:-6px;bottom:-6px;width:18px;height:18px;border-radius:50%;border:2px solid #fff;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.step{margin:0 22px 8px;border:1px solid #e5e6ea;border-radius:12px;padding:10px 12px;font-size:13px;opacity:0}
+.step .t{display:flex;align-items:center;gap:8px;font-weight:600}
+.step .d{color:#696d76;margin-top:4px;font-family:'JetBrains Mono';font-size:12px}
+.step .ck{width:16px;height:16px;border-radius:50%;flex:none}
+.rep{position:absolute;left:34px;top:84px;width:954px;background:#fff;border:1px solid #e5e6ea;border-radius:16px;box-shadow:0 24px 70px rgba(20,22,30,.20);padding:26px 30px;opacity:0}
+.rep h2{font-size:27px;line-height:1.25;font-weight:700;margin:10px 0 18px;letter-spacing:-.3px}
+.rep .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rep .cell{border:1px solid #eceef2;border-radius:12px;padding:14px 16px;background:#fbfbfd;opacity:0}
+.rep .cell>b{display:block;font-size:11px;letter-spacing:1.2px;color:#696d76;margin-bottom:6px}
+.rep .cell p{font-size:16px;line-height:1.42}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600}
+.toast{position:absolute;padding:12px 16px;border-radius:12px;background:#202127;color:#fff;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;opacity:0}
+
+/* ---------- scene 4 HUD ---------- */
+.wo{position:absolute;left:70px;top:90px;width:520px;padding:22px 24px;border-radius:14px;background:rgba(12,14,18,.78);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);font-size:20px}
+.wo h4{font:600 15px 'JetBrains Mono';color:#9aa3b2;margin-bottom:14px;letter-spacing:.5px}
+.wo .it{display:flex;gap:14px;align-items:center;margin:12px 0;color:#d6dae2}
+.wo .bx{width:26px;height:26px;border-radius:6px;border:2px solid #59606b;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;flex:none;color:transparent}
+.wo .done .bx{background:#2bbf7f;border-color:#2bbf7f;color:#04130c}
+.ok{position:absolute;right:70px;padding:16px 20px;border-radius:12px;font-size:19px;display:flex;gap:12px;align-items:center;opacity:0;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+
+/* ---------- end card ---------- */
+#s5{background:radial-gradient(ellipse at 50% 55%,#1a0f0c 0,#050506 60%)}
+
+/* ---------- overlays ---------- */
+#caption{position:absolute;left:0;right:0;bottom:78px;display:flex;justify-content:center;pointer-events:none;z-index:50}
+#caption .c{direction:rtl;text-align:center;font-family:Heebo,Inter;padding:16px 34px 18px;border-radius:14px;background:rgba(6,8,12,.62);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.10);opacity:0}
+#caption .tg{font:600 20px Heebo;color:#ff8a70;letter-spacing:.5px;margin-bottom:4px}
+#caption .ti{font:800 44px/1.2 Heebo}
+#caption .su{font:400 27px/1.35 Heebo;color:#d5d9e0;margin-top:4px}
+#flash{position:absolute;inset:0;background:radial-gradient(circle,#fff 0,#cfe0ff 40%,transparent 80%);opacity:0;z-index:60;pointer-events:none;mix-blend-mode:screen}
+#vig{position:absolute;inset:0;z-index:55;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.55) 100%)}
+#grain{position:absolute;inset:0;z-index:56;pointer-events:none;opacity:.07;mix-blend-mode:overlay}
+#streaks{position:absolute;inset:0;z-index:58;pointer-events:none;opacity:0}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 · DC aisle, dolly forward to the rack with the red beacon -->
+  <section class="scene" id="s1">
+    <div id="aisle"><div id="world"></div></div>
+    <div class="haze"></div>
+  </section>
+
+  <!-- 1b · inside the rack: the firewall and its failed port -->
+  <section class="scene" id="s1b"><div class="rackwrap"><div class="cam" id="cam1"></div></div><div id="co1"></div></section>
+
+  <!-- 2 · NOC: the Grafana alert -->
+  <section class="scene" id="s2">
+    <div id="noc">
+      <div class="wall"></div>
+      <div id="nocMons"></div>
+      <div class="desk"></div>
+      <div class="person" style="left:330px;bottom:-60px"><div class="head"></div><div class="body"></div></div>
+      <div class="person" style="left:1310px;bottom:-90px;transform:scale(1.15)"><div class="head"></div><div class="body"></div></div>
+    </div>
+  </section>
+
+  <!-- 3 · network team: Relay -->
+  <section class="scene" id="s3"><div id="office"></div></section>
+
+  <!-- 4 · DC team swaps the SFP -->
+  <section class="scene" id="s4"><div class="rackwrap"><div class="cam" id="cam4"></div></div>
+    <div class="wo" id="wo" style="opacity:0">
+      <h4>INC-0043 · WORK ORDER · DC TEAM</h4>
+      <div class="it" id="wo1"><div class="bx">✓</div>Replace SFP · CP-01 eth1-3</div>
+      <div class="it" id="wo2"><div class="bx">✓</div>Link up · SW-01 Eth1/7</div>
+      <div class="it" id="wo3"><div class="bx">✓</div>CRC errors · 0 / min</div>
+    </div>
+    <div class="ok" id="ok1" style="bottom:300px;background:#0f2a1d;border:1px solid #2bbf7f;color:#c9f5df"><span class="pill" style="background:#2bbf7f;color:#04130c">RESOLVED</span>Grafana · Cisco port down · SW-01 Eth1/7</div>
+    <div class="ok" id="ok2" style="bottom:210px;background:#fff;color:#202127"><b style="color:#dc5036">Relay</b>Cause confirmed by DC team: faulty SFP · INC-0043 closed</div>
+  </section>
+
+  <!-- 5 · end card -->
+  <section class="scene" id="s5">
+    <div id="endc" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+      <div id="logo" style="display:flex;align-items:center;gap:28px">
+        <svg width="150" height="120" viewBox="0 0 150 120" id="mark"></svg>
+        <div style="font:700 150px 'Inter Display',Inter;letter-spacing:-4px">Relay</div>
+      </div>
+      <div id="tag1" style="direction:rtl;font:800 64px Heebo;margin-top:28px">מהתראה לפתרון. בפחות מדקה.</div>
+      <div id="tag2" style="direction:rtl;font:400 32px Heebo;color:#b9bec8;margin-top:14px">חקירת תקלות אוטומטית ל־Data Center · מה נשבר, איפה, ומה עושים עכשיו</div>
+    </div>
+  </section>
+
+  <canvas id="streaks" width="1920" height="1080"></canvas>
+  <div id="caption"></div>
+  <div id="vig"></div>
+  <canvas id="grain" width="960" height="540"></canvas>
+  <div id="flash"></div>
+</div>
+
+<script>
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lin = (t, a, b) => clamp((t - a) / (b - a));
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const eOut = x => 1 - Math.pow(1 - x, 3);
+const eIn = x => x * x * x;
+const mix = (a, b, p) => a + (b - a) * p;
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function el(tag, cls, css, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css; if (html) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
+const blinkCss = (R, slow) => `animation:blink ${(slow ? 1.2 : .18) + R() * (slow ? 1.6 : .9)}s steps(1) ${-R() * 3}s infinite`;
+
+const DUR = 30;
+// Scene windows. Neighbours overlap by TR: that overlap is the push-forward transition.
+const TR = .45;
+const SCENES = [
+  ['s1', 0, 3.8], ['s1b', 3.35, 7.0], ['s2', 6.55, 13.2], ['s3', 12.75, 23.4], ['s4', 22.95, 28.2], ['s5', 27.75, 30.01]
+];
+
+// ---------- scene 1: the aisle in CSS 3D ----------
+const world = $('#world');
+const R1 = rng(7);
+const items = []; // {e, x, z, fog}
+const TARGET = 15; // right row rack with the beacon
+function rackFace(i, side) {
+  const r = el('div', 'rack', '', world);
+  el('div', 'door', '', r);
+  const R = rng(i * 31 + (side > 0 ? 3 : 11));
+  for (let k = 0; k < 20; k++) {
+    if (R() < .18) continue;
+    const d = el('div', 'dev', `top:${40 + k * 44}px;height:${R() < .5 ? 18 : 38}px`, r);
+    const n = 1 + Math.floor(R() * 5);
+    for (let j = 0; j < n; j++) {
+      const c = R() < .7 ? '#3dff84' : R() < .6 ? '#3aa0ff' : '#ffb52e';
+      el('div', 'led', `left:${8 + R() * 240}px;top:${5 + R() * 6}px;background:${c};box-shadow:0 0 6px 1px ${c};${R() < .6 ? blinkCss(R) : ''}`, d);
+    }
+  }
+  el('div', 'handle', '', r);
+  if (side > 0 && i === TARGET) {
+    el('div', '', 'position:absolute;inset:0;box-shadow:inset 0 30px 60px -20px rgba(255,40,20,.45);animation:pulse 1s ease-in-out infinite', r);
+    el('div', 'tag', 'color:#ffb3a8', r, 'C01');
+  } else if (side < 0 || i < TARGET) el('div', 'tag', '', r, (side > 0 ? 'C' + String(TARGET - i + 1) : 'B' + String(i + 1)).padStart(3, '0').replace(/^0/, ''));
+  const fog = el('div', 'fog', '', r);
+  return { e: r, fog };
+}
+for (let i = 0; i < 20; i++) {
+  // right row: faces the aisle (-x). rotateY(-90) maps local x to +z, so start from the far edge.
+  const zFar = -(200 + (i + 1) * 300);
+  let f = rackFace(i, 1);
+  f.e.style.transform = `translate3d(300px,-200px,${zFar}px) rotateY(-90deg)`;
+  items.push({ ...f, x: 300, z: zFar + 150 });
+  // left row: faces +x. rotateY(90) maps local x to -z, so start from the near edge.
+  const zNear = -(200 + i * 300);
+  f = rackFace(i, -1);
+  f.e.style.transform = `translate3d(-300px,-200px,${zNear}px) rotateY(90deg)`;
+  items.push({ ...f, x: -300, z: zNear - 150 });
+}
+for (let j = 0; j < 23; j++) {
+  const zFar = 300 - (j + 1) * 300;
+  const fl = el('div', 'floor', '', world);
+  fl.style.transform = `translate3d(-300px,800px,${zFar}px) rotateX(90deg)`;
+  const ff = el('div', 'fog2', '', fl);
+  items.push({ e: fl, fog: ff, x: 0, z: zFar + 150 });
+  const zNear = 300 - j * 300;
+  const ce = el('div', 'ceil', '', world);
+  ce.style.transform = `translate3d(-300px,-560px,${zNear}px) rotateX(-90deg)`;
+  el('div', 'tray', 'left:20px', ce); el('div', 'tray', 'right:20px', ce);
+  el('div', 'lamp', '', ce);
+  const cf = el('div', 'fog2', '', ce);
+  items.push({ e: ce, fog: cf, x: 0, z: zNear - 150, lamp: true });
+}
+const bz = -(200 + (TARGET + 1) * 300);
+const lamp = el('div', '', `width:300px;height:40px;transform:translate3d(299px,-246px,${bz}px) rotateY(-90deg)`, world);
+el('div', '', 'position:absolute;left:120px;top:8px;width:60px;height:32px;border-radius:30px 30px 4px 4px;background:radial-gradient(circle at 50% 70%,#fff2ee,#ff3a22 45%,#a50e00);box-shadow:0 0 30px 14px rgba(255,40,20,.9),0 0 160px 70px rgba(255,30,10,.5);animation:pulse 1s ease-in-out infinite', lamp);
+items.push({ e: lamp, fog: el('div', '', 'display:none', lamp), x: 300, z: bz + 150 });
+const endw = el('div', 'endwall', 'transform:translate3d(-300px,-560px,-6600px)', world);
+el('div', 'door', '', endw); el('div', 'exit', '', endw, 'EXIT');
+// red light spilled on the floor and ceiling in front of the target rack
+const tz = -(200 + (TARGET + 1) * 300);
+const redF = el('div', '', `width:600px;height:900px;background:radial-gradient(ellipse at 100% 50%,rgba(255,40,20,.55),transparent 65%);transform:translate3d(-300px,799px,${tz - 300}px) rotateX(90deg)`, world);
+const redC = el('div', '', `width:600px;height:900px;background:radial-gradient(ellipse at 100% 50%,rgba(255,40,20,.45),transparent 60%);transform:translate3d(-300px,-559px,${tz + 600}px) rotateX(-90deg)`, world);
+redF.style.animation = redC.style.animation = 'pulse 1s ease-in-out infinite';
+
+function renderS1(t) {
+  const p = clamp(t / 3.55);
+  const tzc = -(200 + (TARGET + .5) * 300);
+  let cz = mix(250, tzc, 1 - Math.pow(1 - p, 2.3));
+  const turn = ease(lin(t, 1.75, 3.45));
+  const yaw = 90 * turn;
+  let cx = -120 * turn + 330 * eIn(lin(t, 3.3, 3.8));
+  const pitch = 9 * ease(lin(t, 2.1, 3.5));
+  const bob = Math.sin(t * 9) * 4 * (1 - turn) + Math.sin(t * 3.1) * 2;
+  const roll = Math.sin(t * 2.3) * .5;
+  world.style.transform = `translateZ(1000px) rotateZ(${roll}deg) rotateX(${pitch}deg) rotateY(${yaw}deg) translate3d(${-cx}px,${bob}px,${-cz}px)`;
+  const s = Math.sin(yaw * Math.PI / 180), c = Math.cos(yaw * Math.PI / 180);
+  for (const it of items) {
+    const dx = it.x - cx, dz = it.z - cz;
+    const zc = -dx * s + dz * c;       // depth in camera space (negative is in front)
+    it.e.style.display = zc > 160 ? 'none' : '';
+    const dist = Math.hypot(dx, dz);
+    it.fog.style.background = '#02040a';
+    it.fog.style.opacity = clamp((dist - 600) / 5200) * .92;
+  }
+}
+
+// ---------- rack front (1b and 4) ----------
+function buildRackFront(cam, seed) {
+  const R = rng(seed);
+  const rf = el('div', 'rf', '', cam);
+  el('div', 'rail lft', '', rf); el('div', 'rail rgt', '', rf);
+  const U = 92;
+  let y = 30;
+  const refs = {};
+  const unit = (h, bg) => { const u = el('div', 'unit', `top:${y}px;height:${h * U - 4}px;background:${bg}`, rf); y += h * U; el('div', 'ear el', '', u, '<i style="top:14px"></i><i style="bottom:14px"></i>'); el('div', 'ear er', '', u, '<i style="top:14px"></i><i style="bottom:14px"></i>'); return u; };
+  // U1 patch panel
+  let u = unit(1, '#121417');
+  for (let k = 0; k < 24; k++) {
+    const x = 70 + k * 36 + Math.floor(k / 6) * 14;
+    el('div', '', `position:absolute;left:${x}px;top:30px;width:28px;height:28px;background:#05070a;border:2px solid #3a3f47;border-radius:2px`, u);
+    if (R() < .7) el('div', '', `position:absolute;left:${x + 6}px;top:-60px;width:14px;height:92px;background:linear-gradient(90deg,#1aa3a9,#41d6dc,#1aa3a9);border-radius:3px`, u);
+  }
+  // U2 core switch SW-01
+  u = unit(1, 'linear-gradient(#2b2f35,#1d2025)');
+  el('div', 'lbl', 'left:44px;top:8px;font-size:12px', u, 'SW-01');
+  for (let k = 0; k < 48; k++) {
+    const col = Math.floor(k / 2), row = k % 2;
+    const x = 120 + col * 30 + Math.floor(col / 4) * 8, yy = 14 + row * 36;
+    const cg = el('div', 'sfpcage', `left:${x}px;top:${yy}px;width:26px;height:26px;border-width:1px`, u);
+    const id = k + 1;
+    const used = id === 7 || R() < .55;
+    if (used) { el('div', 'sfp', '', cg); el('div', 'lc', 'left:1px;top:3px;width:20px;height:16px', cg); }
+    const led = el('div', 'pled ' + (id === 7 ? 'off' : used ? 'g' : 'off'), `left:${x + 9}px;top:${row ? yy + 29 : yy - 7}px;width:7px;height:4px;${used && id !== 7 ? blinkCss(R) : ''}`, u);
+    if (id === 7) refs.swPort = cg;
+  }
+  for (let k = 0; k < 6; k++) el('div', 'sfpcage', `left:${880 + (k % 3) * 28 - 20}px;top:${14 + Math.floor(k / 3) * 36}px;width:24px;height:24px;border-width:1px`, u);
+  // U3 cable manager
+  u = unit(1, '#0d0e10');
+  for (let k = 0; k < 26; k++) el('div', '', `position:absolute;left:${60 + k * 34}px;top:10px;width:22px;height:68px;background:linear-gradient(#25282d,#111315);border-radius:3px`, u);
+  // U4-5 firewall CP-01
+  u = unit(2, 'linear-gradient(#d9dbe0,#c4c7cd)');
+  refs.fw = u;
+  el('div', '', 'position:absolute;left:34px;right:34px;top:0;height:10px;background:#a3155a', u);
+  el('div', 'lbl', 'left:56px;top:30px;font-size:18px', u, 'CP-01');
+  el('div', '', 'position:absolute;left:56px;top:70px;width:150px;height:62px;background:#0d1a22;border:3px solid #2a2f36;border-radius:3px;font:600 13px JetBrains Mono;color:#7fe3ff;padding:8px 10px;line-height:1.5', u, 'CP-01<br><span id="lcd' + seed + '">ACTIVE</span>');
+  const leds = [['PWR', 'g'], ['HA', 'a'], ['ALRM', 'r']];
+  leds.forEach(([n, c], k) => { el('div', 'pled ' + c, `left:232px;top:${44 + k * 32}px;width:10px;height:10px;border-radius:50%;${c === 'r' ? 'animation:blink .5s steps(1) infinite' : ''}`, u); el('div', '', `position:absolute;left:250px;top:${40 + k * 32}px;font:600 12px JetBrains Mono;color:#3b3f46`, u, n); });
+  el('div', '', 'position:absolute;left:310px;top:22px;width:300px;height:142px;background:#1a1c20;border-radius:4px', u);
+  for (let k = 0; k < 8; k++) {
+    const x = 326 + (k % 4) * 70, yy = 40 + Math.floor(k / 4) * 62;
+    el('div', 'rj', `left:${x}px;top:${yy}px`, u);
+    el('div', 'pled ' + (k < 6 ? 'g' : 'off'), `left:${x + 40}px;top:${yy + 4}px;${k < 6 ? blinkCss(R) : ''}`, u);
+    if (k < 6) el('div', '', `position:absolute;left:${x + 9}px;top:${yy + 30}px;width:16px;height:${190 - (yy - 40)}px;background:linear-gradient(90deg,#2f5f9e,#4f86cc,#2f5f9e);border-radius:4px;z-index:4`, u);
+    el('div', '', `position:absolute;left:${x}px;top:${yy - 15}px;font:600 10px JetBrains Mono;color:#9aa0a8`, u, '1-' + (k + 1));
+  }
+  // expansion module eth1: four SFP ports
+  el('div', '', 'position:absolute;left:640px;top:22px;width:250px;height:142px;background:#2a2d33;border-radius:4px;border:2px solid #3a3e45', u);
+  el('div', '', 'position:absolute;left:652px;top:30px;font:700 13px JetBrains Mono;color:#c9cdd3', u, 'eth1 · 10G SFP+');
+  for (let k = 0; k < 4; k++) {
+    const x = 656 + k * 56, yy = 86;
+    const cg = el('div', 'sfpcage', `left:${x}px;top:${yy}px`, u);
+    el('div', '', `position:absolute;left:${x + 4}px;top:${yy - 22}px;font:600 12px JetBrains Mono;color:${k === 2 ? '#ff8f80' : '#c9cdd3'}`, u, 'eth1-' + (k + 1));
+    const led = el('div', 'pled', `left:${x + 15}px;top:${yy + 40}px;width:10px;height:6px`, u);
+    if (k < 3) {
+      const s = el('div', 'sfp', '', cg); el('div', 'bale', '', s);
+      const lc = el('div', 'lc', '', cg);
+      if (k === 2) { refs.sfp = s; refs.lc = lc; refs.led = led; refs.port = cg; led.className = 'pled r'; led.style.animation = 'blink .45s steps(1) infinite'; }
+      else { led.className = 'pled g'; led.style.cssText += blinkCss(R); }
+    } else {
+      el('div', '', 'position:absolute;inset:5px;background:#111;border-radius:2px;z-index:2', cg);
+      led.className = 'pled off';
+    }
+  }
+  for (let k = 0; k < 9; k++) el('div', '', `position:absolute;left:${905}px;top:${24 + k * 15}px;width:56px;height:7px;background:#25282e;border-radius:4px`, u);
+  // U6-7 dellesx01
+  u = unit(2, 'radial-gradient(circle,#2a2d33 2px,transparent 2.6px) 0 0/9px 9px,#141619');
+  el('div', 'lbl', 'left:56px;top:20px;font-size:13px', u, 'dellesx01');
+  el('div', '', 'position:absolute;left:56px;top:70px;width:90px;height:30px;background:#0b2440;border:2px solid #234;box-shadow:0 0 14px rgba(70,150,255,.5)', u);
+  el('div', 'pled b', 'left:880px;top:30px;width:12px;height:12px;border-radius:50%', u);
+  // U8-9 ciscowin01
+  u = unit(2, 'linear-gradient(#3a3e45,#2c2f35)');
+  el('div', 'lbl', 'left:56px;top:20px;font-size:13px', u, 'ciscowin01');
+  for (let k = 0; k < 8; k++) { el('div', '', `position:absolute;left:${200 + k * 88}px;top:30px;width:80px;height:120px;background:linear-gradient(#202328,#16181c);border:2px solid #4a4f57;border-radius:3px`, u); el('div', 'pled g', `left:${210 + k * 88}px;top:40px;${blinkCss(R)}`, u); }
+  // U10-11 netapp1
+  u = unit(2, 'linear-gradient(#5b6068,#474b52)');
+  el('div', 'lbl', 'left:56px;top:20px;font-size:13px', u, 'netapp1');
+  for (let k = 0; k < 24; k++) { el('div', '', `position:absolute;left:${170 + k * 31}px;top:24px;width:26px;height:136px;background:linear-gradient(#2b2e33,#1b1d21);border-radius:2px`, u); el('div', 'pled g', `left:${178 + k * 31}px;top:32px;width:9px;height:4px;${blinkCss(R)}`, u); }
+  // the fiber that joins CP-01 eth1-3 and SW-01 Eth1/7 (drawn later, once positions are known)
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', 1000); svg.setAttribute('height', 1240);
+  svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible;z-index:5;pointer-events:none';
+  rf.appendChild(svg);
+  refs.svg = svg; refs.rf = rf;
+  // ambient light: top key light and red spill from the failed port
+  el('div', '', 'position:absolute;inset:-200px;background:linear-gradient(180deg,rgba(160,190,255,.10),transparent 40%,rgba(0,0,0,.45));pointer-events:none;z-index:6', rf);
+  refs.redspill = el('div', '', 'position:absolute;width:520px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(255,40,20,.32),transparent 65%);pointer-events:none;z-index:7;mix-blend-mode:screen;animation:blink .45s steps(1) infinite', rf);
+  return refs;
+}
+function posIn(elm, root) { let x = 0, y = 0, e = elm; while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: elm.offsetWidth, h: elm.offsetHeight }; }
+function drawFiber(refs) {
+  const a = posIn(refs.port, refs.rf), b = posIn(refs.swPort, refs.rf);
+  const ax = a.x + a.w / 2, ay = a.y + a.h - 4, bx = b.x + b.w / 2, by = b.y + b.h - 2;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const X = 1028, Y = 262, k = 40;
+  const d = `M${ax} ${ay} L${ax} ${ay + 50} Q${ax} ${ay + 90} ${ax + k} ${ay + 90} L${X - k} ${ay + 90} Q${X} ${ay + 90} ${X} ${ay + 90 - k} L${X} ${Y + k} Q${X} ${Y} ${X - k} ${Y} L${bx + k} ${Y} Q${bx} ${Y} ${bx} ${Y - k} L${bx} ${by}`;
+  g.innerHTML = `<path d="${d}" fill="none" stroke="#178f95" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#6ee8ec" stroke-width="3" stroke-linecap="round" opacity=".55" transform="translate(-2,-2)"/>`;
+  refs.svg.appendChild(g);
+  refs.fiber = g;
+  refs.redspill.style.left = (ax - 260) + 'px'; refs.redspill.style.top = (ay - 230) + 'px';
+  refs.portC = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+}
+const rk1 = buildRackFront($('#cam1'), 101);
+const rk4 = buildRackFront($('#cam4'), 101);
+document.getElementById('lcd101').id = 'lcdA';
+
+// callout overlay for 1b (screen space, follows the camera)
+const co1 = $('#co1');
+const cFw = el('div', 'callout', '', co1, '<div class="line"></div><div class="box">CP-01 · <span style="color:#9fb4ff">FIREWALL</span> · core path A</div>');
+const cPort = el('div', 'callout', '', co1, '<div class="dot"></div><div class="line"></div><div class="box">eth1-3 · SFP-10G-SR · <span class="k">LINK DOWN</span></div>');
+function camTo(camEl, refs, s, fx, fy, sx, sy) {
+  // place rack point (fx,fy) at screen (sx,sy) with scale s
+  const rx = 460 + fx, ry = -40 + fy;
+  camEl.style.transform = `translate(${sx - rx * s}px,${sy - ry * s}px) scale(${s})`;
+  return (x, y) => ({ x: sx + (460 + x - rx) * s, y: sy + (-40 + y - ry) * s });
+}
+function renderS1b(t) {
+  const L = t - 3.35;
+  const p = eOut(lin(L, 0, 3.6));
+  const pc = rk1.portC;
+  const s = mix(.95, 2.25, p);
+  const fx = mix(500, pc.x - 40, p), fy = mix(560, pc.y, p);
+  const map = camTo($('#cam1'), rk1, s, fx, fy, 960 + Math.sin(t * 2) * 6, mix(540, 470, p) + Math.cos(t * 1.7) * 4);
+  // focus pull: everything but the firewall softens
+  const blur = 3.2 * ease(lin(L, .8, 2.6));
+  for (const u of rk1.rf.querySelectorAll(':scope>.unit')) if (u !== rk1.fw) u.style.filter = `blur(${blur}px) brightness(${1 - blur * .1})`;
+  const fwp = posIn(rk1.fw, rk1.rf);
+  const a = map(fwp.x + 330, fwp.y + 6);
+  const o1 = ease(lin(L, 1.2, 1.6));
+  cFw.style.opacity = o1; cFw.style.left = (a.x - 30) + 'px'; cFw.style.top = (a.y - 110) + 'px';
+  const pp = map(pc.x, pc.y);
+  const o2 = ease(lin(L, 1.9, 2.3));
+  cPort.style.opacity = o2; cPort.style.left = pp.x + 'px'; cPort.style.top = pp.y + 'px';
+  const dot = cPort.querySelector('.dot'), ln = cPort.querySelector('.line'), bx = cPort.querySelector('.box');
+  dot.style.left = '0px'; dot.style.top = '0px';
+  ln.style.left = '0px'; ln.style.top = '0px'; ln.style.width = 150 * o2 + 'px'; ln.style.transform = 'rotate(40deg)';
+  bx.style.cssText = 'position:absolute;left:110px;top:96px';
+  cFw.querySelector('.line').style.cssText = 'display:none';
+}
+
+// ---------- scene 2: NOC wall with Grafana ----------
+const nocMons = $('#nocMons');
+function sparkSvg(w, h, R, color, n = 40) {
+  let d = '', v = h * .6;
+  for (let i = 0; i <= n; i++) { v = clamp(v + (R() - .5) * h * .25, h * .15, h * .9); d += (i ? 'L' : 'M') + (i * w / n).toFixed(1) + ' ' + v.toFixed(1); }
+  return `<svg width="${w}" height="${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="2"/></svg>`;
+}
+const R2 = rng(42);
+function sideScreen(x, y, w, h, kind) {
+  const m = el('div', 'mon', `left:${x}px;top:${y}px;width:${w}px;height:${h}px`, nocMons);
+  const s = el('div', 'scr', `background:#0e1116;padding:14px;font:12px Inter;color:#8e96a3`, m);
+  if (kind === 'grid') {
+    s.innerHTML = '<div style="margin-bottom:8px">DC-01 · device health</div>';
+    const g = el('div', '', 'display:grid;grid-template-columns:repeat(12,1fr);gap:5px', s);
+    for (let i = 0; i < 72; i++) el('div', '', `height:18px;border-radius:2px;background:${i === 17 ? '#d10e5c' : i === 18 ? '#e0a400' : '#1e7a46'}`, g);
+  } else {
+    s.innerHTML = `<div style="margin-bottom:6px">${kind}</div>` + sparkSvg(w - 48, h * .3, R2, '#5794f2') + sparkSvg(w - 48, h * .3, R2, '#73bf69');
+  }
+  return m;
+}
+sideScreen(60, 120, 440, 250, 'Throughput · DC-01 uplinks');
+sideScreen(60, 400, 440, 250, 'grid');
+sideScreen(1420, 120, 440, 250, 'Storage latency · netapp-cluster');
+sideScreen(1420, 400, 440, 250, 'CPU · dellesx01 / ciscowin01');
+const mainMon = el('div', 'mon', 'left:530px;top:100px;width:860px;height:500px;border-width:12px;box-shadow:0 0 120px rgba(255,40,80,.18),0 0 60px rgba(60,120,220,.25)', nocMons);
+const gfScale = 836 / 1280;
+const gf = el('div', 'gf', `transform:scale(${gfScale});transform-origin:0 0`, mainMon);
+gf.innerHTML = `
+<div class="top"><div class="lg"></div><span>Home › Dashboards › <b style="color:#ccccdc">DC-01 · Core network</b></span><span style="margin-left:auto">Last 30 minutes · Refresh 5s</span></div>
+<div class="panel" id="gBanner" style="left:8px;top:48px;width:1264px;height:226px;border-left:6px solid #d10e5c">
+  <div style="padding:16px 20px">
+    <div style="display:flex;align-items:center;gap:12px"><span class="chip firing" id="gFire">FIRING</span><span style="font-size:30px;font-weight:700;color:#fff">Cisco port down</span><span style="margin-left:auto;font:14px JetBrains Mono;color:#9fa7b3" id="gClock">02:14:07 · for 0:00</span></div>
+    <div style="margin-top:12px"><span class="chip">severity=critical</span><span class="chip">component=SW-01</span><span class="chip">port=Eth1/7</span><span class="chip">peer=CP-01</span><span class="chip">peer_port=eth1-3</span><span class="chip">datacenter=DC-01</span></div>
+    <div style="margin-top:10px;font-size:13px;color:#9fa7b3;font-weight:600;letter-spacing:.6px">SUMMARY</div>
+    <div style="margin-top:4px;font-size:25px;line-height:1.35;color:#fff">The link between core switch <b>SW-01</b> and firewall <b>CP-01</b> is down.<br><span style="color:#ffb4c8">The firewall cluster lost path A and runs without redundancy.</span></div>
+  </div>
+</div>
+<div class="panel" style="left:8px;top:282px;width:520px;height:250px"><div class="ptitle">CRC errors / min · SW-01 Eth1/7</div><svg id="gCrc" width="520" height="210"></svg></div>
+<div class="panel" style="left:536px;top:282px;width:400px;height:250px"><div class="ptitle">Link and cluster state</div><div id="gState" style="padding:4px 10px"></div></div>
+<div class="panel" style="left:944px;top:282px;width:328px;height:250px"><div class="ptitle">Firewall paths up</div><div id="gStat" style="font:700 92px Inter;color:#73bf69;text-align:center;margin-top:18px">2/2</div><div style="text-align:center;color:#9fa7b3;font-size:14px">CP-HA · DC-01</div></div>
+<div class="panel" style="left:8px;top:540px;width:1264px;height:172px"><div class="ptitle">Active alerts</div><div id="gList"></div></div>`;
+const gAlerts = [
+  [7.55, '#d10e5c', 'Cisco port down', 'SW-01 Eth1/7 ↔ CP-01 eth1-3', 'critical'],
+  [8.6, '#e0a400', 'HA state change', 'CP-HA · active member CP-01 → CP-02', 'warning'],
+  [6.0, '#e0a400', 'Cisco rising CRC errors', 'SW-01 Eth1/7', 'warning']
+];
+const gRows = gAlerts.map(a => { const r = el('div', 'row', '', $('#gList'), `<span class="sev" style="background:${a[1]}"></span><b style="color:#fff;width:230px">${a[2]}</b><span class="mono" style="color:#9fa7b3">${a[3]}</span><span style="margin-left:auto" class="chip ${a[4] === 'critical' ? 'firing' : ''}">${a[4]}</span>`); return r; });
+const stRows = [['SW-01 Eth1/7', 'Up', 'DOWN'], ['CP-01 eth1-3', 'Up', 'DOWN'], ['CP-HA active', 'CP-01', 'CP-02']];
+const stEls = stRows.map(([n, a, b], k) => { const r = el('div', '', 'display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px', $('#gState')); el('div', '', 'width:110px;color:#ccccdc', r, n); const bar = el('div', '', 'flex:1;height:34px;display:flex;border-radius:2px;overflow:hidden;font:600 12px Inter;color:#111', r); const g1 = el('div', '', 'background:#73bf69;display:flex;align-items:center;padding-left:6px;flex:1', bar, a); const g2 = el('div', '', `background:${k === 2 ? '#e0a400' : '#f2495c'};display:flex;align-items:center;padding-left:6px;width:0;color:#fff`, bar, b); return g2; });
+function renderS2(t) {
+  const L = t - 6.55;
+  const p = ease(lin(L, 0, 6.6));
+  const s = mix(1.0, 1.5, p);
+  const cx = 960, cy = 350;
+  $('#noc').style.transform = `translate(${960 - cx * s}px,${mix(540, 468, p) - cy * s + Math.sin(t * 1.3) * 3}px) scale(${s})`;
+  // CRC graph grows up to the drop
+  const svg = $('#gCrc');
+  const now = lin(t, 6.6, 9.5);
+  let d = '';
+  const N = 60, upto = Math.floor(mix(40, N, now));
+  for (let i = 0; i <= Math.min(upto, 51); i++) { const x = 10 + i * 8.2; const v = i < 30 ? 4 * Math.abs(Math.sin(i * 1.7)) : 8 * Math.pow(1.17, i - 30); d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (195 - Math.min(170, v)).toFixed(1); }
+  const downX = 10 + 51 * 8.2;
+  svg.innerHTML = `<line x1="10" x2="510" y1="60" y2="60" stroke="#f2495c" stroke-dasharray="4 4" opacity=".6"/><text x="14" y="54" fill="#f2495c" font-size="11" font-family="Inter">threshold</text><path d="${d}" fill="none" stroke="#f2495c" stroke-width="2.5"/>` + (upto > 51 ? `<line x1="${downX}" x2="${downX}" y1="10" y2="200" stroke="#d10e5c" stroke-width="2"/><text x="${downX - 90}" y="24" fill="#ff7aa0" font-size="12" font-family="JetBrains Mono">port down</text>` : '');
+  const fired = t > 7.55;
+  $('#gBanner').style.opacity = fired ? 1 : .25;
+  $('#gBanner').style.boxShadow = fired ? `inset 0 0 ${40 + 30 * Math.sin(t * 8)}px rgba(209,14,92,.35)` : 'none';
+  const secs = Math.max(0, Math.floor((t - 7.55) * 7));
+  $('#gClock').textContent = `02:14:07 · for 0:${String(secs).padStart(2, '0')}`;
+  gRows.forEach((r, k) => { const a = clamp((t - gAlerts[k][0]) / .3); r.style.opacity = a; r.style.background = k === 0 && t < 9 && fired ? 'rgba(209,14,92,.18)' : ''; });
+  stEls.forEach((g2, k) => { g2.style.width = (k === 2 ? 60 : 90) * ease(lin(t, k === 2 ? 8.6 : 7.55, (k === 2 ? 8.6 : 7.55) + .4)) + 'px'; });
+  const st = $('#gStat'); if (t > 8.6) { st.textContent = '1/2'; st.style.color = '#f2495c'; } else { st.textContent = '2/2'; st.style.color = '#73bf69'; }
+}
+
+// ---------- scene 3: Relay ----------
+const office = $('#office');
+office.innerHTML = '<div style="position:absolute;inset:0;background:linear-gradient(#0b0f16,#10141c 60%,#07090c)"></div>';
+const R3 = rng(9);
+for (let i = 0; i < 26; i++) { const c = ['#ffb070', '#7fb0ff', '#ff7060', '#ffd9a0'][Math.floor(R3() * 4)]; el('div', 'bokeh', `left:${R3() * 1920}px;top:${60 + R3() * 380}px;width:${30 + R3() * 70}px;height:${30 + R3() * 70}px;background:${c};opacity:${.12 + R3() * .2}`, office); }
+el('div', '', 'position:absolute;left:0;right:0;bottom:0;height:260px;background:linear-gradient(#1a1714,#0b0a09)', office);
+const mon3 = el('div', '', 'position:absolute;left:400px;top:120px;width:1120px;height:700px;background:#0a0b0d;border:14px solid #15171b;border-radius:10px;box-shadow:0 30px 120px rgba(0,0,0,.7),0 0 140px rgba(200,220,255,.12);overflow:hidden', office);
+el('div', '', 'position:absolute;left:910px;top:820px;width:100px;height:90px;background:linear-gradient(#22252a,#121417)', office);
+el('div', '', 'position:absolute;left:800px;top:900px;width:320px;height:18px;border-radius:9px;background:#1b1d21', office);
+el('div', '', 'position:absolute;left:560px;top:960px;width:800px;height:70px;border-radius:10px;background:#141518;box-shadow:inset 0 2px 0 #24262b', office);
+const rlScale = 1092 / 1440;
+const rl = el('div', 'rl', `transform:scale(${rlScale});transform-origin:0 0`, mon3);
+const ICON = {
+  fw: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#d6336c" stroke-width="1.8"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+  sw: '<svg width="46" height="30" viewBox="0 0 46 30"><g fill="#1d6fb8">' + [0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${3 + i * 6}" y="${[12, 6, 0, 6, 12, 6, 0][i]}" width="3" height="${30 - [12, 6, 0, 6, 12, 6, 0][i] - 8}" rx="1"/>`).join('') + '</g><text x="23" y="29" font-size="8" font-weight="700" text-anchor="middle" fill="#1d6fb8" font-family="Inter">SWITCH</text></svg>',
+  st: '<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#1557a0" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>'
+};
+rl.innerHTML = `
+<div class="hdr"><svg width="30" height="24" viewBox="0 0 150 120"><g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g></svg>
+<b style="font-size:20px;font-family:'Inter Display',Inter">Relay</b><span style="color:#c5c7cd">|</span><span style="color:#696d76">DC-01</span><span style="color:#c5c7cd">›</span>
+<span id="rTitle" style="display:flex;align-items:center;gap:8px;font-weight:600;opacity:0"><span style="width:8px;height:8px;border-radius:50%;background:#cf4638"></span>Port down · CP-01 ↔ SW-01</span>
+<span style="margin-left:auto;color:#202127">Knowledge</span><span>Runs</span><span style="border:1px solid #e5e6ea;border-radius:8px;padding:8px 14px">Report</span></div>
+<div class="map"><svg id="rLinks" width="1022" height="780" style="position:absolute;left:0;top:0"></svg><div id="rNodes"></div></div>
+<div class="bar" id="rBar"><span>Impact</span><span>Gateways</span><span>Switches</span><span>Storage</span><span>Decision</span></div>
+<div class="side">
+  <div style="display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid #e5e6ea">
+    <div style="width:40px;height:40px;border-radius:50%;background:#f1eeff;border:1px solid #ded7ff;display:flex;align-items:center;justify-content:center;color:#6d53f0;font-weight:800">A</div>
+    <div><b style="font-size:16px">Atlas</b><div id="rState" style="font-size:13px;font-weight:600;color:#4f36c4">Waiting for alerts</div></div></div>
+  <div style="padding:16px 22px 8px;font-size:12px;color:#696d76;font-weight:600;letter-spacing:.6px">INVESTIGATION</div>
+  <div id="rSteps"></div>
+  <div id="rSum" style="padding:10px 22px;opacity:0"><div style="font-size:12px;color:#696d76">Incident summary</div><div style="font-size:19px;font-weight:700;margin:6px 0">A failing optic took CP-01 off path A</div><div style="font-size:14px;line-height:1.5;color:#3a3d45">Report ready. Suspected cause: the SFP in <b>CP-01 eth1-3</b>.</div></div>
+</div>
+<div class="rep" id="rRep">
+  <div style="display:flex;align-items:center;gap:10px"><span style="font:600 13px JetBrains Mono;color:#696d76">REPORT · INC-0043</span>
+    <span class="pill" style="background:#fdeceb;color:#b4392d">● Critical</span><span class="pill" style="background:#f1eeff;color:#4f36c4">Suspected cause · 0.92</span>
+    <span style="margin-left:auto;font-size:13px;color:#696d76">Ready 41 s after the alert</span></div>
+  <h2>A faulty SFP in firewall CP-01, port eth1-3, took down its link to core switch SW-01.</h2>
+  <div class="grid">
+    <div class="cell"><b>WHAT BROKE</b><p>Link <b>CP-01 eth1-3 ↔ SW-01 Eth1/7</b> is down. CRC errors rose to 4,812/min in the 6 minutes before it dropped.</p></div>
+    <div class="cell"><b>WHERE</b><p>DC-01 · Row C · Rack <b>C01</b> · U4–5<br>CP-01, expansion card eth1, port 3 · SFP-10G-SR</p></div>
+    <div class="cell"><b>WHAT IT MEANS</b><p>CP-01 lost path A and the cluster failed over to <b>CP-02</b>. Traffic flows, but the firewall cluster has <b>no redundancy</b> until the link is back.</p></div>
+    <div class="cell" style="border-color:#cfe9dd;background:#f4fbf7"><b style="color:#137055">HOW TO FIX</b><p>1. Replace the SFP in <b>CP-01 eth1-3</b>.<br>2. Confirm the link is up and CRC stays at 0.<br>3. If not: test the fiber to SW-01 Eth1/7.</p></div>
+  </div>
+  <div id="rEv" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;opacity:0">
+    <span class="pill mono" style="background:#f3f4f6;color:#202127;font-weight:500">Rx power CP-01 eth1-3 · −17.9 dBm (min −11.1)</span>
+    <span class="pill mono" style="background:#f3f4f6;color:#202127;font-weight:500">SW-01 Eth1/7 optic · −2.3 dBm · normal</span>
+    <span class="pill mono" style="background:#f3f4f6;color:#696d76;font-weight:500">Not checked: patch panel P-C01-07</span>
+  </div>
+</div>
+<div class="toast" id="rToast" style="left:520px;top:80px"><span class="pill" style="background:#cf4638;color:#fff">Grafana</span>New alert · Cisco port down · SW-01 Eth1/7 · critical</div>`;
+const NODES = {
+  'CP-01': [143, 250, 'fw', 'Active'], 'CP-02': [143, 560, 'fw', 'Standby'],
+  'SW-01': [511, 250, 'sw', 'Core · path A'], 'SW-02': [511, 560, 'sw', 'Core · path B'],
+  'netapp1': [879, 250, 'st', 'NetApp'], 'netapp2': [879, 560, 'st', 'NetApp']
+};
+const nodeEls = {};
+for (const [id, [x, y, ic, sub]] of Object.entries(NODES)) {
+  const n = el('div', 'node', `left:${x}px;top:${y}px`, $('#rNodes'), ICON[ic] + `<div class="nm">${id}</div><div class="sub">${sub}</div><div class="bd" style="background:#369f77">✓</div>`);
+  nodeEls[id] = n;
+}
+function renderLinks(t) {
+  const P = NODES;
+  const L = (a, b, st) => { const [x1, y1] = P[a], [x2, y2] = P[b]; return `<path d="M${x1 + 44} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2 - 44} ${y2}" fill="none" ${st}/>`; };
+  const bad = t > 13.35;
+  let s = '';
+  s += L('CP-01', 'SW-02', 'stroke="#a9adb6" stroke-width="2"');
+  s += L('CP-02', 'SW-01', 'stroke="#a9adb6" stroke-width="2" stroke-dasharray="6 6"');
+  s += L('CP-02', 'SW-02', 'stroke="#a9adb6" stroke-width="2" stroke-dasharray="6 6"');
+  s += L('SW-01', 'netapp1', 'stroke="#a9adb6" stroke-width="2"');
+  s += L('SW-02', 'netapp2', 'stroke="#a9adb6" stroke-width="2"');
+  s += `<line x1="143" y1="300" x2="143" y2="510" stroke="#a9adb6" stroke-dasharray="2 5" stroke-width="2"/><text x="122" y="410" font-size="12" fill="#696d76" font-family="Inter">HA sync</text>`;
+  s += `<line x1="187" y1="250" x2="467" y2="250" stroke="${bad ? '#e2604d' : '#a9adb6'}" stroke-width="${bad ? 3 : 2}" ${bad ? 'stroke-dasharray="10 7"' : ''}/>`;
+  if (bad) s += `<rect x="252" y="262" width="150" height="24" rx="6" fill="#fdeceb"/><text x="327" y="279" text-anchor="middle" font-size="12.5" font-weight="600" fill="#cf4638" font-family="JetBrains Mono">eth1-3 ↔ Eth1/7</text>`;
+  // Atlas probe travelling along the failed link while it investigates
+  const pr = lin(t, 13.9, 16.6);
+  if (pr > 0 && pr < 1) { const x = 187 + 280 * (.5 - .5 * Math.cos(pr * Math.PI * 3)); s += `<circle cx="${x}" cy="250" r="16" fill="#6d53f0" opacity=".18"/><circle cx="${x}" cy="250" r="8" fill="#6d53f0"/>`; }
+  $('#rLinks').innerHTML = s;
+}
+const STEPS = [
+  ['Reading the alert', 'Cisco port down · SW-01 Eth1/7 · peer CP-01'],
+  ['Port counters · SW-01 Eth1/7', 'CRC 4,812/min · link down 02:14:07'],
+  ['Optics · CP-01 eth1-3', 'Rx −17.9 dBm · below the −11.1 minimum'],
+  ['Cluster state · CP-HA', 'failover 02:14:09 · CP-02 now active'],
+  ['Past incidents', 'INC-0031 · same symptom · SFP replaced']
+];
+const stepEls = STEPS.map(([a, b]) => el('div', 'step', '', $('#rSteps'), `<div class="t"><span class="ck"></span>${a}</div><div class="d">${b}</div>`));
+function renderS3(t) {
+  const L = t - 12.75;
+  // camera: from the room into the screen, then onto the report
+  const pin = ease(lin(L, 0, 1.6));
+  const prep = ease(lin(t, 17.6, 19.0));
+  const scrS = 1920 / 1120; // monitor fills the frame
+  let s = mix(1.0, scrS * 1.02, pin);
+  let cx = 960, cy = mix(470, 440, pin);
+  // focus on the report card (in Relay coordinates: centre around x 510, y 400)
+  const repX = 400 + 14 + 510 * rlScale, repY = 120 + 14 + 420 * rlScale;
+  s = mix(s, scrS * 1.24, prep); cx = mix(cx, repX, prep); cy = mix(cy, repY, prep);
+  office.style.transform = `translate(${960 - cx * s + Math.sin(t * 1.1) * 3}px,${mix(540, 575, prep) - cy * s}px) scale(${s})`;
+  renderLinks(t);
+  $('#rTitle').style.opacity = clamp((t - 13.35) / .3);
+  const to = clamp((t - 13.3) / .25) * (1 - clamp((t - 15.4) / .3));
+  $('#rToast').style.opacity = to; $('#rToast').style.transform = `translateY(${(1 - clamp((t - 13.3) / .25)) * -20}px)`;
+  const bad = t > 13.35;
+  nodeEls['SW-01'].querySelector('.bd').style.background = bad ? '#cf4638' : '#369f77';
+  nodeEls['SW-01'].querySelector('.bd').textContent = bad ? '!' : '✓';
+  nodeEls['CP-01'].querySelector('.bd').style.background = bad ? '#cf4638' : '#369f77';
+  nodeEls['CP-01'].querySelector('.bd').textContent = bad ? '!' : '✓';
+  nodeEls['CP-01'].style.borderColor = bad ? '#f1b2aa' : '#dfe1e6';
+  nodeEls['SW-01'].style.borderColor = bad ? '#f1b2aa' : '#dfe1e6';
+  const fo = t > 16.2;
+  nodeEls['CP-01'].querySelector('.sub').textContent = fo ? 'Standby · eth1-3 down' : 'Active';
+  nodeEls['CP-01'].querySelector('.sub').style.color = fo ? '#cf4638' : '';
+  nodeEls['CP-02'].querySelector('.sub').textContent = fo ? 'Active' : 'Standby';
+  let done = 0;
+  stepEls.forEach((e, k) => {
+    const st = 13.9 + k * .55;
+    e.style.opacity = clamp((t - st) / .2);
+    const ok = t > st + .45;
+    if (ok) done++;
+    const ck = e.querySelector('.ck');
+    ck.style.background = ok ? '#137055' : '#6d53f0';
+    ck.style.boxShadow = ok ? 'none' : `0 0 0 ${3 + 2 * Math.sin(t * 12)}px #f1eeff`;
+    ck.innerHTML = ok ? '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4.5 8.2l2.3 2.3 4.7-4.9" stroke="#fff" stroke-width="2" fill="none"/></svg>' : '';
+  });
+  const rs = $('#rState');
+  if (t < 13.4) { rs.textContent = 'Waiting for alerts'; rs.style.color = '#696d76'; }
+  else if (done < 5) { rs.textContent = `● Investigating · ${Math.min(5, done + 1)} of 5`; rs.style.color = '#cf4638'; }
+  else { rs.textContent = '✓ Report ready · 0:41'; rs.style.color = '#137055'; }
+  $('#rSum').style.opacity = clamp((t - 16.9) / .3);
+  const bar = $('#rBar').children;
+  for (let k = 0; k < 5; k++) { bar[k].style.color = done > k ? '#137055' : done === k && t > 13.4 ? '#cf4638' : '#696d76'; bar[k].style.fontWeight = done === k ? 700 : 400; }
+  const rep = $('#rRep');
+  const ro = ease(lin(t, 17.3, 17.8));
+  rep.style.opacity = ro; rep.style.transform = `translateY(${(1 - ro) * 40}px)`;
+  rep.querySelectorAll('.cell').forEach((c, k) => { const o = ease(lin(t, 18.3 + k * .75, 18.7 + k * .75)); c.style.opacity = o; c.style.transform = `translateY(${(1 - o) * 14}px)`; });
+  $('#rEv').style.opacity = ease(lin(t, 21.4, 21.8));
+}
+
+// ---------- scene 4: the SFP swap ----------
+function renderS4(t) {
+  const L = t - 22.95;
+  const pc = rk4.portC;
+  const s = mix(3.6, 3.15, ease(lin(L, 0, 5.2)));
+  camTo($('#cam4'), rk4, s, pc.x + 30, pc.y + 20, 1150 + Math.sin(t * 1.8) * 5, 560 + Math.cos(t * 1.3) * 4);
+  for (const u of rk4.rf.querySelectorAll(':scope>.unit')) if (u !== rk4.fw) u.style.filter = 'blur(4px) brightness(.6)';
+  // fiber out, SFP out, new SFP in, fiber in
+  const fOut = ease(lin(t, 23.55, 24.05)), sOut = ease(lin(t, 24.15, 24.75));
+  const sIn = ease(lin(t, 25.0, 25.6)), fIn = ease(lin(t, 25.7, 26.2));
+  const fiberOff = fOut * (1 - fIn);
+  rk4.lc.style.transform = `translate(${fiberOff * 30}px,${fiberOff * 70}px) scale(${1 + fiberOff * .25})`;
+  rk4.fiber.style.transform = `translate(${fiberOff * 30}px,${fiberOff * 70}px)`;
+  rk4.lc.style.opacity = rk4.fiber.style.opacity = 1;
+  const sfpOff = sOut * (1 - sIn);
+  rk4.sfp.style.transform = `translateY(${sfpOff * 46}px) scale(${1 + sfpOff * .5})`;
+  rk4.sfp.style.opacity = 1 - sfpOff;
+  rk4.sfp.style.background = t > 24.9 ? 'linear-gradient(#e3e7ec,#a4abb4)' : '';
+  // port LED: red until the fiber is back, amber while negotiating, then green
+  const led = rk4.led;
+  if (t < 24.0) { led.className = 'pled r'; led.style.animation = 'blink .45s steps(1) infinite'; led.style.opacity = ''; }
+  else if (t < 26.35) { led.className = 'pled off'; led.style.animation = 'none'; led.style.opacity = 1; }
+  else if (t < 26.85) { led.className = 'pled a'; led.style.animation = 'none'; led.style.opacity = Math.sin(t * 40) > 0 ? 1 : .2; }
+  else { led.className = 'pled g'; led.style.animation = 'none'; led.style.opacity = Math.sin(t * 55) > -.3 ? 1 : .25; }
+  rk4.redspill.style.display = t < 24.0 ? '' : 'none';
+  const lcd = document.getElementById('lcdA'); // first rack only; the close-up uses the second
+  const wo = $('#wo');
+  wo.style.opacity = ease(lin(t, 23.3, 23.7));
+  [['#wo1', 25.75], ['#wo2', 26.9], ['#wo3', 27.3]].forEach(([id, at]) => $(id).classList.toggle('done', t > at));
+  $('#ok1').style.opacity = ease(lin(t, 27.0, 27.3)); $('#ok1').style.transform = `translateX(${(1 - ease(lin(t, 27.0, 27.3))) * 40}px)`;
+  $('#ok2').style.opacity = ease(lin(t, 27.35, 27.65)); $('#ok2').style.transform = `translateX(${(1 - ease(lin(t, 27.35, 27.65))) * 40}px)`;
+}
+
+// ---------- scene 5 ----------
+$('#mark').innerHTML = '<g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g>';
+function renderS5(t) {
+  const L = t - 27.75;
+  const a = ease(lin(L, .3, .9)), b = ease(lin(L, .7, 1.2)), c = ease(lin(L, 1.0, 1.5));
+  $('#logo').style.opacity = a; $('#logo').style.transform = `scale(${mix(1.12, 1, a)})`;
+  $('#tag1').style.opacity = b; $('#tag1').style.transform = `translateY(${(1 - b) * 20}px)`;
+  $('#tag2').style.opacity = c;
+  $('#endc').style.transform = `scale(${mix(1, 1.04, lin(L, 0, 2.3))})`;
+}
+
+// ---------- captions ----------
+const CAPS = [
+  [0.35, 3.25, 'DC-01 · חדר השרתים · 02:14', 'נורה אדומה בשורה C', ''],
+  [4.25, 6.7, 'ארון C01 · חומת האש CP-01', 'SFP תקול בפורט eth1-3', 'הקישור לליבת הרשת SW-01 נפל'],
+  [7.3, 12.9, 'צוות NOC · Grafana', 'התראה קריטית: Cisco port down', 'הקישור בין חומת האש לליבה נפל. האשכול רץ בלי גיבוי'],
+  [13.25, 17.2, 'צוות רשתות · Relay', 'Relay קולט את ההתראה וחוקר לבד', 'מונים, אופטיקה, מצב האשכול ותקלות עבר'],
+  [17.5, 23.0, 'צוות רשתות · Relay', 'דוח מדויק תוך פחות מדקה', 'מה נשבר · איפה · מה המשמעות · איך מתקנים'],
+  [23.45, 26.6, 'צוות DC · ארון C01', 'מחליפים את ה־SFP בדיוק בפורט שבדוח', ''],
+  [26.7, 27.75, 'צוות DC · ארון C01', 'הקישור חזר. התקלה טופלה.', '']
+];
+const capWrap = $('#caption');
+const capEls = CAPS.map(([, , tg, ti, su, pos]) => el('div', 'c', pos === 'top' ? 'position:absolute;bottom:840px' : 'position:absolute;bottom:0', capWrap, `<div class="tg">${tg}</div><div class="ti">${ti}</div>${su ? `<div class="su">${su}</div>` : ''}`));
+function renderCaps(t) {
+  CAPS.forEach(([a, b], k) => { const o = ease(lin(t, a, a + .3)) * (1 - ease(lin(t, b - .25, b))); capEls[k].style.opacity = o; capEls[k].style.transform = `translateY(${(1 - ease(lin(t, a, a + .3))) * 18}px)`; capEls[k].style.display = o > 0 ? '' : 'none'; });
+}
+
+// ---------- film grain and speed streaks ----------
+const grain = $('#grain'), gctx = grain.getContext('2d');
+const grainFrames = [];
+for (let f = 0; f < 6; f++) { const img = gctx.createImageData(960, 540); const R = rng(f + 1); for (let i = 0; i < img.data.length; i += 4) { const v = R() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } grainFrames.push(img); }
+const streaks = $('#streaks'), sctx = streaks.getContext('2d');
+const SR = rng(77); const LINES = Array.from({ length: 140 }, () => ({ a: SR() * Math.PI * 2, r: 120 + SR() * 500, l: 120 + SR() * 520, w: .6 + SR() * 2.2 }));
+function renderStreaks(k, seed) {
+  sctx.clearRect(0, 0, 1920, 1080);
+  if (k <= 0) { streaks.style.opacity = 0; return; }
+  streaks.style.opacity = 1;
+  sctx.lineCap = 'round';
+  for (const L of LINES) {
+    const r0 = L.r + k * 600, r1 = r0 + L.l * k;
+    sctx.strokeStyle = `rgba(220,232,255,${.35 * k})`; sctx.lineWidth = L.w;
+    sctx.beginPath(); sctx.moveTo(960 + Math.cos(L.a) * r0, 540 + Math.sin(L.a) * r0 * .7); sctx.lineTo(960 + Math.cos(L.a) * r1, 540 + Math.sin(L.a) * r1 * .7); sctx.stroke();
+  }
+}
+
+// ---------- the timeline ----------
+const RENDER = { s1: renderS1, s1b: renderS1b, s2: renderS2, s3: renderS3, s4: renderS4, s5: renderS5 };
+let fiberDone = false;
+function seek(t) {
+  if (!fiberDone) { drawFiber(rk1); drawFiber(rk4); fiberDone = true; }
+  let rush = 0;
+  SCENES.forEach(([id, a, b], i) => {
+    const s = document.getElementById(id);
+    const vis = t >= a && t < b;
+    s.style.visibility = vis ? 'visible' : 'hidden';
+    if (!vis) return;
+    RENDER[id](t);
+    const inP = i === 0 ? 1 : lin(t, a, a + TR);
+    const outP = i === SCENES.length - 1 ? 0 : lin(t, b - TR, b);
+    // leaving: rush past the camera; arriving: come out of the distance
+    const sc = (1 + 2.2 * eIn(outP)) * mix(.5, 1, eOut(inP));
+    const bl = 22 * outP + 14 * (1 - inP);
+    s.style.transform = sc === 1 ? '' : `scale(${sc})`;
+    s.style.filter = bl > .05 ? `blur(${bl.toFixed(2)}px) brightness(${1 + outP * .6})` : '';
+    s.style.opacity = Math.min(1 - eIn(outP) * .9, eOut(inP) * 1.2);
+    s.style.zIndex = outP > 0 ? 3 : 2;
+    rush = Math.max(rush, Math.sin(outP * Math.PI) * (outP > 0 ? 1 : 0), i > 0 ? Math.sin(inP * Math.PI) * .7 : 0);
+  });
+  $('#vig').style.opacity = t > 13.4 && t < 23.2 ? .35 : 1;
+  $('#flash').style.opacity = rush * .32;
+  renderStreaks(rush, t);
+  renderCaps(t);
+  gctx.putImageData(grainFrames[Math.floor(t * 24) % 6], 0, 0);
+  document.getAnimations().forEach(a => { a.pause(); a.currentTime = t * 1000; });
+}
+window.seek = seek;
+window.DURATION = DUR;
+
+// live preview when opened in a browser (the capture script drives seek() itself)
+function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); $('#stage').style.transform = `scale(${k})`; }
+if (!window.__capture) {
+  addEventListener('resize', fit); fit();
+  const t0 = performance.now();
+  const loop = now => { seek(((now - t0) / 1000) % DUR); requestAnimationFrame(loop); };
+  document.fonts.ready.then(() => requestAnimationFrame(loop));
+}
+</script>
+</body>
+</html>
