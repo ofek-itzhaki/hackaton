@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel
 
-from app.contracts.agent import Finding, Report, Step, ToolCall
+from app.contracts.agent import ConclusiveReport, Finding, Report, Step, ToolCall
 from app.contracts.connections import ConnectionProvider
 from app.contracts.incidents import Incident, IncidentProvider, Scenario, StoredAlert
 from app.contracts.integrations import IntegrationProvider, LogEntry, Snapshot
@@ -40,6 +40,7 @@ from .tools import (
     registry,
 )
 from .tools.devices import DeviceReading
+from .tools.measurements import Samples
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +55,8 @@ TELEMETRY_TOOLS = {
     "get_nd_fabric_network_analytics": 2,
     "get_nd_unified_topology": 2,
     "cisco_get_transceiver": 2,
+    "cisco_show_logging": 2,
+    "get_ems_events": 3,
     "get_cpu_information": 2,
     "get_volume_performance": 3,
     "get_lifs": 3,
@@ -133,6 +136,11 @@ SYSTEM = """You investigate datacenter incidents for the person on call. You onl
 Choose read tools one step at a time. Decide what to check next from the result you got.
 - Compare each component with its parallel one: the other server, the other path, the other \
 switch. A difference between them is evidence. The same value on both is not.
+- For a port outage, check show logging on that interface. Cite the latest relevant transition.
+  Administratively down indicates a configuration shutdown. Infer a likely manual action only
+  with interactive shutdown evidence. Check recovery and avoid guessing an operator or motive.
+- For other device alerts, correlate the vendor event log with the affected part and time.
+  Explain the likely cause in the finding and cite the log tool. State when evidence is missing.
 - Read telemetry at the moment of the fault. The tools already default to it.
 - You may read alerts, Grafana logs, metrics and traces, documents, the service map, past incidents and stored reports.
 - Past incidents suggest what to check. They prove nothing about this one.
@@ -142,7 +150,11 @@ You may check a station again.
 - Never state a physical cause as a fact. Say what the measurements show and what was not checked.
 
 When you have enough evidence, answer with a draft:
-- classification: network, server, ha (a gateway failed over) or unknown.
+- classification: network, server, ha (firewall or gateway), storage (NetApp) or unknown.
+- Network owns switches and firewalls, Storage owns NetApp, and DC owns servers.
+- decisive_tool: the exact tool of the finding that establishes the fault in one domain. \
+Leave empty for a hypothesis, conflicting evidence, an affected component alone, or no \
+direct measurement. Explain the conclusion in that finding.
 - recommendation: the first thing the person on call should do, in one sentence.
 - findings: one for each thing you checked, with the tool whose result supports it. \
 Use the tool's exact name. Leave out stations you did not check."""
@@ -161,8 +173,35 @@ class DraftFinding(BaseModel):
 
 class Draft(BaseModel):
     classification: Scenario
+    decisive_tool: str = ""
     recommendation: str
     findings: list[DraftFinding]
+
+
+def supports_conclusion(domain: Scenario, tool: str, result: BaseModel | None) -> bool:
+    """Only measurements from this review can support a routing decision."""
+    if isinstance(result, Samples):
+        return bool(result.samples)
+    if isinstance(result, ToolResult):
+        source = {
+            "network": "cisco",
+            "server": "servers",
+            "ha": "checkpoint",
+            "storage": "netapp",
+        }.get(domain)
+        return any(
+            item.source == source and item.quality == "ok" and item.data for item in result.items
+        )
+    if isinstance(result, DeviceReading) and result.connected and result.data:
+        if domain == "network":
+            return tool in cisco_switch.TOOLS
+        if domain == "storage":
+            return tool in netapp_storage.TOOLS
+        if domain == "server":
+            return any(tool in vendor.TOOLS for vendor in (cisco_server, dell_server, linux_server))
+        if domain == "ha":
+            return tool in checkpoint_firewall.TOOLS or tool in checkpoint_management.TOOLS
+    return False
 
 
 class LLMAgent:
@@ -278,15 +317,16 @@ class Review:
                 tools = []
                 until_s = self.moment() if session or self.stored else None
                 local = LOCAL_TOOLS & set(registry.tools)
-                connected = (
+                devices = (
                     {
-                        c.connection.kind
+                        c.id: c.connection.kind
                         for c in self.agent.connections.list()
                         if c.connection and c.datacenter_id == self.incident.datacenter_id
                     }
                     if self.agent.connections and until_s is not None
-                    else set()
+                    else {}
                 )
+                connected = set(devices.values())
                 routed = set()
                 for kind, vendor in NETWORK_TOOLS.items():
                     if kind in connected:
@@ -314,10 +354,14 @@ class Review:
                         local.discard("read_incident_logs")
                 if local:
                     tools += registry.build(self.context(), self.on_result, allow=set(local))
-                prompt = self.prompt(until_s, local)
+                opening = unique(self.news()) if self.news else []
+                prompt = self.prompt(until_s, local, opening)
+                initial = self.first_read(opening, devices, {t.name for t in tools})
+                if initial:
+                    self.start(initial[0])
                 last = None
                 async for message in self.agent.llm.run(
-                    SYSTEM, prompt, tools, Draft, steer=self.steer
+                    SYSTEM, prompt, tools, Draft, steer=self.steer, initial_read=initial
                 ):
                     uses = [block for block in message.content if block.type == "tool_use"]
                     if message is last:
@@ -378,7 +422,51 @@ class Review:
             connections=self.agent.connections,
         )
 
-    def prompt(self, until_s: int | None, local: set[str]) -> str:
+    def first_read(
+        self, alerts: list[StoredAlert], devices: dict[str, str], offered: set[str]
+    ) -> tuple[str, dict] | None:
+        """Start with the affected device's log when a firing alert identifies it."""
+        aliases = {
+            "netapp1": "NA-01",
+            "netapp2": "NA-02",
+            "ciscowin01": "SRV-01",
+            "ciscowin02": "SRV-02",
+        }
+        for alert in alerts:
+            if alert.status != "firing" or not alert.component:
+                continue
+            component = aliases.get(alert.component, alert.component)
+            if component == "CP-HA":
+                component = next(
+                    (k for k, v in devices.items() if v == "checkpoint_firewall"), component
+                )
+            kind = devices.get(component)
+            label = name_of(alert).lower()
+            port = alert.labels.get("port") or alert.labels.get("interface")
+            if component.startswith("SW-") and (
+                port or "port" in label or "link" in label or "interface" in label
+            ):
+                args = {"port": port} if port and len(port) <= 40 else {}
+                if kind == "cisco_switch" and "switch_show_logging" in offered:
+                    return "switch_show_logging", {"component": component, **args}
+                if "cisco_show_logging" in offered:
+                    return "cisco_show_logging", {"switch_id": component, **args}
+            name = {
+                "checkpoint_firewall": "gateway_events"
+                if "connection" in label
+                else "gateway_system_events",
+                "netapp_storage": "storage_events",
+                "linux_server": "host_journal",
+                "dell_server": "dell_server_read_changes",
+                "cisco_server": "cisco_server_read_changes",
+            }.get(kind)
+            if name in offered:
+                return name, {"component": component}
+            if component.startswith("NA-") and "get_ems_events" in offered:
+                return "get_ems_events", {"node_id": component}
+        return None
+
+    def prompt(self, until_s: int | None, local: set[str], opening: list[StoredAlert]) -> str:
         """What the alert said. Never the scenario or the title of a recorded incident."""
         case = self.incident
         lines = ["Investigate this incident."]
@@ -392,7 +480,6 @@ class Review:
         ]:
             if value:
                 lines.append(f"{label}: {value}")
-        opening = unique(self.news()) if self.news else []
         if opening:
             lines.append("Alerts that opened it:")
             lines += [describe(a) for a in opening]
@@ -462,7 +549,7 @@ class Review:
             )
         if name in self.pending:
             self.pending.remove(name)
-        label = f"Not checked · {result}" if failed else summary(result)
+        label = f"Not checked · {result}" if failed else summary(result, name)
         self.emit("tool.completed", label, station, failed=True if failed else None)
 
     def unanswered(self):
@@ -509,9 +596,12 @@ class Review:
         if self.failure and not measured:
             raise self.failure
         findings: list[Finding | None] = [None] * 5
+        decisive_tool = ""
         for f in self.draft.findings if self.draft else []:
             station = self.station_of(f.tool)
             if f.tool in measured and findings[station] is None:
+                if self.draft and f.tool == self.draft.decisive_tool and f.text.strip():
+                    decisive_tool = f.tool
                 findings[station] = Finding(
                     title=f.title,
                     text=f.text,
@@ -526,7 +616,7 @@ class Review:
             if findings[station] is None:
                 findings[station] = Finding(
                     title=name,
-                    text=summary(result),
+                    text=summary(result, name),
                     tool=name,
                     result=result.model_dump(mode="json"),
                     question="",
@@ -538,7 +628,7 @@ class Review:
             missing.insert(0, UNREACHABLE + ".")
         if self.failure:
             missing.insert(0, f"{self.failure}. The review stopped early.")
-        return Report(
+        report = Report(
             incident_id=self.incident.id,
             status="partial" if self.failure or self.unreachable else "complete",
             findings=[f or not_checked(i, self.unreachable) for i, f in enumerate(findings)],
@@ -552,6 +642,14 @@ class Review:
             duration_s=round(time.monotonic() - self.started, 1),
             checks=len(self.results),
         )
+        if (
+            report.status == "complete"
+            and report.scenario != "unknown"
+            and decisive_tool
+            and supports_conclusion(report.scenario, decisive_tool, measured.get(decisive_tool))
+        ):
+            return ConclusiveReport(**report.model_dump(), decisive_tool=decisive_tool)
+        return report
 
 
 def not_checked(station: int, unreachable: bool = False) -> Finding:
@@ -569,10 +667,33 @@ def not_checked(station: int, unreachable: bool = False) -> Finding:
     )
 
 
-def summary(result: BaseModel) -> str:
+def port_summary(result: BaseModel) -> str | None:
+    """Explain only the latest transition, including when the model stops early."""
+    data = result.data if isinstance(result, DeviceReading) else result.model_dump()
+    if not isinstance(data, dict) or data.get("missing"):
+        return None
+    items = data.get("items")
+    if not isinstance(items, list) or not items or not isinstance(items[-1], dict):
+        return None
+    event = items[-1].get("data")
+    if not isinstance(event, dict) or not isinstance(event.get("message"), str):
+        return None
+    line = event["message"]
+    if (
+        event.get("event") == "port_down"
+        and event.get("command") == "shutdown"
+        and event.get("origin") == "interactive CLI"
+    ):
+        return f"{line} · Likely manual shutdown from an interactive CLI"
+    return line
+
+
+def summary(result: BaseModel, name: str = "") -> str:
     """A short readable finding from a tool result, for the live card."""
     if isinstance(result, DeviceReading) and not result.connected:
         return f"{result.component} was not measured"
+    if name in {"switch_show_logging", "cisco_show_logging"} and (line := port_summary(result)):
+        return line
     if isinstance(result, ToolResult):
         parts = []
         for item in result.items[:3]:
@@ -614,6 +735,7 @@ def unique(alerts: list[StoredAlert]) -> list[StoredAlert]:
 def describe(alert: StoredAlert) -> str:
     details = [
         f"on {alert.component}" if alert.component else None,
+        alert.labels.get("port") or alert.labels.get("interface"),
         f"severity {alert.severity}" if alert.severity else None,
         alert.status,
         f"started {alert.starts_at}",

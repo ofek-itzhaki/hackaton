@@ -2,7 +2,8 @@ from app.contracts.integrations import Marks, Sample, Snapshot, Source
 from app.core.errors import Unavailable
 from app.data import calls, frames
 
-BY_COMPONENT = {"SW": "network", "NA": "network", "SRV": "server", "CP": "ha"}
+# Do not substitute a switch fault for a missing NetApp recording.
+BY_COMPONENT = {"SW": "network", "NA": "storage", "SRV": "server", "CP": "ha", "FW": "ha"}
 
 
 class RecordedIntegrations:

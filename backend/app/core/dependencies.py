@@ -14,6 +14,7 @@ from app.core.devices import Devices
 from app.core.embeddings import Embeddings
 from app.core.llm import LLM
 from app.core.telemetry import Telemetry
+from app.core.ticketing import Ticketing
 from app.modules.agent import service as agent
 from app.modules.connections import service as connections
 from app.modules.incidents import service as incidents
@@ -26,6 +27,7 @@ from app.modules.topology import service as topology
 
 @dataclass
 class Services:
+    ticketing: Ticketing
     knowledge: KnowledgeProvider
     incidents: IncidentProvider
     integrations: IntegrationProvider
@@ -48,6 +50,7 @@ def build_services(cfg, db) -> Services:
     measured = integrations.build(settings=cfg, telemetry=telemetry, connections=devices)
     archive = Archive(db)
     return Services(
+        ticketing=Ticketing(cfg, cases),
         knowledge=known,
         incidents=cases,
         integrations=measured,

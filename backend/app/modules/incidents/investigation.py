@@ -40,3 +40,8 @@ async def investigate(deps: Services, run: Run):
     except Exception:
         logging.exception("Investigation failed")
         emit("investigation.failed", "A provider failed")
+        return
+
+    # A delivery failure must never turn a completed investigation into a failed one.
+    if report.incident_id == run.incident_id:
+        await deps.ticketing.publish(report)

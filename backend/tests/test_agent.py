@@ -32,10 +32,11 @@ pytestmark = pytest.mark.anyio
 REFUSAL = {"content": [], "stop_reason": "refusal"}
 
 
-def draft(*findings, classification="network"):
+def draft(*findings, classification="network", decisive_tool=""):
     return answer(
         {
             "classification": classification,
+            "decisive_tool": decisive_tool,
             "recommendation": "Inspect the SW-01 link remotely first",
             "findings": [
                 {
@@ -326,7 +327,7 @@ async def test_a_review_that_runs_out_of_time_ends(cfg, deps):
     limits = {"agent_timeout_s": 600, "agent_review_timeout_s": 0.5}
     built, _ = agent(cfg.model_copy(update=limits), deps, [])
 
-    async def slow_run(system, prompt, tools, output, steer=None):
+    async def slow_run(system, prompt, tools, output, steer=None, initial_read=None):
         await asyncio.sleep(5)
         yield None
 
@@ -432,6 +433,99 @@ def test_an_investigation_through_the_api(cfg):
         assert client.post("/api/incidents/INC-0043/next-check").status_code == 200
 
 
+@pytest.mark.parametrize("lost_response", [False, True])
+@pytest.mark.parametrize("oauth_ttl", [None, 30, 1800])
+def test_ticket_requires_a_measured_conclusion(
+    cfg, monkeypatch, caplog, lost_response: bool, oauth_ttl: int | None
+) -> None:
+    from pydantic import SecretStr
+
+    cfg.agent_engine = "llm"
+    cfg.snow_enabled = True
+    cfg.snow_instance = "example"
+    if oauth_ttl:
+        cfg.snow_client_id = "lab"
+        cfg.snow_client_secret = SecretStr("test-secret")
+    else:
+        cfg.snow_token = SecretStr("test")
+    cfg.snow_groups = {"network": "a" * 32}
+    requests = []
+    tickets = []
+    exchanges = []
+
+    async def send(client: httpx.AsyncClient, request: httpx.Request, **kwargs) -> httpx.Response:
+        assert request.url.host == "example.service-now.com"
+        if request.url.path == "/oauth_token.do":
+            assert oauth_ttl and request.method == "POST"
+            assert b"grant_type=client_credentials" in request.content
+            assert b"scope=relay_incidents" in request.content
+            assert "authorization" not in request.headers
+            exchanges.append("test-token-" + str(len(exchanges)))
+            return httpx.Response(
+                200, json={"access_token": exchanges[-1], "expires_in": oauth_ttl}, request=request
+            )
+        requests.append(request.method)
+        assert b"test-secret" not in request.content
+        assert request.headers["authorization"] == "Bearer " + (
+            exchanges[-1] if oauth_ttl else "test"
+        )
+        latest = services.incidents.get("INC-0043").latest_run
+        assert latest.status == "completed"
+        assert services.archive.latest("INC-0043").run_id == latest.id
+        if request.method == "GET":
+            assert request.url.params["sysparm_query"] == "correlation_id=relay:INC-0043"
+            return httpx.Response(200, json={"result": tickets}, request=request)
+        tickets.append(json.loads(request.content))
+        if lost_response:
+            raise httpx.ReadTimeout("Response lost after insert")
+        return httpx.Response(201, json={"result": {"sys_id": "id"}}, request=request)
+
+    with TestClient(create_app(cfg)) as client:
+        services = client.app.state.services
+        monkeypatch.setattr(httpx.AsyncClient, "send", send)
+
+        def review(domain: str, tool: str) -> None:
+            result = draft(
+                (0, "read_samples", "CRC increased on SW-01"),
+                classification=domain,
+                decisive_tool=tool,
+            )
+            services.agent, _ = agent(cfg, services, [use_tool("read_samples"), result])
+            run = client.post("/api/investigations", json={"incident_id": "INC-0043"})
+            assert run.status_code == 202
+            report = client.get("/api/incidents/INC-0043/report").json()
+            assert report["status"] == "complete" and report["run_id"] == run.json()["id"]
+
+        review("unknown", "read_samples")
+        review("network", "")
+        review("network", "get_cpu_information")
+        review("server", "read_samples")
+        cfg.snow_enabled = False
+        review("network", "read_samples")
+        assert not requests and not exchanges
+        cfg.snow_enabled = True
+        review("network", "read_samples")
+        review("network", "read_samples")
+        assert requests == ["GET", "POST", "GET"] + (["GET"] if lost_response else [])
+        assert "Ticket delivery" not in caplog.text
+        assert len(exchanges) == {None: 0, 30: 2, 1800: 1}[oauth_ttl]
+        (ticket,) = tickets
+        assert ticket["assignment_group"] == "a" * 32
+        assert ticket["correlation_id"] == "relay:INC-0043"
+        body = ticket["description"]
+        assert "Conclusion: CRC increased on SW-01" in body
+        assert "Inspect the SW-01 link remotely first" in body
+        assert "Check remotely." in body
+        assert "Not checked:" in body
+
+        async def offline(*args, **kwargs) -> httpx.Response:
+            raise httpx.ConnectError("offline")
+
+        monkeypatch.setattr(httpx.AsyncClient, "send", offline)
+        review("network", "read_samples")
+        assert services.incidents.get("INC-0043").latest_run.status == "completed"
+
+
 @pytest.fixture
 def network() -> dict[str, dict[str, str]]:
     return {
@@ -446,6 +540,7 @@ def network() -> dict[str, dict[str, str]]:
         "switch_optics": {"component": "SW-01"},
         "switch_resources": {"component": "SW-01"},
         "switch_environment": {"component": "SW-01"},
+        "switch_show_logging": {"component": "SW-01", "port": "Eth1/7"},
         "switch_syslog": {"component": "SW-01"},
         "gateway_health": {"component": "CP-01"},
         "gateway_system_events": {"component": "CP-01"},
@@ -567,7 +662,7 @@ async def test_connected_simulator_tools_run_at_impact(cfg, deps, network, monke
     assert not {"health_summary", "get_nd_fabric_network_analytics"} & {
         t["name"] for t in requests[0]["tools"]
     }
-    assert len(seen) == len(network) == 24
+    assert len(seen) == len(network) == 25
     assert all(a["at_s"] == 120 for _, _, a in seen)
     assert (
         "SW-01",
@@ -620,7 +715,7 @@ async def test_a_connected_dell_server_is_read_at_the_time_of_the_fault(cfg, dep
         component: str, kind: str, tool: str, arguments: dict, trust_unannotated: bool
     ) -> DeviceResult:
         seen.append((component, tool, arguments))
-        return DeviceResult(data={"Id": "dellesx01", "run_id": NETWORK_RUN, "as_of_s": 120})
+        return DeviceResult(data={"Id": "dellesx01", "RunId": NETWORK_RUN, "AsOfS": 120})
 
     monkeypatch.setattr(deps.connections, "read", read)
     built, requests = agent(
@@ -769,4 +864,78 @@ async def test_a_server_connected_from_inside_its_system_is_read_at_the_fault(
             {"window_s": 60, "server_id": "SRV-01", "at_s": 120},
         ),
     ]
+    await built.llm.close()
+
+
+async def test_port_alert_reads_logging_before_the_first_decision(cfg, deps, monkeypatch) -> None:
+    deps.connections.connect(
+        "SW-01", NewConnection(kind="cisco_switch", url="http://lab.test/mcp", token="lab")
+    )
+    line = "port Eth1/7 is administratively down"
+
+    async def read(
+        component: str, kind: str, tool: str, arguments: dict, trust: bool
+    ) -> DeviceResult:
+        assert tool == "cisco_show_logging"
+        assert arguments == {"switch_id": "SW-01", "port": "Eth1/7", "at_s": 120}
+        return DeviceResult(
+            data={
+                "run_id": NETWORK_RUN,
+                "as_of_s": 120,
+                "items": [
+                    {
+                        "data": {
+                            "message": line,
+                            "origin": "interactive CLI",
+                            "event": "port_down",
+                            "command": "shutdown",
+                        }
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr(deps.connections, "read", read)
+    built, requests = agent(cfg, deps, [draft((2, "switch_show_logging", "Manual shutdown"))])
+    built.connections = deps.connections
+    opening = alert("one", "Cisco port down")
+    opening.labels["port"] = "Eth1/7"
+    steps, report = await investigate(built, *case(deps), news=lambda: [opening])
+    assert any("Likely manual shutdown" in step.label for step in steps)
+    assert line in json.dumps(requests[0]["messages"])
+    assert report.findings[2].result["data"]["items"][0]["data"]["message"] == line
+    assert report.checks == 1
+    await built.llm.close()
+
+
+@pytest.mark.parametrize(
+    "component,kind,name,tool",
+    [
+        ("CP-01", "checkpoint_firewall", "Check Point connection table pressure", "find_events"),
+        ("NA-01", "netapp_storage", "Disk failed", "get_ems_events"),
+        ("dellesx01", "dell_server", "Power supply failed", "get_changes"),
+        ("SRV-01", "cisco_server", "DIMM failed", "get_changes"),
+    ],
+)
+async def test_device_alert_does_not_cite_another_runs_log(
+    cfg, deps, monkeypatch, component: str, kind: str, name: str, tool: str
+) -> None:
+    deps.connections.connect(
+        component, NewConnection(kind=kind, url="http://lab.test/mcp", token="lab")
+    )
+
+    async def wrong_run(
+        device: str, vendor: str, called: str, arguments: dict, trust: bool
+    ) -> DeviceResult:
+        assert (device, called, arguments["at_s"]) == (component, tool, 120)
+        return DeviceResult(data={"RunId": "other", "AsOfS": 120, "Message": "foreign log"})
+
+    monkeypatch.setattr(deps.connections, "read", wrong_run)
+    built, requests = agent(cfg, deps, [draft()])
+    built.connections = deps.connections
+    _, report = await investigate(built, *case(deps), news=lambda: [alert("one", name, component)])
+    assert report.checks == 1
+    block = requests[0]["messages"][-1]["content"][0]
+    assert block["is_error"] and "Cannot verify" in block["content"]
+    assert "foreign log" not in report.model_dump_json()
     await built.llm.close()

@@ -5,7 +5,9 @@ from app.core.errors import Unavailable
 from app.core.samples import GATEWAYS, SERVERS, STORAGE, SWITCHES, before, new_errors, slow
 from app.core.telemetry import TelemetryError, TelemetryReset
 
+from .checkpoint import GatewayConnector
 from .cisco import CiscoConnector
+from .netapp import StorageConnector
 from .servers import ServersConnector
 
 # Add the next vendor here. Until then its devices are listed as missing.
@@ -40,13 +42,19 @@ class LiveIntegrations:
     async def snapshot(self, incident):
         if not self.from_telemetry(incident):
             return await self.metrics.snapshot(incident)
+        connectors = list(self.connectors)
+        component = (incident.component or "").upper() if incident else ""
+        if component.startswith(("NA-", "NETAPP")):
+            connectors.append(StorageConnector())
+        elif component.startswith(("CP-", "FW-", "FIREWALL")):
+            connectors.append(GatewayConnector())
         async with self.telemetry.session() as reader:
             now = (await reader.call("servers_compare_writes")).as_of_s
             last = now // EVERY_S * EVERY_S
             first = max(0, last - EVERY_S * (SAMPLES - 1))
             moments = {}
             for at_s in range(first, last + 1, EVERY_S):
-                moments[at_s] = [await self.read(c, reader, at_s) for c in self.connectors]
+                moments[at_s] = [await self.read(c, reader, at_s) for c in connectors]
             run_id = reader.run_id
         samples = []
         for at_s, readings in moments.items():
@@ -58,7 +66,7 @@ class LiveIntegrations:
         marks = find_marks(samples)
         at_s = samples[-1].t_s if marks.impact_s is None else marks.impact_s
         chosen = moments[at_s]
-        connected = {device for c in self.connectors for device in c.source.devices}
+        connected = {device for c in connectors for device in c.source.devices}
         waiting = set(GATEWAYS + SWITCHES + SERVERS + STORAGE) - connected
         return Snapshot(
             mode="live",
@@ -97,10 +105,14 @@ def find_marks(samples: list[Sample]) -> Marks:
 
     def healthy(s):
         measured = s.probe_a_ms is not None and s.probe_b_ms is not None
-        return measured and not (slow(write(s)) or down(s) or errors(s))
+        return measured and not (slow(write(s)) or slow(s.volume_ms) or down(s) or errors(s))
 
     worst = max(samples, key=write)
-    impact = worst if slow(write(worst)) else next((s for s in samples if down(s)), None)
+    impact = (
+        worst
+        if slow(write(worst))
+        else next((s for s in samples if down(s) or slow(s.volume_ms)), None)
+    )
     baseline = samples[0] if healthy(samples[0]) else None
     if impact is None:
         return Marks(baseline_s=baseline and baseline.t_s)

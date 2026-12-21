@@ -140,8 +140,8 @@ async def read(
         return DeviceReading(component=input.component, connected=False, note=NOT_CONNECTED)
     if isinstance(input, SimulatorInput) and (
         not isinstance(found.data, dict)
-        or found.data.get("run_id") != context.snapshot.telemetry_run_id
-        or found.data.get("as_of_s") != arguments["at_s"]
+        or found.data.get("run_id", found.data.get("RunId")) != context.snapshot.telemetry_run_id
+        or found.data.get("as_of_s", found.data.get("AsOfS")) != arguments["at_s"]
     ):
         raise Unavailable("Cannot verify the simulation run and time. Try a smaller query.")
     return DeviceReading(
