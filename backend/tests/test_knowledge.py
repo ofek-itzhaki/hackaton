@@ -173,3 +173,64 @@ def test_embedding_failures_are_safe_to_show(cfg, answer, message):
     with pytest.raises(EmbeddingError, match=message) as failure:
         embeddings.embed(["text"])
     assert "secret-test-key" not in str(failure.value)
+
+
+def test_search_finds_a_section_by_meaning_alone(cfg):
+    def meaning(text):
+        return [1.0 if any(w in text for w in ("feline", "cat")) else 0.0, 0.1]
+
+    knowledge, _ = embedded(cfg)
+    knowledge.embeddings, _ = scripted_embeddings(cfg, vector=meaning)
+    for text in ("# Pets\n\nThe cat sleeps on SRV-01.", "# Noise\n\nFans spin on SRV-02."):
+        knowledge.embed(knowledge.upload("pets.md", "global", text).id)
+    [match] = knowledge.search(Search(query="feline"))
+    assert match.heading == "Pets"
+    assert match.excerpt == "The cat sleeps on SRV-01."
+
+
+def test_an_exact_identifier_outranks_sections_close_in_meaning(cfg):
+    knowledge, _ = embedded(cfg)
+    optics = "\n\n".join(f"## Optics {i}\n\noptics light transceiver optics" for i in range(12))
+    knowledge.embed(knowledge.upload("optics.md", "global", optics).id)
+    knowledge.embed(knowledge.upload("ports.md", "global", "# Ports\n\nSW-02 port log").id)
+    results = knowledge.search(Search(query="SW-02 optics"))
+    assert results[0].heading == "Ports"
+    assert len(results) == 5
+
+
+def test_search_reads_only_the_incident_and_shared_documents(cfg):
+    knowledge, _ = embedded(cfg)
+    for scope in ("global", "INC-0043", "INC-0045"):
+        added = knowledge.upload(scope + ".md", scope, "# Optics\n\nCheck the transceiver")
+        knowledge.embed(added.id)
+    found = {m.scope for m in knowledge.search(Search(query="transceiver", scope="INC-0045"))}
+    assert found == {"global", "INC-0045"}
+
+
+def test_a_deleted_document_is_never_returned(cfg):
+    knowledge, _ = embedded(cfg)
+    added = knowledge.upload("handoff.md", "global", HANDOFF)
+    knowledge.embed(added.id)
+    assert knowledge.search(Search(query="transceiver"))[0].id == added.id
+    knowledge.delete(added.id)
+    assert added.id not in {m.id for m in knowledge.search(Search(query="transceiver optics"))}
+
+
+def test_search_matches_words_when_the_embedding_service_fails(cfg):
+    knowledge, _ = embedded(cfg)
+    added = knowledge.upload("handoff.md", "global", HANDOFF)
+    knowledge.embed(added.id)
+    knowledge.embeddings, requests = scripted_embeddings(cfg, status=503)
+    [match] = knowledge.search(Search(query="transceiver"))
+    assert (match.id, match.heading) == (added.id, "Optics")
+    assert len(requests) == 1
+
+
+def test_search_without_a_key_sends_nothing(knowledge, cfg, monkeypatch):
+    def offline(*_args, **_kwargs):
+        raise AssertionError("No request without a key")
+
+    monkeypatch.setattr(Embeddings, "_request", offline)
+    knowledge.upload("handoff.md", "global", HANDOFF)
+    [match] = knowledge.search(Search(query="transceiver"))
+    assert match.heading == "Optics"

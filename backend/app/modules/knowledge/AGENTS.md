@@ -8,4 +8,7 @@ Read [the shared rules](../../../../AGENTS.md) first.
 - Label past incidents as history. They suggest what to check and do not prove a cause.
 - `history.json` is a starter document. The past incidents that the agent reads as a tool come from the stored reports and alerts, in `modules/agent`, not from here.
 - The runbook is in Hebrew. Search must find a word with a prefix, such as "לאופטיקה" for "אופטיקה".
-- Everything has to work on SQLite. Word search is enough for today, and vector search is out of scope.
+- Everything has to work on SQLite. Search returns sections: Markdown splits by headings, other files by paragraphs.
+- Search adds closeness in meaning to the word match. Vectors live in `sections.vector` and sqlite-vec measures them. A rare word such as SW-01 must still outrank sections that are only close in meaning.
+- Without `EMBEDDING_API_KEY`, or when the embedding service fails, documents are still stored and split, and search matches words only. `make demo` and the tests never call the service. Tests use `scripted_embeddings` from `tests/fakes.py`.
+- Embedding runs after the upload response, in `embedding.py`. A failure marks the document `failed` and never fails the upload.

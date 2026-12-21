@@ -8,6 +8,7 @@
 import json
 import re
 import zlib
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -96,8 +97,13 @@ def word_vector(text: str, size: int = 64) -> list[float]:
     return vector
 
 
-def scripted_embeddings(cfg: Settings, status: int = 200) -> tuple[Embeddings, list[dict]]:
-    """Embeddings with a key and no network. Any other `status` is how every request fails."""
+def scripted_embeddings(
+    cfg: Settings, status: int = 200, vector: Callable[[str], list[float]] = word_vector
+) -> tuple[Embeddings, list[dict]]:
+    """Embeddings with a key and no network. Any other `status` is how every request fails.
+
+    `vector` turns one text into its vector. By default texts that share words are close.
+    """
     requests = []
 
     def respond(request):
@@ -106,7 +112,7 @@ def scripted_embeddings(cfg: Settings, status: int = 200) -> tuple[Embeddings, l
         if status != 200:
             return httpx.Response(status, json={"error": {"message": "scripted failure"}})
         data = [
-            {"object": "embedding", "index": i, "embedding": word_vector(text)}
+            {"object": "embedding", "index": i, "embedding": vector(text)}
             for i, text in enumerate(body["input"])
         ]
         return httpx.Response(200, json={"object": "list", "data": data})

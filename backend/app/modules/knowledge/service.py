@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 from pathlib import Path
 from uuid import uuid4
 
 import sqlite_vec
-from sqlalchemy import Connection, Engine, delete, func, insert, select, update
+from sqlalchemy import Connection, Engine, case, delete, func, insert, select, update
 
 from app.contracts.knowledge import Document, KnowledgeProvider, Match, Search
 from app.core.config import Settings
@@ -19,6 +20,8 @@ HEADING = re.compile(r"^#{1,6}\s+(.+?)[\s#]*$")
 FENCE = ("```", "~~~")
 # The start of a section is what it is embedded by. Keeps a request within the model's input.
 EMBEDDED_CHARS = 6000
+# How much closeness in meaning counts next to the words. A rare word is worth about 2 to 4.
+VECTOR_WEIGHT = 2.0
 
 
 def split(name: str, text: str) -> list[tuple[str | None, str]]:
@@ -69,9 +72,10 @@ def _words(text: str) -> set[str]:
 
 
 class KnowledgeService:
-    def __init__(self, db: Engine, embeddings: Embeddings):
+    def __init__(self, db: Engine, embeddings: Embeddings, max_distance: float):
         self.db = db
         self.embeddings = embeddings
+        self.max_distance = max_distance
 
     def seed(self) -> None:
         with self.db.begin() as conn:
@@ -171,36 +175,64 @@ class KnowledgeService:
             )
 
     def search(self, query: Search) -> list[Match]:
+        """Ranks sections by their rare words plus their closeness in meaning to the query.
+
+        A rare word such as SW-01 outweighs closeness, so an exact identifier is still found.
+        Without vectors the ranking is by words alone.
+        """
         terms = _words(query.query)
         if not terms:
             return []
-        results = []
+        columns = [
+            documents.c.id,
+            documents.c.name,
+            documents.c.scope,
+            func.length(documents.c.content).label("size"),
+            SECTION_COUNT,
+            documents.c.embedding,
+            sections.c.id.label("section"),
+            sections.c.heading,
+            sections.c.content,
+        ]
+        if meaning := self._query_vector(query.query):
+            close = sections.c.vector.is_not(None) & (
+                func.vec_length(sections.c.vector) == func.vec_length(meaning)
+            )
+            distance = func.vec_distance_cosine(sections.c.vector, meaning)
+            columns.append(case((close, distance)).label("distance"))
         with self.db.connect() as c:
             rows = c.execute(
-                select(
-                    documents.c.id,
-                    documents.c.name,
-                    documents.c.scope,
-                    func.length(documents.c.content).label("size"),
-                    SECTION_COUNT,
-                    documents.c.embedding,
-                    sections.c.id.label("section"),
-                    sections.c.heading,
-                    sections.c.content,
-                )
+                select(*columns)
                 .join(sections, sections.c.document_id == documents.c.id)
                 .where(documents.c.scope.in_(["global", query.scope]))
                 .order_by(documents.c.name, sections.c.position)
             ).mappings()
-            for r in rows:
-                found = terms & _words(f"{r['heading'] or ''}\n{r['content']}")
-                if not found:
-                    continue
-                body = r["content"]
-                start = max(0, body.casefold().find(sorted(found)[0]) - 70)
-                results.append((len(found), Match(**r, excerpt=body[start : start + 480])))
+            rows = [(r, terms & _words(f"{r['heading'] or ''}\n{r['content']}")) for r in rows]
+        # How many sections hold each word. A word in few of them says more.
+        held = {t: sum(t in found for _, found in rows) for t in terms}
+        results = []
+        for r, found in rows:
+            score = sum(math.log(1 + len(rows) / held[t]) for t in found)
+            distance = r.get("distance")
+            if distance is not None and distance <= self.max_distance:
+                score += VECTOR_WEIGHT * (1 - distance)
+            if not score:
+                continue
+            body = r["content"]
+            start = max(0, body.casefold().find(sorted(found)[0]) - 70) if found else 0
+            results.append((score, Match(**r, excerpt=body[start : start + 480])))
         return [m for _, m in sorted(results, key=lambda item: -item[0])[:5]]
+
+    def _query_vector(self, text: str) -> bytes | None:
+        # sqlite-vec measures the distance, so vectors rank only on SQLite.
+        if not self.embeddings.configured or self.db.dialect.name != "sqlite":
+            return None
+        try:
+            return sqlite_vec.serialize_float32(self.embeddings.embed([text])[0])
+        except EmbeddingError:
+            logging.warning("Searching by words only", exc_info=True)
+            return None
 
 
 def build(*, settings: Settings, db: Engine, embeddings: Embeddings) -> KnowledgeProvider:
-    return KnowledgeService(db, embeddings)
+    return KnowledgeService(db, embeddings, settings.embedding_max_distance)
