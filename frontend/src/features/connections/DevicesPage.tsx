@@ -27,6 +27,7 @@ const kinds: Record<Kind, string> = {
   checkpoint_firewall: "Check Point firewall",
   checkpoint_management: "Check Point management",
   dell_server: "Dell server",
+  cisco_server: "Cisco server",
   netapp_storage: "NetApp storage",
   cisco_switch: "Cisco switch",
 };

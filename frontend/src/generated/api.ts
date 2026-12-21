@@ -582,7 +582,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "netapp_storage" | "cisco_switch";
+            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "cisco_server" | "netapp_storage" | "cisco_switch";
         };
         /** Connection */
         Connection: {
@@ -592,7 +592,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "netapp_storage" | "cisco_switch";
+            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "cisco_server" | "netapp_storage" | "cisco_switch";
             /** Token Set */
             token_set: boolean;
             /** Url */
@@ -869,7 +869,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "netapp_storage" | "cisco_switch";
+            kind: "checkpoint_firewall" | "checkpoint_management" | "dell_server" | "cisco_server" | "netapp_storage" | "cisco_switch";
             /**
              * Token
              * Format: password
