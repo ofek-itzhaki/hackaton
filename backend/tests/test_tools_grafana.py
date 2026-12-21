@@ -47,6 +47,18 @@ def test_site_connections(cfg: Settings) -> None:
 
 
 @pytest.mark.anyio
+async def test_grafana_without_mcp_is_not_measured(cfg: Settings) -> None:
+    """A Grafana saved only for alerts and logs gives the model nothing to read."""
+    with TestClient(create_app(cfg)) as client:
+        saved = client.put(URL, json={"url": "http://10.0.0.5:3000", "mcp_url": ""})
+        assert saved.status_code == 200 and saved.json()["mcp_url"] is None
+        provider = client.app.state.services.connections
+        assert await provider.read_monitoring("DC-01", "logs", {}) is None
+        checked = client.post(URL + "/check")
+        assert checked.status_code == 503 and "MCP server URL" in checked.json()["detail"]
+
+
+@pytest.mark.anyio
 async def test_unsupported_tools_and_invalid_token(cfg: Settings) -> None:
     async with device_server("expected") as (devices, called):
         with TestClient(create_app(cfg)) as client:

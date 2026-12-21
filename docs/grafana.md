@@ -4,11 +4,11 @@
 
 1. Run `uv run alembic upgrade head` in `backend/`. Use a stable `CONNECTION_KEY` in the root `.env` when storing a bearer token. Restart the backend after changing settings.
 2. Run the [Grafana MCP server](https://github.com/grafana/mcp-grafana) in Streamable HTTP mode with read-only Grafana permissions. Scope the server credentials and data sources to the intended datacenter. The server itself needs access to Grafana.
-3. In **Devices → Monitoring**, choose **Connect** for the datacenter. Enter the browser URL of Grafana and the MCP endpoint accessible from Relay, for example `https://mcp.example.org/mcp`. The optional token authenticates Relay to MCP. It is distinct from the Grafana polling token. Use TLS for remote connections. Only give trusted operators access to the connection settings.
+3. In **Devices → Monitoring**, choose **Connect** for the datacenter. Enter the URL of Grafana and the MCP endpoint accessible from Relay, for example `https://mcp.example.org/mcp`. The MCP endpoint is optional: without it Relay still polls alerts and logs, and Atlas reads nothing from Grafana. The optional token authenticates Relay to MCP. It is distinct from the Grafana polling token. Use TLS for remote connections. Only give trusted operators access to the connection settings.
 4. Supply the Loki, Prometheus-compatible Mimir and Tempo data source UIDs if the server cannot choose a default. Save, then use **Test connection** to list supported read-only tools. This checks the MCP catalog. It does not test individual data source permissions.
 5. With `AGENT_ENGINE=llm` and the investigation model configured, open an incident with a component or service and start a review. Atlas may choose any available signal. The offline rules engine does not call MCP.
 
-Each datacenter has one Grafana endpoint. The browser URL is a link for the operator. Only the MCP endpoint receives tool requests. The three fixed queries use the ten minutes ending at the live impact sample or the incident opening when that sample is unavailable. The model can request 1–30 minutes.
+Each datacenter has one Grafana endpoint. Relay polls the Grafana URL for alerts and logs. Only the MCP endpoint receives tool requests. The three fixed queries use the ten minutes ending at the live impact sample or the incident opening when that sample is unavailable. The model can request 1–30 minutes.
 
 | Signal | Read-only MCP tool | Expected instrumentation |
 |---|---|---|
@@ -26,9 +26,9 @@ This integration reads annotations only. A Grafana installation that stores its 
 
 ## Enable polling
 
-1. Set `GRAFANA_URL=http://127.0.0.1:3000` in the repository's local `.env` for a Grafana instance on the backend host. Use HTTPS and a read-only `GRAFANA_TOKEN` when authenticating remotely. Keep secrets out of labels and version control.
-2. Run `uv run alembic upgrade head` from `backend/` against the target database before restarting Relay. Use one polling worker per database.
-3. Run `make dev` at the repository root. The default `GRAFANA_POLL_SECONDS=10` sets the wait between reads. Leave the URL unset to disable polling. The offline demo disables it explicitly. Use `make demo` for synthetic `make alert` scenarios without incident IDs.
+1. Run `uv run alembic upgrade head` from `backend/` against the target database, then `make dev` at the repository root. Use one polling worker per database.
+2. In **Devices → Monitoring**, choose **Connect** for the datacenter and enter its Grafana URL, for example `http://10.0.70.34:3000`. Relay reads it from the next poll, without a restart. Datacenters that share one Grafana poll it once. Disconnect every datacenter to stop polling.
+3. Use HTTPS and a read-only `GRAFANA_TOKEN` in `.env` when Grafana requires authentication. The token in the form is for MCP only. The default `GRAFANA_POLL_SECONDS=10` sets the wait between reads. `GRAFANA_POLLING=false` disables polling; the offline demo sets it. Use `make demo` for synthetic `make alert` scenarios without incident IDs.
 4. Inspect `GET /api/alerts` and select **Investigation menu → Alerts** in a case. While polling is enabled the manual webhook accepts only demo deliveries with explicit incident IDs.
 
 ## What is stored
@@ -42,7 +42,7 @@ Set the rule labels `project=relay`, `component` and `severity`. The component m
 ## Classify simulator log events
 
 1. Run the database upgrade above before starting Relay. Use one polling worker per database.
-2. Set `LOKI_DATASOURCE_UID=loki` in the backend's environment alongside `GRAFANA_URL`. The Grafana identity needs query access to that datasource. Leave the UID unset to disable this pipeline.
+2. In **Devices → Monitoring**, open **Data source UIDs** and set **Loki** to the simulator's data source, for example `loki`. The Grafana identity needs query access to that datasource. Leave the UID empty to disable this pipeline.
 3. To send selected simulator fields to TypeSafe System One, set `CLASSIFY_LOG_EVENTS=true` and supply `JEV_API_KEY` via the local environment. Restart the backend. The same key also enables existing alert matching independently of this switch.
 4. Start a network simulation. Open [stored events](http://127.0.0.1:8010/api/log-events) and filter with `?telemetry_run_id=<simulator run ID>&limit=100`. The API serves up to 500 rows, newest first. Reading it makes no external requests.
 
@@ -52,7 +52,7 @@ The backend queries the Grafana datasource proxy for the simulator dashboard's s
 
 ## Follow a log event into an incident
 
-With `GRAFANA_URL`, `LOKI_DATASOURCE_UID` and classification (step 3 above) enabled, the backend also delivers classified faults and recoveries, including existing records, through the incident matcher. It delivers up to 25 events per `GRAFANA_POLL_SECONDS`, oldest first. As with Grafana alerts, the event's component must match an ID in `backend/app/data/topology.json` to join a case. Open Events on the incident or check `incident_id` in `GET /api/log-events`. The log ID is also the delivery ID in `GET /api/alerts`. The classification confidence is independent of the incident match score.
+With a Grafana and Loki UID in Devices → Monitoring and classification (step 3 above) enabled, the backend also delivers classified faults and recoveries, including existing records, through the incident matcher. It delivers up to 25 events per `GRAFANA_POLL_SECONDS`, oldest first. As with Grafana alerts, the event's component must match an ID in `backend/app/data/topology.json` to join a case. Open Events on the incident or check `incident_id` in `GET /api/log-events`. The log ID is also the delivery ID in `GET /api/alerts`. The classification confidence is independent of the incident match score.
 
 A down port, down or failed state, or explicit critical, emergency or alert severity maps to critical. Other fault signals map to warning. The existing severity setting controls which unmatched faults open a case and start an investigation. Warnings can join an open case or wait for a related critical delivery. Informational `other` records stay in the log. A recovery updates the matching signal within its simulator run and leaves incident closure to the operator.
 

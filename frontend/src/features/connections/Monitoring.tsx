@@ -46,8 +46,10 @@ export function Monitoring() {
       <header className="flex flex-col gap-2">
         <h2 className="font-display text-lg font-semibold">Grafana LGTM</h2>
         <p className="text-base text-muted-foreground">
-          Connect a Grafana MCP server for each datacenter. Atlas can read Loki
-          logs, Mimir metrics and Tempo traces around the time of an incident.
+          Relay reads alert history from the Grafana of each datacenter, and
+          simulator logs from its Loki data source. Add a Grafana MCP server to
+          let Atlas also query logs, metrics and traces during an
+          investigation.
         </p>
         <p className="text-sm text-muted-foreground">
           {servers.data.length} of {sites.data.length} configured
@@ -100,7 +102,7 @@ function MonitoringRow({
                 ? "Check failed"
                 : check.data?.length
                   ? "Connected"
-                  : "Configured"}
+                  : "Polling alerts"}
           </Badge>
         </div>
         <span className="text-xs text-muted-foreground">
@@ -119,9 +121,10 @@ function MonitoringRow({
             </a>
             <span
               className="truncate font-mono text-xs text-muted-foreground"
-              title={server.mcp_url}
+              title={server.mcp_url ?? undefined}
             >
-              {server.mcp_url}
+              {server.mcp_url ?? "No MCP server · Atlas does not query Grafana"}
+              {server.loki_uid && " · Loki " + server.loki_uid}
             </span>
           </>
         )}
@@ -139,7 +142,7 @@ function MonitoringRow({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        {server && (
+        {server?.mcp_url && (
           <Button
             variant="ghost"
             size="sm"
@@ -168,7 +171,7 @@ function MonitoringRow({
                 confirm(
                   "Disconnect Grafana from " +
                     site +
-                    "? Atlas will lose access to its monitoring data.",
+                    "? Relay stops reading its alerts and Atlas loses access to its monitoring data.",
                 )
               ) {
                 check.reset();
@@ -217,7 +220,7 @@ function MonitoringForm({ site, server, done }: Props & { done: () => void }) {
               site,
               body: {
                 url: value("url"),
-                mcp_url: value("mcp_url"),
+                mcp_url: value("mcp_url") || null,
                 token: value("token") || null,
                 loki_uid: value("loki_uid") || null,
                 prometheus_uid: value("prometheus_uid") || null,
@@ -233,8 +236,8 @@ function MonitoringForm({ site, server, done }: Props & { done: () => void }) {
             {server ? "Edit" : "Connect"} Grafana · {site}
           </DialogTitle>
           <DialogDescription>
-            Use the Grafana address you open in your browser and the Streamable
-            HTTP endpoint Atlas can reach.
+            Relay polls this Grafana for alert history from the backend. The
+            MCP server is optional.
           </DialogDescription>
         </DialogHeader>
         <Field>
@@ -250,16 +253,20 @@ function MonitoringForm({ site, server, done }: Props & { done: () => void }) {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="grafana-mcp">MCP server URL</FieldLabel>
+          <FieldLabel htmlFor="grafana-mcp">
+            MCP server URL (optional)
+          </FieldLabel>
           <Input
             id="grafana-mcp"
             type="url"
             name="mcp_url"
-            required
             maxLength={2000}
             placeholder="https://mcp.example.com/mcp"
-            defaultValue={server?.mcp_url}
+            defaultValue={server?.mcp_url ?? ""}
           />
+          <FieldDescription>
+            The Streamable HTTP endpoint Atlas uses to query Grafana.
+          </FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="grafana-token">
@@ -285,7 +292,8 @@ function MonitoringForm({ site, server, done }: Props & { done: () => void }) {
             Data source UIDs (optional)
           </summary>
           <p className="my-2 text-xs text-muted-foreground">
-            Leave blank to use the default data source for each signal.
+            The Loki UID also turns on simulator log polling. Leave blank to use
+            the default data source for each signal.
           </p>
           <div className="grid gap-3">
             {sources.map(([field, label]) => (
