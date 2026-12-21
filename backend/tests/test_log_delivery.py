@@ -136,6 +136,20 @@ async def test_lab_alert_and_log_share_a_case_only_within_one_run(cfg):
         assert len(repo.alerts(new.incident_id)) == 2
 
 
+def test_late_recovery_shows_why_it_joined_in_events(cfg):
+    at = datetime.now(UTC)
+    with TestClient(create_app(cfg)) as api:
+        ((run, _),) = api.app.state.services.incidents.receive([critical(at)])
+        add(api, "back", "recovery", at + timedelta(seconds=10))
+        drain(api)
+        add(api, "opening", "network", at + timedelta(seconds=1))
+        drain(api)
+        rows = api.get("/api/alerts", params={"incident_id": run.incident_id}).json()
+        (back,) = [r for r in rows if r["id"] == "back"]
+        assert back["status"] == "resolved"
+        assert back["confidence"] == 1.0 and back["reason"]
+
+
 @pytest.mark.anyio
 async def test_polling_delivers_classified_events_to_incident_events(cfg):
     """With Grafana and Loki configured, the running server delivers on its own."""

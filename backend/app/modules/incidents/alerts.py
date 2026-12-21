@@ -9,6 +9,9 @@ from app.contracts.incidents import Alert, ClassifiedAlert, IncidentAlert, Polle
 from app.core.errors import InvalidInput, NotFound
 from app.modules.incidents.models import alerts, incidents
 
+# Why a classified recovery joins the incident of the fault it ends.
+RECOVERY = "Recovery of the same signal"
+
 
 def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | None, bool]:
     source = alert if isinstance(alert, PolledAlert) else None
@@ -69,9 +72,7 @@ def store_alert(c: Connection, alert: Alert, now: datetime) -> tuple[str, str | 
             component=alert.labels.get("component"),
             severity=alert.labels.get("severity"),
             confidence=1.0 if log and alert.status == "resolved" and incident_id else None,
-            reason="Recovery of the same signal"
-            if log and alert.status == "resolved" and incident_id
-            else None,
+            reason=RECOVERY if log and alert.status == "resolved" and incident_id else None,
         )
     )
     return key, incident_id, True
@@ -96,7 +97,8 @@ def link_recovery(c: Connection, alert: ClassifiedAlert, incident_id: str | None
     )
     if later:
         query = query.where(alerts.c.changed_at < later)
-    c.execute(query.values(starts_at=alert.startsAt, incident_id=incident_id))
+    joined = dict(confidence=1.0, reason=RECOVERY) if incident_id else {}
+    c.execute(query.values(starts_at=alert.startsAt, incident_id=incident_id, **joined))
 
 
 def current_alerts(c: Connection, incident_id: str) -> list[IncidentAlert]:
