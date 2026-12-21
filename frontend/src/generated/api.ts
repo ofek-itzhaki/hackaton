@@ -816,6 +816,17 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Health */
+        Health: {
+            /** Agent Engine */
+            agent_engine: string;
+            /** Demo */
+            demo: boolean;
+            /** Measurements */
+            measurements: string;
+            /** Status */
+            status: string;
+        };
         /** Incident */
         Incident: {
             /** Alert Count */
@@ -1604,9 +1615,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["Health"];
                 };
             };
         };

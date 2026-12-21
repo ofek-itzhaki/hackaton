@@ -522,6 +522,34 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Health": {
+        "properties": {
+          "agent_engine": {
+            "title": "Agent Engine",
+            "type": "string"
+          },
+          "demo": {
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "measurements": {
+            "title": "Measurements",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "measurements",
+          "agent_engine",
+          "demo"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
       "Incident": {
         "properties": {
           "alert_count": {
@@ -2597,11 +2625,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Health Api Health Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Health"
                 }
               }
             },

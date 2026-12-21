@@ -43,6 +43,7 @@ def test_without_the_demo_the_server_is_live_and_empty(live: Settings) -> None:
     with TestClient(create_app(live)) as client:
         health = client.get("/api/health").json()
         assert (health["measurements"], health["agent_engine"]) == ("live", "llm")
+        assert health["demo"] is False
         assert client.get("/api/incidents").json() == []
         assert client.get("/api/incidents/INC-0043").status_code == 404
 
@@ -98,6 +99,7 @@ def test_without_the_demo_polling_refuses_every_manual_alert(live: Settings) -> 
 def test_the_demo_has_its_examples_and_explicit_alerts(cfg: Settings) -> None:
     assert cfg.demo and (cfg.measurements, cfg.agent_engine) == ("recorded", "rules")
     with TestClient(create_app(cfg)) as client:
+        assert client.get("/api/health").json()["demo"] is True
         ids = {case["id"] for case in client.get("/api/incidents").json()}
         assert set(EXAMPLES) <= ids
         named = alert("Gateway down", "CP-02", incident_id="INC-0045")

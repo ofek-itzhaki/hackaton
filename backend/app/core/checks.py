@@ -7,6 +7,14 @@ from app.core.config import Settings
 from app.core.errors import Unavailable
 
 
+class Health(BaseModel):
+    status: str
+    measurements: str
+    agent_engine: str
+    # True only with DEMO=true. The web app offers demo-only controls then.
+    demo: bool
+
+
 class Check(BaseModel):
     name: str
     # False when the current modes do not use it.

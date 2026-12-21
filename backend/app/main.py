@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.core.checks import Check, run_checks
+from app.core.checks import Check, Health, run_checks
 from app.core.config import Settings
 from app.core.database import database, metadata
 from app.core.dependencies import build_services
@@ -57,12 +57,13 @@ def create_app(settings: Settings | None = None):
         api.include_router(module.router, prefix="/api")
 
     @api.get("/api/health")
-    def health() -> dict[str, str]:
-        return {
-            "status": "ok",
-            "measurements": cfg.measurements,
-            "agent_engine": cfg.agent_engine,
-        }
+    def health() -> Health:
+        return Health(
+            status="ok",
+            measurements=cfg.measurements,
+            agent_engine=cfg.agent_engine,
+            demo=cfg.demo,
+        )
 
     @api.get("/api/readiness")
     async def readiness(request: Request) -> list[Check]:
