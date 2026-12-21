@@ -1,27 +1,16 @@
 """The past-incident tools: list_past_incidents and read_past_incident."""
 
 import pytest
+from fakes import call_tool as call
+from fakes import tool_context as context_of
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
 from app.core.errors import InvalidInput, NotFound
 from app.main import create_app
-from app.modules.agent.tools import ToolContext, registry
 from app.modules.incidents.models import incidents
 
 pytestmark = pytest.mark.anyio
-
-
-async def call(context: ToolContext, name: str, **arguments):
-    tool = registry.tools[name]
-    return await tool.run(context, tool.input(**arguments))
-
-
-async def context_of(client, incident_id: str) -> ToolContext:
-    deps = client.app.state.services
-    case = deps.incidents.get(incident_id)
-    snapshot = await deps.integrations.snapshot(case)
-    return ToolContext(case, snapshot, deps.knowledge, deps.incidents, deps.archive)
 
 
 async def test_lists_earlier_incidents_of_the_same_datacenter_with_their_report(cfg):

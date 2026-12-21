@@ -57,15 +57,16 @@
 | `health_summary`, ‏`checkpoint_get_sync`, ‏`checkpoint_get_denies` | מדידות | שערים | האם שער נפל או יצא מסנכרון | קיים בשרת המדידות |
 | `get_nd_fabric_network_analytics`, ‏`get_nd_unified_topology`, ‏`cisco_get_transceiver`, ‏`get_cpu_information` | מדידות | רשת ושרתים | האם העיכוב ברשת או בשרת | קיים בשרת המדידות |
 | `get_volume_performance`, ‏`get_lifs`, ‏`get_network_ports`, ‏`get_lldp_neighbors` | מדידות | אחסון | האם האחסון איטי | קיים בשרת המדידות |
-| `list_incident_alerts` | אירועים | השפעה | אילו אירועים שויכו לתקרית, ובאיזה ביטחון | מתוכנן |
-| `list_recent_alerts` | אירועים | השפעה | אילו אירועים בחומרה נמוכה הגיעו בשעה האחרונה ולא פתחו תקרית | מתוכנן |
-| `read_samples` | המדידות השמורות | השפעה | מה נמדד לפני התקלה, בזמן התקלה ואחריה | מתוכנן |
-| `neighbors_of_component` | מיפוי השירותים | רשת ושרתים | למה רכיב מחובר, ומה מקור הקישור | מתוכנן |
-| `path_of_service` | מיפוי השירותים | השפעה | דרך אילו רכיבים עובר שירות | מתוכנן |
-| `search_documents` | Knowledge | החלטה | מה כתוב בנוהל ובמסמכים של התקרית | מתוכנן |
-| `read_document_section` | Knowledge | החלטה | סעיף שלם מנוהל, כדי לצטט אותו | מתוכנן |
+| `list_incident_alerts` | אירועים | השפעה | אילו אירועים שויכו לתקרית, ובאיזה ביטחון | נכתב, `tools/alerts.py` |
+| `list_recent_alerts` | אירועים | השפעה | אילו אירועים בחומרה נמוכה הגיעו בשעה האחרונה ולא פתחו תקרית | נכתב, `tools/alerts.py` |
+| `read_samples` | המדידות השמורות | השפעה | מה נמדד לפני התקלה, בזמן התקלה ואחריה | נכתב, `tools/measurements.py` |
+| `neighbors_of_component` | מיפוי השירותים | רשת ושרתים | למה רכיב מחובר, ומה מקור הקישור | נכתב, `tools/mapping.py` |
+| `path_of_service` | מיפוי השירותים | השפעה | דרך אילו רכיבים עובר שירות | נכתב, `tools/mapping.py` |
+| `search_documents` | Knowledge | החלטה | מה כתוב בנוהל ובמסמכים של התקרית | נכתב, `tools/documents.py` |
+| `read_document_section` | Knowledge | החלטה | סעיף שלם מנוהל, כדי לצטט אותו | נכתב, `tools/documents.py` |
 | `list_past_incidents` | תקריות ודוחות | החלטה | אילו תקריות קודמות באותו אתר נגעו ברכיב או בשירות | נכתב, `tools/history.py` |
 | `read_past_incident` | תקריות ודוחות | החלטה | מה נבדק בתקרית עבר, ומה אדם אישר כסיבה | נכתב, `tools/history.py` |
+| `read_current_report` | תקריות ודוחות | החלטה | מה חקירה קודמת של התקרית הזאת כבר מצאה, כדי לא לחזור על בדיקות | נכתב, `tools/reports.py` |
 
 כללים לכל כלי:
 
@@ -109,7 +110,7 @@
 | הגבלת כלי המדידות לרגע התקלה | עובד | `telemetry_tools` ב־`core/llm.py` |
 | הודעה למודל בין בדיקות | עובד, עם בדיקה | `llm.run(steer=...)` |
 | רישום כלים מקומיים והפיכתם לכלי מודל | עובד, עם בדיקות | `modules/agent/tools/`, ‏`read_tool` ב־`core/llm.py` |
-| הכלים המקומיים עצמם | תקריות עבר נכתבו, השאר לא | `modules/agent/tools/<source>.py` |
+| הכלים המקומיים עצמם | נכתבו, עם בדיקות | `modules/agent/tools/<source>.py` |
 | החוקר: הנחיה, רשימות מותרות, דיווח למסך | לא נכתב | `modules/agent/investigator.py` |
 | הפיכת הטיוטה לדוח | לא נכתב | `modules/agent/reporting.py` |
 | רשימת האירועים שהמודל קורא ומקבל כ־steer | חוזה מוכן | `AlertLog` ב־`contracts/incidents.py` |

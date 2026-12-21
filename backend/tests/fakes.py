@@ -22,6 +22,7 @@ from app.core.config import Settings
 from app.core.embeddings import Embeddings
 from app.core.llm import LLM
 from app.core.telemetry import Telemetry
+from app.modules.agent.tools import ToolContext, registry
 
 RECORDING = json.loads((Path(__file__).parent / "fixtures/telemetry.json").read_text())
 
@@ -119,3 +120,19 @@ def scripted_embeddings(
 
     cfg = cfg.model_copy(update={"embedding_api_key": _TEST_KEY})
     return Embeddings(cfg, transport=httpx.MockTransport(respond)), requests
+
+
+async def tool_context(client, incident_id: str, alerts=None):
+    """What a read tool may see, for one incident of a running test app."""
+    deps = client.app.state.services
+    case = deps.incidents.get(incident_id)
+    snapshot = await deps.integrations.snapshot(case)
+    return ToolContext(
+        case, snapshot, deps.knowledge, deps.incidents, deps.archive, alerts, deps.topology
+    )
+
+
+async def call_tool(context, name: str, **arguments):
+    """Runs a registered read tool as the model would, with validated input."""
+    tool = registry.tools[name]
+    return await tool.run(context, tool.input(**arguments))

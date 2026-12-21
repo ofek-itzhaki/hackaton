@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from app.contracts.incidents import AlertLog, Incident, IncidentProvider
 from app.contracts.integrations import Snapshot
 from app.contracts.knowledge import KnowledgeProvider
+from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
 from app.core.llm import read_tool
 
@@ -46,6 +47,7 @@ class ToolContext:
     archive: Archive
     # None until the alert log is written.
     alerts: AlertLog | None = None
+    topology: TopologyProvider | None = None
 
 
 @dataclass(frozen=True)
@@ -126,5 +128,5 @@ tool = registry.tool
 
 # Import the tool files here, so that they register. They import `tool` from this file, so they
 # are loaded after it exists.
-for _source in ("history",):
+for _source in ("alerts", "documents", "history", "mapping", "measurements", "reports"):
     importlib.import_module(f"{__name__}.{_source}")
