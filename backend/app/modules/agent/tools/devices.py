@@ -16,6 +16,10 @@ A vendor function is one read tool of that server, exposed to the model:
 - The model names a component and the function's arguments, never a URL, a token or a tool
   of the server. The fields of the input, except `component`, are sent as the tool's
   arguments under the same names.
+- When one MCP server serves every component of its vendor, the vendor sets
+  `component_argument` to the tool's argument that names the component, such as server_id.
+  Relay fills it from `component`, so the model cannot read one component under the name of
+  another.
 - Only the tools listed in a vendor file can be called. A tool the server marks as writing is
   refused. A tool the server does not annotate is refused unless the function sets
   `trust_unannotated=True`, after a person checked that it only reads.
@@ -63,6 +67,8 @@ class Vendor:
     kind: DeviceKind
     # The station of the map that shows progress while its tools run, 0 to 4.
     station: int
+    # The tool argument that names the component, when one MCP server serves several.
+    component_argument: str | None = None
 
     def function(
         self,
@@ -81,10 +87,12 @@ class Vendor:
         """
         if not (isinstance(input, type) and issubclass(input, DeviceInput)):
             raise ValueError(f"Tool {name}: the input extends DeviceInput")
-        kind = self.kind
+        if self.component_argument in input.model_fields:
+            raise ValueError(f"Tool {name}: {self.component_argument} is filled by Relay")
+        kind, named = self.kind, self.component_argument
 
         async def run(context: ToolContext, input: DeviceInput) -> DeviceReading:
-            return await read(context, kind, mcp_tool, input, trust_unannotated)
+            return await read(context, kind, mcp_tool, input, trust_unannotated, named)
 
         run.__doc__ = description
         tools.tool(name=name, station=self.station, input=input)(run)
@@ -96,8 +104,11 @@ async def read(
     mcp_tool: str,
     input: DeviceInput,
     trust_unannotated: bool,
+    component_argument: str | None = None,
 ) -> DeviceReading:
     arguments = input.model_dump(exclude={"component"}, exclude_none=True)
+    if component_argument:
+        arguments[component_argument] = input.component
     found = None
     if context.connections is not None:
         found = await context.connections.read(

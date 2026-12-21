@@ -155,9 +155,9 @@ async def test_the_dell_functions_read_their_tools_at_the_time_of_the_fault(cfg)
 
     def tool(name: str):
         @server.tool(name=name, annotations=read)
-        def answer(at_s: int | None = None, limit: int | None = None) -> dict:
-            # One MCP server serves one Dell server, so Relay does not send the component.
-            asked: dict = {"at_s": at_s}
+        def answer(server_id: str, at_s: int | None = None, limit: int | None = None) -> dict:
+            # One MCP server serves every Dell server, so Relay names the one to read.
+            asked: dict = {"server_id": server_id, "at_s": at_s}
             if limit is not None:
                 asked["limit"] = limit
             called.append((name, asked))
@@ -186,4 +186,19 @@ async def test_the_dell_functions_read_their_tools_at_the_time_of_the_fault(cfg)
         "get_changes",
     ]
     assert all(asked["at_s"] == 120 for _, asked in called)
+    assert all(asked["server_id"] == "SRV-01" for _, asked in called)
     assert called[-1][1]["limit"] == 5
+
+
+def test_a_vendor_fills_the_component_argument_and_the_model_cannot():
+    class NamesTheServer(DeviceInput):
+        server_id: str = Field(description="The server, such as SRV-01", max_length=40)
+
+    with pytest.raises(ValueError, match="server_id is filled by Relay"):
+        Vendor(kind="dell_server", station=2, component_argument="server_id").function(
+            name="server_read_status",
+            mcp_tool="get_system",
+            input=NamesTheServer,  # the model would name the server twice, on purpose
+            description="Returns whether a server is up. Use it in tests only.",
+            tools=Registry(),
+        )
