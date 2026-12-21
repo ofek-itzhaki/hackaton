@@ -17,6 +17,7 @@ from app.contracts.connections import (
     DeviceResult,
     Discovered,
     Discovery,
+    GrafanaSource,
     MonitoringServer,
     NewConnection,
     NewMonitoringServer,
@@ -56,6 +57,9 @@ class ConnectionService:
     def save_monitoring(self, site: str, new: NewMonitoringServer) -> MonitoringServer:
         values = new.model_dump(exclude={"token"})
         for field in ("url", "mcp_url"):
+            if field == "mcp_url" and not (values[field] or "").strip():
+                values[field] = None
+                continue
             value = _checked_url(values[field])
             if urlsplit(value).query or "@" in urlsplit(value).netloc:
                 raise InvalidInput("Use a plain URL without query parameters or credentials")
@@ -72,6 +76,10 @@ class ConnectionService:
     def remove_monitoring(self, site: str) -> None:
         with self.db.begin() as c:
             c.execute(delete(monitoring_servers).where(monitoring_servers.c.datacenter_id == site))
+
+    def grafana_sources(self) -> list[GrafanaSource]:
+        found = {(s.url.rstrip("/"), s.loki_uid) for s in self.monitoring()}
+        return [GrafanaSource(url=url, loki_uid=uid) for url, uid in sorted(found, key=str)]
 
     def _monitor(self, site: str) -> tuple[MonitoringServer, str] | None:
         with self.db.connect() as c:
@@ -92,6 +100,10 @@ class ConnectionService:
         if not found:
             raise NotFound(site)
         server, token = found
+        if not server.mcp_url:
+            raise Unavailable(
+                "Grafana alerts and logs are read. Add an MCP server URL to let Atlas query it"
+            )
         available = await self.devices.available(server.mcp_url, token)
         return [signal for signal, (name, _) in READS.items() if name in available]
 
@@ -102,6 +114,8 @@ class ConnectionService:
         if not found:
             return None
         server, token = found
+        if not server.mcp_url:
+            return None
         name, field = READS[signal]
         uid = getattr(server, field)
         if uid:

@@ -966,7 +966,7 @@ export interface components {
             /** Loki Uid */
             loki_uid?: string | null;
             /** Mcp Url */
-            mcp_url: string;
+            mcp_url?: string | null;
             /** Prometheus Uid */
             prometheus_uid?: string | null;
             /** Tempo Uid */
@@ -996,7 +996,7 @@ export interface components {
             /** Loki Uid */
             loki_uid?: string | null;
             /** Mcp Url */
-            mcp_url: string;
+            mcp_url?: string | null;
             /** Prometheus Uid */
             prometheus_uid?: string | null;
             /** Tempo Uid */

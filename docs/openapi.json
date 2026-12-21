@@ -1045,8 +1045,15 @@
             "title": "Loki Uid"
           },
           "mcp_url": {
-            "title": "Mcp Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Url"
           },
           "prometheus_uid": {
             "anyOf": [
@@ -1083,7 +1090,6 @@
         },
         "required": [
           "url",
-          "mcp_url",
           "datacenter_id",
           "token_set"
         ],
@@ -1137,8 +1143,15 @@
             "title": "Loki Uid"
           },
           "mcp_url": {
-            "title": "Mcp Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Url"
           },
           "prometheus_uid": {
             "anyOf": [
@@ -1183,8 +1196,7 @@
           }
         },
         "required": [
-          "url",
-          "mcp_url"
+          "url"
         ],
         "title": "NewMonitoringServer",
         "type": "object"

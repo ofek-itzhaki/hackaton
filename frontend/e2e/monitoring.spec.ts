@@ -66,3 +66,30 @@ for (const width of [390, 1440]) {
     },
   );
 }
+
+test("Save a Grafana for alert polling without an MCP server", async ({
+  page,
+}) => {
+  let saved: Record<string, unknown> | undefined;
+  let sent: Record<string, unknown> | undefined;
+  await page.route("**/api/monitoring", (route) =>
+    route.fulfill({ json: saved ? [saved] : [] }),
+  );
+  await page.route("**/api/monitoring/DC-01", (route) => {
+    sent = route.request().postDataJSON();
+    saved = { datacenter_id: "DC-01", token_set: false, ...sent };
+    return route.fulfill({ json: saved });
+  });
+  await page.goto("/devices");
+  await page.getByRole("tab", { name: "Monitoring" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "DC-01" });
+  await row.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByLabel("Grafana URL").fill("http://10.0.70.34:3000");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByText("Polling alerts")).toBeVisible();
+  expect(sent?.mcp_url).toBeNull();
+  await expect(row.getByText(/No MCP server/)).toBeVisible();
+  await expect(
+    row.getByRole("button", { name: "Test connection" }),
+  ).toHaveCount(0);
+});

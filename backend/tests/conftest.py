@@ -16,7 +16,14 @@ def isolated(monkeypatch):
 def cfg(tmp_path):
     url = "sqlite:///" + str(tmp_path / "test.db")
     key = Fernet.generate_key().decode()
-    return Settings(_env_file=None, database_url=url, agent_step_seconds=0, connection_key=key)
+    # A test that polls Grafana turns polling on and saves a monitoring server itself.
+    return Settings(
+        _env_file=None,
+        database_url=url,
+        agent_step_seconds=0,
+        connection_key=key,
+        grafana_polling=False,
+    )
 
 
 @pytest.fixture

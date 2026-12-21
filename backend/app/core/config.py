@@ -47,11 +47,11 @@ class Settings(BaseSettings):
     match_far_s: int = Field(default=3600, gt=0)
     match_far_confidence: float = Field(default=0.9, ge=0, le=1)
 
-    # Empty in offline demos. Grafana is read from the backend only.
-    grafana_url: str | None = None
+    # Relay polls each Grafana that Devices → Monitoring names, from the backend only.
+    # False in offline demos.
+    grafana_polling: bool = True
     grafana_token: SecretStr | None = None
     grafana_poll_seconds: int = Field(default=10, ge=1, le=300)
-    loki_datasource_uid: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,40}$")
     classify_log_events: bool = False
 
     # Encrypts the tokens of the components' MCP servers in the database. Without it, no
