@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Schema } from "@/lib/api";
+import { play } from "@/lib/sound";
 
 export type Message =
   | { q: string; context: string }
@@ -57,6 +58,7 @@ export async function sendQuestion(
   context: string,
   request: Promise<Schema["Answer"]>,
 ) {
+  play("send");
   patchThread(id, (old) => ({
     draft: "",
     asking: true,
@@ -67,6 +69,7 @@ export async function sendQuestion(
     patchThread(id, () => ({ asking: false, pending: { ...answer, context } }));
   } catch (err) {
     const ans = err instanceof Error ? err.message : "Request failed";
+    play("fail");
     patchThread(id, (old) => ({
       asking: false,
       messages: [...old.messages, { ans, sources: [], context }],
@@ -74,12 +77,14 @@ export async function sendQuestion(
   }
 }
 /** Atlas starts writing the answer that arrived. */
-export const deliver = (id: string) =>
+export function deliver(id: string) {
+  if (readThread(id).pending) play("reply");
   patchThread(id, ({ pending, messages }) =>
     pending
       ? { pending: null, messages: [...messages, { ...pending, fresh: true }] }
       : {},
   );
+}
 /** The answer at this position is fully written. */
 export const settle = (id: string, index: number) =>
   patchThread(id, ({ messages }) => ({
