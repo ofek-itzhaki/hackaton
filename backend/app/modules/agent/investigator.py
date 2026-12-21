@@ -7,6 +7,7 @@ the tool starting and its result. Alerts that join meanwhile reach the model thr
 """
 
 import asyncio
+import dataclasses
 import logging
 import time
 from collections.abc import Callable
@@ -24,6 +25,7 @@ from app.contracts.telemetry import ToolResult
 from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
 from app.core.config import Settings
+from app.core.errors import InvalidInput
 from app.core.llm import LLM, LLMError, telemetry_tools
 from app.core.telemetry import Telemetry, TelemetryError, TelemetrySession
 
@@ -263,7 +265,16 @@ class LLMAgent:
         return Report(incident_id=incident.id, status="pending", findings=[], recovery="")
 
     async def chat(self, question, report, snapshot, topology):
-        return await self.rules.chat(question, report, snapshot, topology)
+        if not report.findings:
+            # Nothing was investigated, so there is nothing for the model to check.
+            return await self.rules.chat(question, report, snapshot, topology)
+        if question.at_s is not None and all(s.t_s != question.at_s for s in snapshot.samples):
+            raise InvalidInput("Unknown sample")
+        context = dataclasses.replace(self.case(question.incident_id), snapshot=snapshot)
+        allow = self.readable(context.incident.datacenter_id) | (PAST_TOOLS & set(registry.tools))
+        return await conversation.answer_incident(
+            question, llm=self.llm, context=context, allow=allow
+        )
 
     async def run_next_check(self, check, snapshot):
         return await self.rules.run_next_check(check, snapshot)
@@ -298,18 +309,28 @@ class LLMAgent:
             connections=self.connections,
         )
 
-    def readable(self) -> set[str]:
-        """The local tools a question about every datacenter may use, by what is connected."""
+    def readable(self, datacenter_id: str | None = None) -> set[str]:
+        """The local tools a question may use, by what is connected in the datacenter, or in any."""
+
+        def here(site: str) -> bool:
+            return datacenter_id in (None, site)
+
         local = (LOCAL_TOOLS & set(registry.tools)) - PAST_TOOLS
         kinds = (
-            {c.connection.kind for c in self.connections.list() if c.connection}
+            {
+                c.connection.kind
+                for c in self.connections.list()
+                if c.connection and here(c.datacenter_id)
+            }
             if self.connections
             else set()
         )
         for kind, vendor in (NETWORK_TOOLS | SERVER_TOOLS).items():
             if kind not in kinds:
                 local -= vendor.keys()
-        if not self.connections or not self.connections.monitoring():
+        if not self.connections or not any(
+            here(m.datacenter_id) for m in self.connections.monitoring()
+        ):
             local -= MONITORING_TOOLS
         return local
 

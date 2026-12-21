@@ -6,8 +6,9 @@ import pytest
 from fakes import answer, recorded_telemetry, scripted_llm, use_tool
 from fastapi.testclient import TestClient
 
-from app.contracts.agent import InfrastructureQuestion
+from app.contracts.agent import ChatRequest, InfrastructureQuestion, Report
 from app.core.dependencies import infrastructure_logs
+from app.core.errors import InvalidInput
 from app.core.llm import LLMError
 from app.main import create_app
 from app.modules.agent.investigator import LLMAgent
@@ -132,3 +133,86 @@ def test_the_demo_still_answers_from_the_logs_without_a_model(cfg):
         r = client.post("/api/chat/infrastructure", json={"question": "What happened on SW-01?"})
     assert r.status_code == 200
     assert "log entr" in r.json()["ans"]
+
+
+def investigated(deps, incident_id="INC-0043"):
+    """An incident with a stored report, as after an investigation."""
+    incident = deps.incidents.get(incident_id)
+    run, _ = deps.incidents.start(incident)
+    snapshot = deps.integrations.preview(incident)
+    report = deps.agent.report(incident, snapshot).model_copy(update={"run_id": run.id})
+    deps.archive.save_snapshot(incident.id, run.id, snapshot)
+    deps.archive.save_report(run.id, report)
+    return report, snapshot
+
+
+async def ask_incident(cfg, deps, turns, report, snapshot, **question):
+    llm, requests = scripted_llm(cfg, turns)
+    built = LLMAgent(
+        cfg,
+        deps.knowledge,
+        recorded_telemetry("network"),
+        llm,
+        deps.incidents,
+        deps.archive,
+        topology=deps.topology,
+        integrations=deps.integrations,
+        logs=read_logs,
+        connections=deps.connections,
+    )
+    body = ChatRequest(incident_id="INC-0043", **question)
+    try:
+        reply = await built.chat(body, report, snapshot, deps.topology.build(snapshot))
+    finally:
+        await llm.close()
+    return reply, requests
+
+
+async def test_a_question_inside_an_incident_is_checked_with_its_own_tools(cfg, deps):
+    report, snapshot = investigated(deps)
+    turns = [
+        use_tool("read_samples"),
+        answer({"answer": "Path A was slow: 240 ms against 5 ms.", "sources": [1, 2, 7]}),
+    ]
+    reply, requests = await ask_incident(
+        cfg, deps, turns, report, snapshot, question="Is one path slow?", context="SW-01"
+    )
+    assert reply.ans == "Path A was slow: 240 ms against 5 ms."
+    assert [s.title for s in reply.sources] == ["read_current_report", "read_samples"]
+    assert reply.sources[1].result["samples"]
+
+    first = requests[0]
+    # The stored report arrives as the first result, before the model chooses anything.
+    assert first["messages"][1]["content"][0]["name"] == "read_current_report"
+    assert json.loads(results(first)[0]["content"])["source"] == 1
+    prompt = first["messages"][0]["content"]
+    assert "Is one path slow?" in prompt and "SW-01" in prompt and "INC-0043" in prompt
+    offered = {t["name"]: t for t in first["tools"]}
+    assert {"read_samples", "search_documents", "list_past_incidents"} <= set(offered)
+    # It stays inside this incident: no tool reads another one or every datacenter.
+    assert "list_incidents" not in offered
+    assert "incident_id" not in offered["read_samples"]["input_schema"]["properties"]
+    # Neither the fault's name nor the title that describes it.
+    text = json.dumps(requests)
+    assert "scenario" not in text
+    assert deps.incidents.get("INC-0043").title not in text
+
+
+async def test_the_selected_sample_reaches_the_model_and_an_unknown_one_is_refused(cfg, deps):
+    report, snapshot = investigated(deps)
+    turns = [answer({"answer": "Slow at that moment.", "sources": [1]})]
+    _, requests = await ask_incident(
+        cfg, deps, turns, report, snapshot, question="And then?", at_s=snapshot.samples[2].t_s
+    )
+    assert f"second {snapshot.samples[2].t_s} " in requests[0]["messages"][0]["content"]
+    with pytest.raises(InvalidInput):
+        await ask_incident(cfg, deps, [], report, snapshot, question="And then?", at_s=99999)
+
+
+async def test_before_an_investigation_the_model_is_not_asked(cfg, deps):
+    incident = deps.incidents.get("INC-0043")
+    snapshot = deps.integrations.preview(incident)
+    pending = Report(incident_id=incident.id, status="pending", findings=[], recovery="")
+    reply, requests = await ask_incident(cfg, deps, [], pending, snapshot, question="Why?")
+    assert "not investigated yet" in reply.ans
+    assert requests == []
