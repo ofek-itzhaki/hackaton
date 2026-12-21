@@ -10,8 +10,8 @@ import { WARP_LANDED, WARP_MS, clearWarp, drawWarp, warpFace } from "./warp";
 function measure(dock, canvas, ha, telemetry) {
   const box = dock.getBoundingClientRect();
   const center = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-  const small = box.width < 42;
-  const home = { ...center(box), scale: box.width / 46, key: "home" };
+  const small = box.width < 54;
+  const home = { ...center(box), scale: box.width / 60, key: "home" };
   const layout = speechLayout(canvas);
   const { bounds } = layout;
   const scale = small ? 0.65 : 0.92;
@@ -25,7 +25,7 @@ function measure(dock, canvas, ha, telemetry) {
       y > bounds.bottom
     )
       return;
-    const pad = 24 * scale;
+    const pad = 30 * scale;
     points[key] = {
       key,
       el,
@@ -330,7 +330,7 @@ export function AtlasFlight({
       <div className="atlas-flyer">
         <boop-face
           ref={avatar}
-          size="46"
+          size="60"
           auto-sleep="0"
           petting="false"
           press-squeeze="false"

@@ -47,7 +47,7 @@ export function InfrastructureChat({ id }: { id: string }) {
       <header className="infra-head">
         <boop-face
           ref={face}
-          size="46"
+          size="60"
           auto-sleep="0"
           petting="false"
           press-squeeze="false"
