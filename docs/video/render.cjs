@@ -1,5 +1,5 @@
 // Renders animatic.html frame by frame and encodes it with ffmpeg.
-//   node render.cjs                      -> relay-animatic.mp4 (30 fps)
+//   node render.cjs                      -> relay-animatic.mp4 (30 fps, with narration.mp3)
 //   node render.cjs --stills 1.5,5,10    -> stills/still-<t>.png only
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
@@ -59,8 +59,14 @@ const frames = process.env.FRAMES_DIR || path.join(here, '.frames');
       await shot(i / fps, path.join(frames, `f${String(i).padStart(5, '0')}.jpg`));
       if (i % 90 === 0) console.log(`frame ${i}/${n}`);
     }
+    // the narration, cut at its pauses and placed where the page says each phrase starts
+    const narration = await page.evaluate(() => window.NARRATION);
+    const cuts = narration.map(([a, b, at], k) =>
+      `[1:a]atrim=${a}:${b},asetpts=PTS-STARTPTS,adelay=delays=${Math.round(at * 1000)}:all=1[n${k}]`);
+    const mix = `${cuts.join(';')};${narration.map((_, k) => `[n${k}]`).join('')}amix=inputs=${narration.length}:normalize=0,apad[a]`;
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(frames, 'f%05d.jpg'),
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
+      '-i', path.join(here, 'narration.mp3'), '-filter_complex', mix, '-map', '0:v', '-map', '[a]', '-t', String(duration),
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out]);
     fs.rmSync(frames, { recursive: true, force: true });
     console.log('wrote', out);
   }

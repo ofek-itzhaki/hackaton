@@ -260,23 +260,23 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
             <b style="font-size:17px;color:#696d76;letter-spacing:.5px">HYPOTHESES</b>
             <div id="p5h"></div>
           </div>
-          <div id="p5c" style="position:absolute;left:610px;top:690px;width:760px;padding:14px 20px;border-radius:14px;background:#f1eeff;border:1px solid #ded7ff;font-size:19px;font-weight:600;color:#3b2a99;opacity:0">Both ends send normally and both receive ~15 dB less. The fault is the fiber between them.</div>
+          <div id="p5c" style="position:absolute;left:610px;top:690px;width:760px;padding:14px 20px;border-radius:14px;background:#f1eeff;border:1px solid #ded7ff;font-size:19px;font-weight:600;color:#3b2a99;opacity:0">SW-01 sends normally and CP-01 receives it: the fiber is fine. CP-01 sends ~15 dB too little. The fault is its SFP.</div>
         </div>
 
         <div class="pn" id="p6"><div class="lab">STEP 6 · PROPOSED FIX</div><h3>The recommendation, with what to check after it.</h3>
           <div class="card" style="position:absolute;left:40px;top:126px;width:820px;padding:28px 30px;border-color:#bfe3d1;background:#f6fcf9">
-            <span class="chip c-ok">Recommended fix</span> <span class="chip c-atl">Suspected cause · 0.91</span>
-            <div style="font-size:31px;font-weight:700;line-height:1.25;margin:16px 0 18px">Replace the fiber between CP-01 eth1-3 and SW-01 Eth1/7.</div>
-            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">1</span>Patch cord LC–LC OM4, 2 m, through panel P-C01-07</div>
-            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">2</span>Keep both SFPs: they transmit normally</div>
-            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">3</span>Then check: link up, Rx above −8 dBm, CRC at 0</div>
+            <span class="chip c-ok">Recommended fix</span> <span class="chip c-atl">Suspected cause · 0.93</span>
+            <div style="font-size:31px;font-weight:700;line-height:1.25;margin:16px 0 18px">Replace the SFP in CP-01 eth1-3.</div>
+            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">1</span>SFP-10G-SR, 850 nm · a spare is in rack C01</div>
+            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">2</span>Keep the fiber: the other direction loses 0.1 dB</div>
+            <div class="rrow" style="opacity:1"><span class="ck" style="background:#202127">3</span>Then check: link up, Tx above −3 dBm, CRC at 0</div>
             <div style="margin-top:24px;display:flex;gap:14px;align-items:center"><span id="p6btn" style="display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;background:#202127;color:#fff;font-size:19px;font-weight:600">Send work order to DC team</span><span style="font-size:15px;color:#696d76">A person confirms the cause.</span></div>
           </div>
           <div class="card" style="position:absolute;left:890px;top:126px;width:480px;padding:24px 26px">
             <b style="font-size:15px;color:#696d76;letter-spacing:1px">SAFE TO DO NOW</b>
             <div style="font-size:19px;line-height:1.45;margin:8px 0 22px">Traffic runs on <b>CP-02</b>. Unplugging this link causes no outage.</div>
             <b style="font-size:15px;color:#696d76;letter-spacing:1px">WHY</b>
-            <div style="font-size:18px;line-height:1.5;margin-top:8px">Tx normal on both ends<br>Rx −17.9 / −18.4 dBm on both ends<br>INC-0031: same link, same fix</div>
+            <div style="font-size:18px;line-height:1.5;margin-top:8px">CP-01 Tx −17.6 dBm, laser bias out of range<br>SW-01 and the fiber are normal<br>INC-0031: same symptom, same fix</div>
           </div>
         </div>
 
@@ -285,13 +285,13 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
     <div id="stamp"><div class="s1">מקור התקלה נמצא תוך</div><div class="s2">47 שניות</div></div>
   </section>
 
-  <!-- 4 · step 7: the DC team replaces the fiber -->
+  <!-- 4 · step 7: the DC team replaces the SFP -->
   <section class="scene" id="s4"><div class="rackwrap"><div class="cam" id="cam4"></div></div>
     <div class="vcard" id="vc">
       <div style="display:flex;align-items:center;gap:10px"><svg width="26" height="21" viewBox="0 0 150 120"><g fill="#dc5036"><path d="M40 10h22L32 110H10z"/><path d="M78 10h22L70 110H48z"/><path d="M116 10h22l-30 100H86z"/></g></svg><b style="font-size:19px">Relay · verifying the fix</b></div>
-      <div class="rrow" id="v1"><span class="ck">✓</span>Fiber replaced · reported by DC team</div>
+      <div class="rrow" id="v1"><span class="ck">✓</span>SFP replaced · reported by DC team</div>
       <div class="rrow" id="v2"><span class="ck">✓</span>Link up · SW-01 Eth1/7</div>
-      <div class="rrow" id="v3"><span class="ck">✓</span>Rx −2.6 dBm on both ends</div>
+      <div class="rrow" id="v3"><span class="ck">✓</span>CP-01 Tx −2.4 dBm · SW-01 Rx −2.6 dBm</div>
       <div class="rrow" id="v4"><span class="ck">✓</span>CRC 0/min · CP-HA redundant again</div>
     </div>
 </section>
@@ -309,13 +309,13 @@ body{font-family:Inter,Heebo,sans-serif;color:#fff}
           <div style="font-size:28px;font-weight:700;line-height:1.2;margin:10px 0 4px">Port down between firewall CP-01 and core switch SW-01</div>
           <div style="color:#696d76">DC-01 · Rack C01 · 02:14 – 02:21 · 7 minutes · <b style="color:#137055">root cause in 47 s</b></div>
           <h4>ROOT CAUSE · CONFIRMED BY DC TEAM</h4>
-          <div>A damaged patch fiber between <b>CP-01 eth1-3</b> and <b>SW-01 Eth1/7</b> (panel P-C01-07). Both SFPs were healthy.</div>
+          <div>A failing SFP in <b>CP-01 eth1-3</b>: its laser sent ~15 dB too little. The fiber and the SFP in <b>SW-01 Eth1/7</b> were healthy.</div>
           <h4>IMPACT</h4>
           <div>CP-01 lost path A. The cluster failed over to CP-02 and ran without redundancy for 7 minutes. No user outage.</div>
           <h4>TIMELINE</h4>
-          <div class="tl"><b>02:08</b><span>CRC errors rise on SW-01 Eth1/7</span><b>02:14</b><span>Port down · Grafana alerts · Relay opens INC-0043</span><b>02:14:54</b><span>Relay: fiber suspected (0.91), fix proposed · 47 s</span><b>02:19</b><span>DC team replaces the fiber</span><b>02:21</b><span>Link up, Rx −2.6 dBm, CRC 0 · resolved</span></div>
+          <div class="tl"><b>02:08</b><span>CRC errors rise on SW-01 Eth1/7</span><b>02:14</b><span>Port down · Grafana alerts · Relay opens INC-0043</span><b>02:14:54</b><span>Relay: SFP in CP-01 suspected (0.93), fix proposed · 47 s</span><b>02:19</b><span>DC team replaces the SFP</span><b>02:21</b><span>Link up, Tx −2.4 dBm, CRC 0 · resolved</span></div>
           <h4>FOLLOW-UP</h4>
-          <div>Inspect the other patch cords in panel P-C01.</div>
+          <div>Check the laser bias of the other SFPs in CP-01.</div>
         </div>
         <div class="card" style="position:absolute;left:890px;top:26px;width:480px;padding:24px 26px">
           <b style="font-size:15px;color:#696d76;letter-spacing:1px">REPORT SENT</b>
@@ -372,18 +372,17 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 function el(tag, cls, css, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css; if (html) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
 const blinkCss = (R, slow) => `animation:blink ${(slow ? 1.2 : .18) + R() * (slow ? 1.6 : .9)}s steps(1) ${-R() * 3}s infinite`;
 
-// Content runs on its own clock, up to 35.05. KNOTS map it onto a 30-second film:
-// the opening runs fast, each Relay step slows down in its middle (RELAY_HOLDS,
-// [content from, content to, seconds added]), and the ending runs fast again.
-const RELAY_HOLDS = [[9.0, 10.45, .4], [11.15, 12.55, .4], [13.25, 14.65, .4], [15.35, 16.65, .3],
-  [17.35, 19.0, .3], [19.3, 20.0, .45], [20.1, 21.2, .1]];
-const KNOTS = (() => {
-  const k = [[0, 0], [8.45, 5.0]];
-  let c = 8.45, w = 5.0;
-  for (const [a, b, x] of RELAY_HOLDS) { w += a - c; k.push([a, w]); w += b - a + x; k.push([b, w]); c = b; }
-  w += 21.7 - c; k.push([21.7, w]);
-  return k.concat([[24.55, w + 2.0], [27.75, w + 4.0], [31.0, w + 5.9], [32.8, w + 7.7], [35.05, w + 9.4]]);
-})();
+// Content runs on its own clock, up to 35.05. KNOTS map it onto the 30-second film,
+// [content time, film time]. From step 2 on, each step starts with its phrase of the
+// narration, so the knots follow NARRATION below.
+const KNOTS = [[0, 0], [8.45, 4.4], [10.8, 6.2], [12.9, 8.7], [15.0, 10.9], [17.0, 13.3],
+  [19.05, 15.3], [20.3, 17.0], [21.25, 18.7], [23.85, 21.8], [24.55, 22.4], [27.75, 24.3],
+  [31.0, 26.6], [32.8, 28.4], [35.05, 30.0]];
+// narration.mp3, cut at its pauses: [from s, to s, film time where the cut starts].
+// 1 alerts into one fault · 2 past faults · 3 connects and investigates · 4 the GBIC ·
+// 5 the recommendation · 6 the team fixes it · 7 the final report
+const NARRATION = [[0, 2.45, 6.3], [2.45, 4.7, 8.66], [4.7, 7.7, 10.84], [7.7, 9.53, 15.09],
+  [9.53, 11.49, 16.86], [11.49, 15.3, 18.65], [15.3, 18.6, 22.37]];
 const DUR = KNOTS[KNOTS.length - 1][1];
 function contentAt(T) {
   for (let i = 1; i < KNOTS.length; i++) {
@@ -729,9 +728,9 @@ const MEMBERS = [[11.0, 'Cisco port down', 'critical · opened the incident'], [
 const mRows = MEMBERS.map(([, a, b]) => el('div', '', 'display:flex;gap:12px;align-items:center;font-size:20px;padding:13px 0;border-top:1px solid #eceef2;opacity:0', $('#p2m'), `<span class="ck">✓</span><b>${a}</b><span style="color:#696d76;font-size:15px;margin-left:auto">${b}</span>`));
 // step 3: knowledge results
 const KB = [
-  [13.75, 'Past incident', 'c-crit', 'INC-0031 · Aug 2026 · same link', 'CRC rose, then the port went down. Cause: a damaged patch fiber. Fixed by replacing it.', .93],
-  [13.95, 'Runbook', 'c-atl', 'Optical link down', 'Compare Tx and Rx on both ends. Weak Rx on both ends points to the fiber, not the optics.', .88],
-  [14.15, 'Procedure', 'c-ok', 'Patch fiber replacement · rack C01', 'Safe while CP-HA runs on the other member. Panel P-C01-07.', .81],
+  [13.75, 'Past incident', 'c-crit', 'INC-0031 · Aug 2026 · same link', 'CRC rose, then the port went down. Cause: a failing SFP laser. Fixed by replacing the SFP.', .93],
+  [13.95, 'Runbook', 'c-atl', 'Optical link down', 'Compare Tx and Rx on both ends. Weak Tx on one end points to its SFP, not the fiber.', .88],
+  [14.15, 'Procedure', 'c-ok', 'SFP replacement · rack C01', 'Safe while CP-HA runs on the other member. Spares in C01.', .81],
   [14.35, 'Vendor', 'c-grey', 'SFP-10G-SR datasheet', 'Rx sensitivity −11.1 dBm. Tx −7.3 to −1.0 dBm.', .74]
 ];
 const kCards = KB.map(([, ty, c, tt, sn, sc]) => el('div', 'card kres', '', $('#p3r'), `<div style="display:flex;justify-content:space-between;align-items:center"><span class="chip ${c}">${ty}</span><span class="mono" style="font-size:15px;color:#696d76">${sc.toFixed(2)}</span></div><div class="tt">${tt}</div><div class="sn">${sn}</div><div class="bar" style="margin-top:12px;height:8px"><i style="width:${sc * 100}%;background:#6d53f0"></i></div>`));
@@ -744,12 +743,12 @@ const logEls = LOG.map(([, s]) => el('div', '', 'opacity:0', $('#p4log'), `<span
 // step 5: evidence and hypotheses
 const EV = [
   [17.2, ['', '<b style="color:#696d76;font-size:15px">SENDS (Tx)</b>', '<b style="color:#696d76;font-size:15px">RECEIVES (Rx)</b>']],
-  [17.45, ['<b>SW-01 Eth1/7</b>', '−2.3 dBm <span class="chip c-ok">ok</span>', '−17.9 dBm <span class="chip c-crit">weak</span>']],
-  [17.7, ['<b>CP-01 eth1-3</b>', '−2.5 dBm <span class="chip c-ok">ok</span>', '−18.4 dBm <span class="chip c-crit">weak</span>']],
-  [17.95, ['<b>SFP health</b>', 'temp, bias, voltage <span class="chip c-ok">ok</span>', 'both ends <span class="chip c-ok">ok</span>']]
+  [17.45, ['<b>CP-01 eth1-3</b>', '−17.6 dBm <span class="chip c-crit">weak</span>', '−2.4 dBm <span class="chip c-ok">ok</span>']],
+  [17.7, ['<b>SW-01 Eth1/7</b>', '−2.3 dBm <span class="chip c-ok">ok</span>', '−17.9 dBm <span class="chip c-crit">weak</span>']],
+  [17.95, ['<b>SFP laser bias</b>', 'CP-01 <span class="chip c-crit">out of range</span>', 'SW-01 <span class="chip c-ok">ok</span>']]
 ];
 EV.forEach(([, cells]) => cells.forEach(c => el('div', '', '', $('#p5ev'), c)));
-const HYP = [[18.2, 'SFP in CP-01', .05, 'ruled out: it transmits normally'], [18.45, 'SFP in SW-01', .04, 'ruled out: it transmits normally'], [18.7, 'Fiber CP-01 ↔ SW-01', .91, 'both ends lose ~15 dB on the same fiber']];
+const HYP = [[18.2, 'SFP in CP-01', .93, 'its laser sends ~15 dB too little'], [18.45, 'SFP in SW-01', .03, 'ruled out: it transmits normally'], [18.7, 'Fiber CP-01 ↔ SW-01', .04, 'ruled out: the other direction loses 0.1 dB']];
 const hEls = HYP.map(([, n, v, w]) => el('div', 'hyp', '', $('#p5h'), `<b>${n}</b><div class="bar" style="height:14px"><i style="width:0;background:${v > .5 ? '#6d53f0' : '#c5c8cf'}"></i></div><b class="mono" style="text-align:right">0.00</b><div class="why">${w}</div>`));
 function renderMap5(t) {
   const N = { 'CP-01': [110, 150], 'SW-01': [430, 150], 'CP-02': [110, 430], 'SW-02': [430, 430] };
@@ -758,15 +757,15 @@ function renderMap5(t) {
   s += line('CP-01', 'SW-02', 'stroke="#a9adb6" stroke-width="2"') + line('CP-02', 'SW-01', 'stroke="#a9adb6" stroke-width="2" stroke-dasharray="6 6"') + line('CP-02', 'SW-02', 'stroke="#2bbf7f" stroke-width="3"');
   s += line('CP-01', 'CP-02', 'stroke="#a9adb6" stroke-width="2" stroke-dasharray="2 6"');
   s += line('CP-01', 'SW-01', 'stroke="#e2604d" stroke-width="5"');
-  // light leaving each end strong and arriving weak
+  // SW-01 sends strong light that arrives strong; CP-01 sends weak light from the start
   for (let k = 0; k < 3; k++) {
     const p = ((t * .9 + k / 3) % 1);
-    const x1 = 110 + 320 * p, x2 = 430 - 320 * p, r = 9 * (1 - p * .75), o = 1 - p * .8;
-    s += `<circle cx="${x1}" cy="141" r="${r}" fill="#6d53f0" opacity="${o}"/><circle cx="${x2}" cy="159" r="${r}" fill="#6d53f0" opacity="${o}"/>`;
+    const x1 = 110 + 320 * p, x2 = 430 - 320 * p;
+    s += `<circle cx="${x1}" cy="141" r="3.5" fill="#cf4638" opacity=".55"/><circle cx="${x2}" cy="159" r="9" fill="#6d53f0" opacity=".9"/>`;
   }
-  s += `<rect x="190" y="178" width="160" height="28" rx="7" fill="#fdeceb"/><text x="270" y="197" text-anchor="middle" font-size="14" font-weight="600" fill="#cf4638" font-family="JetBrains Mono">fiber · −15 dB</text>`;
+  s += `<rect x="172" y="92" width="196" height="28" rx="7" fill="#fdeceb"/><text x="270" y="111" text-anchor="middle" font-size="14" font-weight="600" fill="#cf4638" font-family="JetBrains Mono">CP-01 Tx · −15 dB</text>`;
   for (const [n, [x, y]] of Object.entries(N)) {
-    const bad = n === 'CP-01' || n === 'SW-01';
+    const bad = n === 'CP-01';
     s += `<rect x="${x - 42}" y="${y - 42}" width="84" height="84" rx="18" fill="#fff" stroke="${bad ? '#f1b2aa' : '#dfe1e6'}" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="#202127" font-family="Inter">${n}</text>`;
     s += `<text x="${x}" y="${y + 68}" text-anchor="middle" font-size="14" fill="#696d76" font-family="Inter">${{ 'CP-01': 'standby · eth1-3 down', 'SW-01': 'Eth1/7 down', 'CP-02': 'active · traffic ok', 'SW-02': 'path B · clean' }[n]}</text>`;
   }
@@ -830,23 +829,23 @@ function renderS3(t) {
   else { b.textContent = 'Send work order to DC team'; b.style.background = '#202127'; b.style.transform = t > 20.85 ? 'scale(.96)' : ''; }
 }
 
-// ---------- scene 4: step 7, the fiber is replaced ----------
+// ---------- scene 4: step 7, the SFP is replaced ----------
 function renderS4(t) {
   const L = t - 21.25;
   const pc = rk4.portC;
   const s = mix(3.5, 3.1, ease(lin(L, 0, 3.75)));
   camTo($('#cam4'), rk4, s, pc.x + 60, pc.y + 60, 800 + Math.sin(t * 1.8) * 5, 660 + Math.cos(t * 1.3) * 4);
   for (const u of rk4.rf.querySelectorAll(':scope>.unit')) if (u !== rk4.fw) u.style.filter = 'blur(4px) brightness(.6)';
-  // old fiber out, new fiber in
-  const out = ease(lin(t, 21.75, 22.35)), inn = ease(lin(t, 22.75, 23.35));
-  const fresh = t > 22.55;
-  const off = fresh ? 1 - inn : out;
-  const mv = `translate(${off * 40}px,${off * 120}px)`;
-  rk4.lc.style.transform = `${mv} scale(${1 + off * .3})`; rk4.fiber.style.transform = mv;
-  rk4.lc.style.opacity = rk4.fiber.style.opacity = 1 - off * .9;
-  rk4.lc.style.background = fresh ? '#3fe0e6' : '';
-  rk4.fiber.querySelectorAll('path')[0].setAttribute('stroke', fresh ? '#22c4cb' : '#178f95');
-  rk4.newTag.style.opacity = fresh ? ease(lin(t, 23.2, 23.5)) : 0;
+  // fiber out, old SFP out, new SFP in, fiber back in
+  const fOut = ease(lin(t, 21.75, 22.05)), sOut = ease(lin(t, 22.1, 22.45));
+  const sIn = ease(lin(t, 22.6, 22.95)), fIn = ease(lin(t, 23.0, 23.3));
+  const fOff = fOut * (1 - fIn), mv = `translate(${fOff * 30}px,${fOff * 80}px)`;
+  rk4.lc.style.transform = `${mv} scale(${1 + fOff * .25})`; rk4.fiber.style.transform = mv;
+  const sOff = sOut * (1 - sIn);
+  rk4.sfp.style.transform = `translateY(${sOff * 46}px) scale(${1 + sOff * .5})`;
+  rk4.sfp.style.opacity = 1 - sOff;
+  rk4.sfp.style.background = t > 22.5 ? 'linear-gradient(#f1f4f7,#b4bcc6)' : '';
+  rk4.newTag.style.opacity = t > 22.5 ? ease(lin(t, 22.8, 23.1)) : 0;
   const led = rk4.led;
   if (t < 21.8) { led.className = 'pled r'; led.style.animation = 'blink .45s steps(1) infinite'; led.style.opacity = ''; }
   else if (t < 23.45) { led.className = 'pled off'; led.style.animation = 'none'; led.style.opacity = 1; }
@@ -872,9 +871,9 @@ const STEPS8 = [
   ['יצירת Incident או שיוך לקיים', '4 התראות ← INC-0043 · ביטחון 0.94'],
   ['מאגר ידע: תקלות עבר ונהלים', '1,284 מסמכים · 312 תקלות עבר'],
   ['גישה לרכיבי ניהול הרשת', 'Agent מתחבר, בקריאה בלבד'],
-  ['חקירה מעמיקה של הרשת', 'שני הצדדים משדרים תקין וקולטים חלש'],
-  ['הצעת פתרון', 'להחליף את הסיב CP-01 ↔ SW-01'],
-  ['החלפת הסיב ואימות', 'צוות DC מחליף · Relay מאמת'],
+  ['חקירה מעמיקה של הרשת', 'ה־SFP ב־CP-01 משדר חלש'],
+  ['הצעת פתרון', 'להחליף את ה־SFP ב־CP-01'],
+  ['החלפת הג׳יביק ואימות', 'צוות DC מחליף · Relay מאמת'],
   ['דוח תקלה', 'נשלח ל־NOC, לרשתות ול־DC']
 ];
 const rail = $('#rail');
@@ -921,13 +920,12 @@ const CAPS = [
   [3.05, 5.35, 'big2', '', 'מה בדיוק גורם לבעיה? מה עושים?', ''],
   [5.75, 8.55, 'low', 'NOC · Grafana', 'ה־Grafana של ה־NOC עלה על התקלה', 'והודיע לגורמים הרלוונטיים'],
   [8.7, 10.75, 'app', 'שלב 1 · קבלת התראות', 'Relay מקבל את ההתראות מ־Grafana', ''],
-  [10.85, 12.9, 'app', 'שלב 2 · Incident', 'מאחד את ההתראות של התקלה לאירוע אחד', ''],
-  [12.95, 15.0, 'app', 'שלב 3 · מאגר ידע', 'מחפש תקלות דומות מהעבר ונהלים', ''],
-  [15.05, 16.95, 'app', 'שלב 4 · גישה לרכיבי הרשת', 'מתחבר לרכיבי הרשת, לקריאה בלבד', ''],
-  [17.05, 19.2, 'app', 'שלב 5 · חקירה', 'חוקר את כל הנתיב: הבעיה בסיב, לא בציוד', ''],
-  [19.85, 21.6, 'app', 'שלב 6 · הצעת פתרון', 'ממליץ להחליף את הסיב', ''],
-  [21.7, 24.5, 'app', 'שלב 7 · התיקון', 'צוות DC מחליף את הסיב, Relay מאמת', ''],
-  [24.9, 27.7, 'app', 'שלב 8 · דוח', 'Relay שולח דוח מלא לכל הצוותים', '']
+  [10.85, 12.9, 'app', 'שלב 2 · Incident', 'מאחד את ההתראות לתקלה אחת', ''],
+  [12.95, 15.0, 'app', 'שלב 3 · מאגר ידע', 'מחפש תקלות דומות מהעבר', ''],
+  [15.05, 19.0, 'app', 'שלבים 4–5 · גישה לרשת וחקירה', 'מתחבר לרכיבים ברשת ומתחיל לחקור', ''],
+  [19.1, 21.6, 'app', 'שלבים 5–6 · ממצא והמלצה', 'הבעיה היא בג׳יביק – המלצתי היא להחליף אותו', ''],
+  [21.7, 24.5, 'app', 'שלב 7 · התיקון', 'צוות מבצע את המלצת המערכת והתקלה נפתרה', ''],
+  [24.9, 27.7, 'app', 'שלב 8 · דוח', 'מתקבל דוח סופי וניפגש בתקלה הבאה...', '']
 ];
 const POS = { big: 'left:0;right:0;top:440px', big2: 'left:0;right:0;top:770px', low: 'left:0;right:0;bottom:78px', app: 'left:40px;width:1410px;bottom:34px' };
 const capWrap = $('#caption');
@@ -965,7 +963,7 @@ function seek(T, content) {
   const t = content ? T : contentAt(T);
   if (!fiberDone) {
     drawFiber(rk1); drawFiber(rk4); fiberDone = true;
-    rk4.newTag = el('div', 'lbl', `left:${rk4.portC.x + 34}px;top:${rk4.portC.y + 64}px;z-index:9;font-size:11px;background:#fff3b0;opacity:0`, rk4.rf, 'NEW · OM4 2 m');
+    rk4.newTag = el('div', 'lbl', `left:${rk4.portC.x + 34}px;top:${rk4.portC.y + 64}px;z-index:9;font-size:11px;background:#fff3b0;opacity:0`, rk4.rf, 'NEW · SFP-10G-SR');
   }
   let rush = 0;
   SCENES.forEach(([id, a, b], i) => {
@@ -995,6 +993,7 @@ function seek(T, content) {
 }
 window.seek = seek;
 window.DURATION = DUR;
+window.NARRATION = NARRATION;
 
 // live preview when opened in a browser (the capture script drives seek() itself)
 function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); $('#stage').style.transform = `scale(${k})`; }
