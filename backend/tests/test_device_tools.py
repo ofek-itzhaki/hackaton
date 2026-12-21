@@ -175,8 +175,8 @@ async def test_the_dell_functions_read_their_tools_at_the_time_of_the_fault(cfg)
             provider.connect("SRV-01", NewConnection(kind="dell_server", url=URL, token=TOKEN))
             ctx = await context(client, provider)
             for name in ("system", "hardware", "network_ports", "cpu_usage"):
-                await call_tool(ctx, f"dell_read_{name}", component="SRV-01", at_s=120)
-            await call_tool(ctx, "dell_read_changes", component="SRV-01", at_s=120, limit=5)
+                await call_tool(ctx, f"dell_server_read_{name}", component="SRV-01", at_s=120)
+            await call_tool(ctx, "dell_server_read_changes", component="SRV-01", at_s=120, limit=5)
 
     assert [name for name, _ in called] == [
         "get_system",

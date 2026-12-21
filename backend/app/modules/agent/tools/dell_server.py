@@ -31,7 +31,7 @@ class ChangesInput(AtInput):
 
 
 server.function(
-    name="dell_read_system",
+    name="dell_server_read_system",
     mcp_tool="get_system",
     input=AtInput,
     description="Returns a Dell server's model, rack, management port, power state, CPU usage and "
@@ -39,7 +39,7 @@ server.function(
     "server, then read the part that is not OK. It does not say which part failed.",
 )
 server.function(
-    name="dell_read_hardware",
+    name="dell_server_read_hardware",
     mcp_tool="get_hardware",
     input=AtInput,
     description="Returns the health of each measured hardware part of a Dell server: fan, power "
@@ -47,7 +47,7 @@ server.function(
     "while the server is off.",
 )
 server.function(
-    name="dell_read_network_ports",
+    name="dell_server_read_network_ports",
     mcp_tool="get_network_ports",
     input=AtInput,
     description="Returns the link of each cabled port of a Dell server, network, Fibre Channel "
@@ -56,7 +56,7 @@ server.function(
     "It does not read the switch.",
 )
 server.function(
-    name="dell_read_cpu_usage",
+    name="dell_server_read_cpu_usage",
     mcp_tool="get_cpu_usage",
     input=AtInput,
     description="Returns a Dell server's CPU usage at a moment and in the samples before it, with "
@@ -64,7 +64,7 @@ server.function(
     "means it was not measured, as while the server is off.",
 )
 server.function(
-    name="dell_read_changes",
+    name="dell_server_read_changes",
     mcp_tool="get_changes",
     input=ChangesInput,
     description="Returns what changed on a Dell server up to a moment, newest first: power, port "

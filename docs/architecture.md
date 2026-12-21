@@ -66,8 +66,8 @@
 | `list_measurement_sources` | מקורות המדידה | השפעה | אילו רכיבים כל מקור מודד, ואילו מהם לא נמדדו בתקרית | נכתב, `tools/measurements.py` |
 | `neighbors_of_component` | מיפוי השירותים | רשת ושרתים | למה רכיב מחובר, ומה מקור הקישור | נכתב, `tools/mapping.py` |
 | `read_device` | המפה והמדידות השמורות | רשת ושרתים | מה המצב של רכיב ברגע התקלה ומה המקור שלו דיווח, כמו במפה | נכתב, `tools/mapping.py` |
-| `dell_read_system`, ‏`dell_read_hardware`, ‏`dell_read_cpu_usage` | שרת ה־MCP של שרת Dell | רשת ושרתים | האם השרת דלוק, איזה חלק בחומרה שלו נפל, והאם הוא עצמו עמוס, גם ברגע התקלה | נכתב, `tools/dell_server.py` |
-| `dell_read_network_ports`, ‏`dell_read_changes` | שרת ה־MCP של שרת Dell | רשת ושרתים | האם פורט של השרת למטה או קופץ ולאיזה פורט במתג הוא מחובר, ומה השתנה ומתי | נכתב, `tools/dell_server.py` |
+| `dell_server_read_system`, ‏`dell_server_read_hardware`, ‏`dell_server_read_cpu_usage` | שרת ה־MCP של שרת Dell | רשת ושרתים | האם השרת דלוק, איזה חלק בחומרה שלו נפל, והאם הוא עצמו עמוס, גם ברגע התקלה | נכתב, `tools/dell_server.py` |
+| `dell_server_read_network_ports`, ‏`dell_server_read_changes` | שרת ה־MCP של שרת Dell | רשת ושרתים | האם פורט של השרת למטה או קופץ ולאיזה פורט במתג הוא מחובר, ומה השתנה ומתי | נכתב, `tools/dell_server.py` |
 | `path_of_service` | מיפוי השירותים | השפעה | דרך אילו רכיבים עובר שירות | נכתב, `tools/mapping.py` |
 | `search_documents` | Knowledge | החלטה | מה כתוב בנוהל ובמסמכים של התקרית | נכתב, `tools/documents.py` |
 | `read_document_section` | Knowledge | החלטה | סעיף שלם מנוהל, כדי לצטט אותו | נכתב, `tools/documents.py` |
