@@ -63,6 +63,8 @@ class Event(BaseModel):
     label: str
     step: int | None = None
     detail: str | None = None
+    # Set when a tool failed. The check counts as not made.
+    failed: bool | None = None
 
 
 class Alert(BaseModel):

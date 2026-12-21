@@ -13,10 +13,10 @@ from app.core.dependencies import Services
 async def investigate(deps: Services, run: Run):
     seq = 0
 
-    def emit(kind, label, step=None, detail=None):
+    def emit(kind, label, step=None, detail=None, failed=None):
         nonlocal seq
         seq += 1
-        event = Event(seq=seq, type=kind, label=label, step=step, detail=detail)
+        event = Event(seq=seq, type=kind, label=label, step=step, detail=detail, failed=failed)
         deps.incidents.record(run.id, event)
 
     try:
@@ -26,10 +26,10 @@ async def investigate(deps: Services, run: Run):
         deps.archive.save_snapshot(case.id, run.id, snapshot)
         report = None
         async for update in deps.agent.investigate(
-            case, snapshot, news=lambda: deps.incidents.take(case.id, run.id)
+            case, snapshot, news=lambda: deps.incidents.take(case.id, run.id), run_id=run.id
         ):
             if isinstance(update, Step):
-                emit(update.type, update.label, update.step, update.detail)
+                emit(update.type, update.label, update.step, update.detail, update.failed)
             else:
                 report = update.model_copy(update={"run_id": run.id})
         if report is None:

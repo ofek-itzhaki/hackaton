@@ -116,7 +116,7 @@
 | הודעה למודל בין בדיקות | עובד, עם בדיקה | `llm.run(steer=...)` |
 | רישום כלים מקומיים והפיכתם לכלי מודל | עובד, עם בדיקות | `modules/agent/tools/`, ‏`read_tool` ב־`core/llm.py` |
 | הכלים המקומיים עצמם | נכתבו, עם בדיקות | `modules/agent/tools/<source>.py` |
-| החוקר: הנחיה, רשימות מותרות, דיווח למסך | לא נכתב | `modules/agent/investigator.py` |
-| הפיכת הטיוטה לדוח | לא נכתב | `modules/agent/reporting.py` |
+| החוקר: הנחיה, רשימות מותרות, דיווח למסך, הכוונה באמצע, דוח חלקי | עובד, עם בדיקות | `modules/agent/investigator.py` |
+| הפיכת הטיוטה לדוח | גרסה זמנית ב־`Review.report`, עד ש־`reporting.py` ייכתב | `modules/agent/investigator.py` |
 | רשימת האירועים שהמודל קורא ומקבל כ־steer | חוזה מוכן | `AlertLog` ב־`contracts/incidents.py` |
-| שמירת כל קריאה לכלי | טבלה וחוזה מוכנים | `tool_calls` ב־`core/archive.py`, ‏`ToolCall` |
+| שמירת כל קריאה לכלי | עובד | `save_tool_call` ו־`tool_calls` ב־`core/archive.py` |

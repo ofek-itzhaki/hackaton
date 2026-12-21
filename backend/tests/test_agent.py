@@ -1,0 +1,294 @@
+"""The model investigation, offline: recorded telemetry and a scripted model."""
+
+import asyncio
+import json
+
+import pytest
+from fakes import answer, recorded_telemetry, scripted_llm, use_tool
+from fastapi.testclient import TestClient
+
+from app.contracts.agent import Report, Step
+from app.contracts.incidents import StoredAlert
+from app.core.llm import LLMError
+from app.main import create_app
+from app.modules.agent.investigator import LOCAL_TOOLS, TELEMETRY_TOOLS, LLMAgent
+
+pytestmark = pytest.mark.anyio
+
+REFUSAL = {"content": [], "stop_reason": "refusal"}
+
+
+def draft(*findings, classification="network"):
+    return answer(
+        {
+            "classification": classification,
+            "recommendation": "Inspect the SW-01 link remotely first",
+            "findings": [
+                {
+                    "station": station,
+                    "title": title,
+                    "text": title + ".",
+                    "tool": tool,
+                    "question": "What next?",
+                    "answer": "Check remotely.",
+                }
+                for station, tool, title in findings
+            ],
+        }
+    )
+
+
+@pytest.fixture
+def deps(cfg):
+    with TestClient(create_app(cfg)) as client:
+        yield client.app.state.services
+
+
+def case(deps, incident_id="INC-0043"):
+    incident = deps.incidents.get(incident_id)
+    run, _ = deps.incidents.start(incident)
+    snapshot = deps.integrations.preview(incident)
+    deps.archive.save_snapshot(incident.id, run.id, snapshot)
+    return incident, snapshot, run.id
+
+
+def agent(cfg, deps, turns, telemetry="network"):
+    llm, requests = scripted_llm(cfg, turns)
+    built = LLMAgent(
+        cfg, deps.knowledge, recorded_telemetry(telemetry), llm, deps.incidents, deps.archive
+    )
+    return built, requests
+
+
+async def investigate(built, incident, snapshot, run_id, news=None):
+    updates = [u async for u in built.investigate(incident, snapshot, news=news, run_id=run_id)]
+    steps = [u for u in updates if isinstance(u, Step)]
+    assert isinstance(updates[-1], Report)
+    return steps, updates[-1]
+
+
+async def test_each_check_is_shown_as_it_happens(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    built, _ = agent(
+        cfg,
+        deps,
+        [
+            use_tool("servers_compare_writes"),
+            use_tool("get_nd_fabric_network_analytics", switch_id="SW-01"),
+            use_tool("get_cpu_information", server_id="SRV-01"),
+            draft(
+                (0, "servers_compare_writes", "Only path A is slow"),
+                (2, "get_nd_fabric_network_analytics", "New CRC errors on SW-01"),
+            ),
+        ],
+    )
+    steps, report = await investigate(built, incident, snapshot, run_id)
+
+    tools = [(s.type, s.step, s.label) for s in steps if s.type != "agent.thinking"]
+    assert [t[:2] for t in tools] == [
+        ("tool.started", 0),
+        ("tool.completed", 0),
+        ("tool.started", 2),
+        ("tool.completed", 2),
+        ("tool.started", 2),
+        ("tool.completed", 2),
+    ]
+    # Two checks at one station are both shown, each with what it found.
+    assert [label for kind, _, label in tools if kind == "tool.started"] == [
+        "servers_compare_writes",
+        "get_nd_fabric_network_analytics",
+        "get_cpu_information",
+    ]
+    assert "SRV-01" in tools[1][2] and "240" in tools[1][2]
+    # The thought comes before the first check of each station.
+    assert [s.step for s in steps if s.type == "agent.thinking"] == [0, 2]
+
+    calls = deps.archive.tool_calls(run_id)
+    assert [(c.tool, c.station, c.arguments["at_s"]) for c in calls] == [
+        ("servers_compare_writes", 0, 120),
+        ("get_nd_fabric_network_analytics", 2, 120),
+        ("get_cpu_information", 2, 120),
+    ]
+    assert report.status == "complete" and report.checks == 3
+    assert report.scenario == "network"
+    assert report.recovery == "Inspect the SW-01 link remotely first"
+    assert [f.title for f in report.findings] == [
+        "Only path A is slow",
+        "Not checked",
+        "New CRC errors on SW-01",
+        "Not checked",
+        "Not checked",
+    ]
+    # The evidence is the tool result itself, not what the model wrote.
+    assert report.findings[0].result == calls[0].result
+    assert report.missing == [
+        "Gateways were not checked",
+        "Storage was not checked",
+        "Decision was not checked",
+    ]
+
+
+async def test_the_model_gets_no_hint_of_the_answer(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    seen = []
+    for variant in [incident, incident.model_copy(update={"scenario": "unknown", "title": "x"})]:
+        built, requests = agent(cfg, deps, [draft()])
+        await investigate(built, variant, snapshot, run_id)
+        seen.append(requests[0])
+    first, second = seen
+    assert incident.title not in json.dumps(first)
+    assert first["system"] == second["system"] and first["messages"] == second["messages"]
+    # Only allowed tools reach the model.
+    offered = {tool["name"] for tool in first["tools"]}
+    assert offered and offered <= set(TELEMETRY_TOOLS) | LOCAL_TOOLS
+    # The registered local tools join the telemetry tools.
+    assert {"search_documents", "list_past_incidents", "read_current_report"} <= offered
+
+
+async def test_a_failed_tool_is_shown_and_not_counted_as_checked(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    built, requests = agent(
+        cfg,
+        deps,
+        [
+            use_tool("get_cpu_information", server_id="SRV-09"),
+            draft((2, "get_cpu_information", "The server is busy")),
+        ],
+    )
+    steps, report = await investigate(built, incident, snapshot, run_id)
+    done = next(s for s in steps if s.type == "tool.completed")
+    assert done.failed is True and done.label.startswith("Not checked")
+    assert report.findings[2].title == "Not checked"
+    [call] = deps.archive.tool_calls(run_id)
+    assert call.result is None and "rejected" in call.error
+    assert requests[1]["messages"][-1]["content"][0]["is_error"] is True
+
+
+@pytest.mark.parametrize(
+    ("limit", "turns", "reason"),
+    [
+        (12, [use_tool("servers_compare_writes"), REFUSAL], "declined"),
+        (1, [use_tool("servers_compare_writes")], "limit"),
+    ],
+)
+async def test_a_stopped_review_keeps_what_it_checked(cfg, deps, limit, turns, reason):
+    incident, snapshot, run_id = case(deps)
+    built, _ = agent(cfg.model_copy(update={"agent_max_turns": limit}), deps, turns)
+    _, report = await investigate(built, incident, snapshot, run_id)
+    assert report.status == "partial"
+    assert report.findings[0].tool == "servers_compare_writes"
+    assert report.findings[0].result["items"]
+    assert [f.title for f in report.findings[1:]] == ["Not checked"] * 4
+    assert reason in report.missing[0]
+
+
+async def test_a_review_with_nothing_checked_fails(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    built, _ = agent(cfg, deps, [REFUSAL])
+    with pytest.raises(LLMError, match="declined"):
+        await investigate(built, incident, snapshot, run_id)
+
+
+async def test_a_review_that_runs_out_of_time_ends(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    built, _ = agent(cfg.model_copy(update={"agent_timeout_s": 0.5}), deps, [])
+
+    async def slow_run(system, prompt, tools, output, steer=None):
+        await asyncio.sleep(5)
+        yield None
+
+    built.llm.run = slow_run
+    with pytest.raises(LLMError, match="time"):
+        await investigate(built, incident, snapshot, run_id)
+
+
+def alert(fingerprint, name="Port flapping", component="SW-01"):
+    return StoredAlert(
+        id=fingerprint + "-" + name,
+        fingerprint=fingerprint,
+        status="firing",
+        starts_at="2026-12-21T10:42:00Z",
+        received_at="2026-12-21T10:42:01Z",
+        labels={"alertname": name, "severity": "warning"},
+        severity="warning",
+        component=component,
+        incident_id="INC-0043",
+    )
+
+
+async def test_new_alerts_reach_the_model_once_between_checks(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    opening = [alert("open", "Slow writes", "SRV-01")]
+    burst = [alert("f" + str(i % 5)) for i in range(10)]
+    batches = iter([opening, burst, []])
+    built, requests = agent(
+        cfg,
+        deps,
+        [
+            use_tool("servers_compare_writes"),
+            use_tool("get_nd_fabric_network_analytics", switch_id="SW-01"),
+            draft(),
+        ],
+    )
+    steps, _ = await investigate(built, incident, snapshot, run_id, news=lambda: next(batches))
+
+    assert "Slow writes" in requests[0]["messages"][0]["content"]
+    first = requests[1]["messages"][-1]["content"]
+    assert [block["type"] for block in first] == ["tool_result", "text"]
+    # Ten alerts, five fingerprints: one note with five lines.
+    assert first[1]["text"].count("Port flapping") == 5
+    assert "not a conclusion" in first[1]["text"]
+    assert [block["type"] for block in requests[2]["messages"][-1]["content"]] == ["tool_result"]
+    news = [s.label for s in steps if s.label.startswith("New alert")]
+    assert news == ["New alert · Port flapping · SW-01"]
+
+
+async def test_without_new_alerts_the_request_does_not_change(cfg, deps):
+    turns = [use_tool("servers_compare_writes"), draft()]
+    built, plain = agent(cfg, deps, turns)
+    await investigate(built, *case(deps))
+    built, quiet = agent(cfg, deps, turns)
+    await investigate(built, *case(deps), news=lambda: [])
+    assert plain == quiet
+
+
+async def test_reviews_wait_their_turn(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    built, _ = agent(cfg, deps, [use_tool("servers_compare_writes"), draft()])
+    await built.slots.acquire()
+    await built.slots.acquire()
+    review = built.investigate(incident, snapshot, run_id=run_id)
+    first = await review.__anext__()
+    assert first.label == "Waiting for another review"
+    built.slots.release()
+    built.slots.release()
+    rest = [u async for u in review]
+    assert isinstance(rest[-1], Report)
+
+
+def test_the_server_starts_with_the_llm_engine_without_a_key(cfg):
+    llm = cfg.model_copy(update={"agent_engine": "llm"})
+    with TestClient(create_app(llm)) as client:
+        assert client.get("/api/health").json()["agent_engine"] == "llm"
+        report = client.get("/api/incidents/INC-0043/report").json()
+        assert report["status"] == "pending" and report["findings"] == []
+
+
+def test_an_investigation_through_the_api(cfg):
+    with TestClient(create_app(cfg.model_copy(update={"agent_engine": "llm"}))) as client:
+        services = client.app.state.services
+        services.agent, _ = agent(
+            cfg,
+            services,
+            [use_tool("servers_compare_writes"), draft((0, "servers_compare_writes", "Slow"))],
+        )
+        run = client.post("/api/investigations", json={"incident_id": "INC-0043"}).json()
+        events = client.get(f"/api/investigations/{run['id']}/events").json()
+        kinds = [e["type"] for e in events]
+        assert kinds[-1] == "investigation.completed"
+        assert "tool.started" in kinds and "tool.completed" in kinds
+        report = client.get("/api/incidents/INC-0043/report").json()
+        assert report["run_id"] == run["id"] and report["findings"][0]["title"] == "Slow"
+        assert [c.tool for c in services.archive.tool_calls(run["id"])] == [
+            "servers_compare_writes"
+        ]
