@@ -373,16 +373,19 @@ function el(tag, cls, css, parent, html) { const e = document.createElement(tag)
 const blinkCss = (R, slow) => `animation:blink ${(slow ? 1.2 : .18) + R() * (slow ? 1.6 : .9)}s steps(1) ${-R() * 3}s infinite`;
 
 // Content runs on its own clock, up to 35.05. KNOTS map it onto the 30-second film,
-// [content time, film time]. From step 2 on, each step starts with its phrase of the
-// narration, so the knots follow NARRATION below.
-const KNOTS = [[0, 0], [8.45, 4.4], [10.8, 6.2], [12.9, 8.7], [15.0, 10.9], [17.0, 13.3],
-  [19.05, 15.3], [20.3, 17.0], [21.25, 18.7], [23.85, 21.8], [24.55, 22.4], [27.75, 24.3],
-  [31.0, 26.6], [32.8, 28.4], [35.05, 30.0]];
-// narration.mp3, cut at its pauses: [from s, to s, film time where the cut starts].
-// 1 alerts into one fault · 2 past faults · 3 connects and investigates · 4 the GBIC ·
+// [content time, film time], so that each scene starts with its phrase of the narration.
+const KNOTS = [[0, 0], [2.9, 2.85], [5.4, 5.45], [8.45, 7.0], [10.8, 8.2], [12.9, 10.7], [15.0, 12.9],
+  [17.0, 14.4], [19.05, 16.1], [20.3, 17.8], [21.25, 19.5], [23.85, 22.6], [24.55, 23.2], [27.75, 25.0],
+  [31.0, 27.0], [32.8, 28.6], [35.05, 30.0]];
+// The narration, cut at its pauses: [file, from s, to s, film time where the cut starts].
+// intro: 1 the aisle · 2 the rack · 3 the NOC.
+// steps: 1 alerts into one fault · 2 past faults · 3 connects and investigates · 4 the GBIC ·
 // 5 the recommendation · 6 the team fixes it · 7 the final report
-const NARRATION = [[0, 2.45, 6.3], [2.45, 4.7, 8.66], [4.7, 7.7, 10.84], [7.7, 9.53, 15.09],
-  [9.53, 11.49, 16.86], [11.49, 15.3, 18.65], [15.3, 18.6, 22.37]];
+const NARRATION = [
+  ['narration-intro.mp3', 0, 2.69, .25], ['narration-intro.mp3', 2.69, 5.4, 2.82], ['narration-intro.mp3', 5.4, 8.05, 5.45],
+  ['narration.mp3', 0, 2.45, 8.3], ['narration.mp3', 2.45, 4.7, 10.66], ['narration.mp3', 4.7, 7.7, 12.84],
+  ['narration.mp3', 7.7, 9.53, 15.89], ['narration.mp3', 9.53, 11.49, 17.66], ['narration.mp3', 11.49, 15.3, 19.45],
+  ['narration.mp3', 15.3, 18.6, 23.17]];
 const DUR = KNOTS[KNOTS.length - 1][1];
 function contentAt(T) {
   for (let i = 1; i < KNOTS.length; i++) {
