@@ -2,11 +2,12 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Request, Response
 
-from app.contracts.agent import Answer, ChatRequest, InfrastructureQuestion, Solved
+from app.contracts.agent import Answer, ChatRequest, InfrastructureQuestion, Investigation, Solved
 from app.contracts.knowledge import Document
 from app.core.dependencies import case_file, infrastructure_logs, services
 from app.core.errors import InvalidInput
 
+from . import usage
 from .learning import document_name, solved_document
 
 router = APIRouter(tags=["agent"])
@@ -61,3 +62,9 @@ def solved(
         # Same as an upload: vectors after the response, or the document stays pending.
         bg.add_task(deps.knowledge.embed, document.id)
     return document
+
+
+@router.get("/investigations")
+def investigations(request: Request) -> list[Investigation]:
+    deps = services(request)
+    return usage.investigations(deps.incidents, deps.archive)

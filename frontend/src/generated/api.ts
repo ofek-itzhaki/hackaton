@@ -325,7 +325,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Investigations */
+        get: operations["investigations_api_investigations_get"];
         put?: never;
         /** Start */
         post: operations["start_api_investigations_post"];
@@ -859,6 +860,48 @@ export interface components {
             /** Question */
             question: string;
         };
+        /**
+         * Investigation
+         * @description One investigation, for the page that compares their time, checks and tokens.
+         */
+        Investigation: {
+            /** Checks */
+            checks?: number | null;
+            /** Classification */
+            classification?: ("network" | "ha" | "server" | "unknown") | null;
+            /** Component */
+            component?: string | null;
+            /** Datacenter Id */
+            datacenter_id: string;
+            /** Duration S */
+            duration_s?: number | null;
+            /**
+             * Failed Checks
+             * @default 0
+             */
+            failed_checks: number;
+            /** Incident Id */
+            incident_id: string;
+            /** Report Status */
+            report_status?: ("pending" | "partial" | "complete" | "failed") | null;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Run Status
+             * @enum {string}
+             */
+            run_status: "running" | "completed" | "failed";
+            /** Service */
+            service?: string | null;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "critical" | "warning";
+            /** Started At */
+            started_at: string;
+            usage?: components["schemas"]["Usage"] | null;
+        };
         /** Link */
         Link: {
             /** Origin */
@@ -1047,6 +1090,7 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "partial" | "complete" | "failed";
+            usage?: components["schemas"]["Usage"] | null;
         };
         /** Run */
         Run: {
@@ -1243,6 +1287,39 @@ export interface components {
             devices: components["schemas"]["Device"][];
             /** Links */
             links: components["schemas"]["Link"][];
+        };
+        /**
+         * Usage
+         * @description What one investigation cost in model calls and tokens. Summed once per model answer.
+         */
+        Usage: {
+            /**
+             * Cache Read Tokens
+             * @default 0
+             */
+            cache_read_tokens: number;
+            /**
+             * Cache Write Tokens
+             * @default 0
+             */
+            cache_write_tokens: number;
+            /**
+             * Input Tokens
+             * @default 0
+             */
+            input_tokens: number;
+            /** Model */
+            model?: string | null;
+            /**
+             * Model Calls
+             * @default 0
+             */
+            model_calls: number;
+            /**
+             * Output Tokens
+             * @default 0
+             */
+            output_tokens: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -1835,6 +1912,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Source"][];
+                };
+            };
+        };
+    };
+    investigations_api_investigations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Investigation"][];
                 };
             };
         };

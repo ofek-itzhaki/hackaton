@@ -731,6 +731,147 @@
         "title": "InfrastructureQuestion",
         "type": "object"
       },
+      "Investigation": {
+        "description": "One investigation, for the page that compares their time, checks and tokens.",
+        "properties": {
+          "checks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "enum": [
+                  "network",
+                  "ha",
+                  "server",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component"
+          },
+          "datacenter_id": {
+            "title": "Datacenter Id",
+            "type": "string"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "failed_checks": {
+            "default": 0,
+            "title": "Failed Checks",
+            "type": "integer"
+          },
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "report_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "partial",
+                  "complete",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Status"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "Run Status",
+            "type": "string"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "incident_id",
+          "datacenter_id",
+          "severity",
+          "started_at",
+          "run_status"
+        ],
+        "title": "Investigation",
+        "type": "object"
+      },
       "Link": {
         "properties": {
           "origin": {
@@ -1307,6 +1448,16 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1891,6 +2042,49 @@
           "links"
         ],
         "title": "Topology",
+        "type": "object"
+      },
+      "Usage": {
+        "description": "What one investigation cost in model calls and tokens. Summed once per model answer.",
+        "properties": {
+          "cache_read_tokens": {
+            "default": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "default": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "default": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_calls": {
+            "default": 0,
+            "title": "Model Calls",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "default": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "Usage",
         "type": "object"
       },
       "ValidationError": {
@@ -2842,6 +3036,29 @@
       }
     },
     "/api/investigations": {
+      "get": {
+        "operationId": "investigations_api_investigations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Investigation"
+                  },
+                  "title": "Response Investigations Api Investigations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Investigations",
+        "tags": [
+          "agent"
+        ]
+      },
       "post": {
         "operationId": "start_api_investigations_post",
         "requestBody": {

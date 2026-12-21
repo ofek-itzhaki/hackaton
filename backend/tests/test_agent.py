@@ -425,6 +425,53 @@ def test_an_investigation_through_the_api(cfg):
         assert client.post("/api/incidents/INC-0043/next-check").status_code == 200
 
 
+def test_each_investigation_shows_its_time_checks_and_tokens(cfg):
+    with TestClient(create_app(cfg.model_copy(update={"agent_engine": "llm"}))) as client:
+        services = client.app.state.services
+        services.agent, _ = agent(
+            cfg,
+            services,
+            [
+                use_tool("read_samples") | {"usage": {"input_tokens": 1200, "output_tokens": 80}},
+                draft((0, "read_samples", "Slow"))
+                | {
+                    "usage": {
+                        "input_tokens": 300,
+                        "output_tokens": 400,
+                        "cache_read_input_tokens": 1000,
+                    }
+                },
+            ],
+        )
+        run = client.post("/api/investigations", json={"incident_id": "INC-0043"}).json()
+        listed = client.get("/api/investigations").json()
+        mine = next(i for i in listed if i["run_id"] == run["id"])
+        assert mine["incident_id"] == "INC-0043" and mine["run_status"] == "completed"
+        assert mine["report_status"] == "complete" and mine["classification"] == "network"
+        assert mine["checks"] == 1 and mine["failed_checks"] == 0
+        assert mine["duration_s"] is not None
+        # Each answer of the model counts once, though the client yields a tool turn twice.
+        assert mine["usage"] == {
+            "model": cfg.llm_model,
+            "model_calls": 2,
+            "input_tokens": 1500,
+            "output_tokens": 480,
+            "cache_read_tokens": 1000,
+            "cache_write_tokens": 0,
+        }
+        assert "scenario" not in mine and "title" not in mine
+        # The checks of one investigation come from /tool-calls, next to its events.
+        checks = client.get(f"/api/investigations/{run['id']}/tool-calls").json()
+        assert [c["tool"] for c in checks] == ["read_samples"]
+
+
+def test_an_investigation_by_rules_has_no_token_usage(cfg):
+    with TestClient(create_app(cfg)) as client:
+        run = client.post("/api/investigations", json={"incident_id": "INC-0043"}).json()
+        mine = next(i for i in client.get("/api/investigations").json() if i["run_id"] == run["id"])
+        assert mine["usage"] is None and mine["report_status"] is not None
+
+
 async def test_every_registered_tool_runs_through_the_agent(cfg, deps):
     # Each local tool with arguments a model would send for INC-0043. INC-0045 is an earlier
     # incident of the same datacenter.
