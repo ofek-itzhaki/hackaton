@@ -28,7 +28,14 @@ from app.core.llm import LLM, LLMError, telemetry_tools
 from app.core.telemetry import Telemetry, TelemetryError, TelemetrySession
 
 from .rules import RulesAgent, follow
-from .tools import ToolContext, checkpoint_firewall, checkpoint_management, cisco_switch, registry
+from .tools import (
+    ToolContext,
+    checkpoint_firewall,
+    checkpoint_management,
+    cisco_switch,
+    dell_server,
+    registry,
+)
 from .tools.devices import DeviceReading
 
 log = logging.getLogger(__name__)
@@ -55,6 +62,10 @@ NETWORK_TOOLS = {
     "checkpoint_firewall": checkpoint_firewall.TOOLS,
     "checkpoint_management": checkpoint_management.TOOLS,
 }
+# Server vendors read each server's management controller. They replace no telemetry tool.
+SERVER_TOOLS = {
+    "dell_server": dell_server.TOOLS,
+}
 
 # The local read tools of modules/agent/tools. A name joins once its tool is registered.
 LOCAL_TOOLS = frozenset(
@@ -62,6 +73,7 @@ LOCAL_TOOLS = frozenset(
         *cisco_switch.TOOLS,
         *checkpoint_firewall.TOOLS,
         *checkpoint_management.TOOLS,
+        *dell_server.TOOLS,
         "read_incident_logs",
         "read_service_metrics",
         "search_error_traces",
@@ -269,6 +281,9 @@ class Review:
                     if kind in connected:
                         routed.update(spec[0] for spec in vendor.values())
                     else:
+                        local -= vendor.keys()
+                for kind, vendor in SERVER_TOOLS.items():
+                    if kind not in connected:
                         local -= vendor.keys()
                 if session and until_s is not None:
                     allowed = [
