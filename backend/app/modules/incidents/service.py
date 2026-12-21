@@ -1,14 +1,27 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import Engine, func, insert, select, update
+from sqlalchemy import Connection, Engine, Integer, cast, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app.contracts.incidents import Datacenter, Event, Incident, IncidentProvider, Run
+from app.contracts.incidents import (
+    Alert,
+    Datacenter,
+    Event,
+    Incident,
+    IncidentProvider,
+    PolledAlert,
+    Run,
+    StoredAlert,
+)
+from app.contracts.topology import TopologyProvider
 from app.core.config import Settings
 from app.core.errors import NotFound
 from app.data import frames
+from app.modules.incidents.alerts import current_alerts, recent, store_alert
+from app.modules.incidents.matching import attach_recent, match_path
 from app.modules.incidents.models import (
+    alerts,
     datacenters,
     events,
     incidents,
@@ -25,13 +38,15 @@ CASES = [
 
 
 class IncidentService:
-    def __init__(self, db):
+    def __init__(self, db, *, settings: Settings, topology: TopologyProvider):
         self.db = db
+        self.topology = topology
+        seed_datacenters(db)
+        self.settings = settings
         self.seed()
         self.close_interrupted()
 
     def seed(self):
-        seed_datacenters(self.db)
         with self.db.begin() as c:
             known = set(c.scalars(select(incidents.c.id)))
             for id, dc, title, scenario, severity, status, age in CASES:
@@ -48,6 +63,156 @@ class IncidentService:
                             opened_at=(datetime.now(UTC) - timedelta(hours=age)).isoformat(),
                         )
                     )
+
+    def _lock_deliveries(self, c: Connection) -> None:
+        # Lock before looking up deliveries, matching paths or allocating numbers.
+        if c.dialect.name == "sqlite":
+            c.exec_driver_sql("BEGIN IMMEDIATE")
+        else:
+            # Incident numbers are global across sites.
+            c.execute(select(datacenters.c.id).order_by(datacenters.c.id).with_for_update())
+
+    def _match_or_open(self, c: Connection, alert: Alert, now: datetime, key: str) -> str | None:
+        labels = alert.labels
+        component = labels.get("component", "")
+        location = self.topology.locate(component)
+        severity = labels.get("severity", "warning")
+        if not location or severity not in ("critical", "warning"):
+            return None
+        site, path = location
+        if not c.scalar(select(datacenters.c.id).where(datacenters.c.id == site)):
+            return None
+        existing = match_path(c, alert, location, now, self.settings)
+        if existing:
+            c.execute(
+                update(alerts)
+                .where(alerts.c.id == key)
+                .values(confidence=existing.confidence, reason=existing.reason)
+            )
+            if severity == "critical":
+                c.execute(
+                    update(incidents)
+                    .where(incidents.c.id == existing.incident_id)
+                    .values(severity=severity)
+                )
+            return existing.incident_id
+        if severity != self.settings.incident_severity:
+            return None
+        number = c.scalar(select(func.max(cast(func.substr(incidents.c.id, 5), Integer))))
+        incident_id = f"INC-{(number or 0) + 1:04d}"
+        c.execute(
+            insert(incidents).values(
+                id=incident_id,
+                datacenter_id=site,
+                status="open",
+                scenario="unknown",
+                title=(labels.get("alertname") or component)[:255],
+                component=component,
+                service=labels.get("svc") or None,
+                path=path,
+                severity=severity,
+                opened_at=alert.startsAt,
+            )
+        )
+        c.execute(update(alerts).where(alerts.c.id == key).values(incident_id=incident_id))
+        attach_recent(c, self.topology, location, incident_id, now, self.settings)
+        return incident_id
+
+    def receive(self, batch: list[Alert]) -> list[tuple[Run, bool]]:
+        results = {}
+        with self.db.begin() as c:
+            self._lock_deliveries(c)
+            now = datetime.now(UTC)
+            for alert in sorted(
+                batch,
+                key=lambda a: (
+                    a.changed_at if isinstance(a, PolledAlert) else "",
+                    a.status == "resolved",
+                    a.labels.get("severity") != self.settings.incident_severity,
+                ),
+            ):
+                at = (
+                    datetime.fromisoformat(alert.changed_at)
+                    if isinstance(alert, PolledAlert)
+                    else now
+                )
+                key, incident_id, fresh = store_alert(c, alert, now)
+                if fresh and not incident_id and alert.status == "firing":
+                    incident_id = self._match_or_open(c, alert, at, key)
+                if fresh and incident_id:
+                    c.execute(
+                        update(alerts).where(alerts.c.id == key).values(incident_id=incident_id)
+                    )
+                    c.execute(
+                        update(incidents)
+                        .where(incidents.c.id == incident_id)
+                        .where(
+                            incidents.c.last_alert_at.is_(None)
+                            | (incidents.c.last_alert_at < at.isoformat())
+                        )
+                        .values(last_alert_at=at.isoformat())
+                    )
+                if not incident_id:
+                    continue
+                explicit = "incident_id" in alert.labels
+                target = incidents.c.id == incident_id
+                if alert.status == "resolved":
+                    # Only the explicit demo protocol controls the incident status.
+                    if explicit and fresh:
+                        c.execute(
+                            update(incidents)
+                            .where(target)
+                            .values(status="resolved", resolved_at=now.isoformat())
+                        )
+                    continue
+                if incident_id in results:
+                    continue
+                # Manual runs have no dedup key. Reuse the original automatic run,
+                # including investigations started before grouping was enabled.
+                query = select(runs).where(runs.c.incident_id == incident_id)
+                if explicit:
+                    query = query.where(runs.c.dedup == key)
+                else:
+                    query = query.where(runs.c.dedup.is_not(None)).order_by(runs.c.created_at)
+                previous = c.execute(query).mappings().first()
+                if previous:
+                    results[incident_id] = Run(**previous), False
+                    continue
+                if explicit:
+                    c.execute(
+                        update(incidents)
+                        .where(target)
+                        .values(
+                            status="open",
+                            opened_at=alert.startsAt,
+                            resolved_at=None,
+                            resolved_by=None,
+                        )
+                    )
+                if not fresh:
+                    continue
+                run = self._new_run(incident_id)
+                c.execute(insert(runs).values(**run.model_dump(), dedup=key))
+                results[incident_id] = run, True
+        return list(results.values())
+
+    def recent(
+        self,
+        since: str,
+        *,
+        until: str | None = None,
+        unassigned: bool = False,
+        after: str | None = None,
+        limit: int | None = None,
+    ) -> list[StoredAlert]:
+        with self.db.connect() as c:
+            return recent(c, since, until=until, unassigned=unassigned, after=after, limit=limit)
+
+    def alerts(self, incident_id: str) -> list[Alert]:
+        with self.db.connect() as c:
+            if not c.scalar(select(incidents.c.id).where(incidents.c.id == incident_id)):
+                raise NotFound(incident_id)
+            return current_alerts(c, incident_id)
 
     def close_interrupted(self):
         """Background tasks do not survive a restart. Do not leave their runs open."""
@@ -79,8 +244,17 @@ class IncidentService:
             )
         return result
 
+    def _cases(self):
+        count = (
+            select(func.count())
+            .select_from(alerts)
+            .where(alerts.c.incident_id == incidents.c.id, alerts.c.status == "firing")
+            .scalar_subquery()
+        )
+        return select(incidents, count.label("alert_count"))
+
     def list(self, datacenter_id=None):
-        query = select(incidents).order_by(incidents.c.opened_at.desc(), incidents.c.id)
+        query = self._cases().order_by(incidents.c.opened_at.desc(), incidents.c.id)
         if datacenter_id:
             query = query.where(incidents.c.datacenter_id == datacenter_id)
         with self.db.connect() as c:
@@ -89,9 +263,7 @@ class IncidentService:
 
     def get(self, incident_id):
         with self.db.connect() as c:
-            row = (
-                c.execute(select(incidents).where(incidents.c.id == incident_id)).mappings().first()
-            )
+            row = c.execute(self._cases().where(incidents.c.id == incident_id)).mappings().first()
         if not row:
             raise NotFound(incident_id)
         return self._incident(row)
@@ -106,13 +278,16 @@ class IncidentService:
     def resolve(self, incident_id):
         self._update(incident_id, status="resolved")
 
-    def start(self, incident, dedup=None):
-        run = Run(
+    def _new_run(self, incident_id: str) -> Run:
+        return Run(
             id=uuid4().hex,
-            incident_id=incident.id,
+            incident_id=incident_id,
             status="running",
             created_at=datetime.now(UTC).isoformat(),
         )
+
+    def start(self, incident, dedup=None):
+        run = self._new_run(incident.id)
         try:
             with self.db.begin() as c:
                 c.execute(insert(runs).values(**run.model_dump(), dedup=dedup))
@@ -165,5 +340,5 @@ class IncidentService:
                 )
 
 
-def build(*, settings: Settings, db: Engine) -> IncidentProvider:
-    return IncidentService(db)
+def build(*, settings: Settings, db: Engine, topology: TopologyProvider) -> IncidentProvider:
+    return IncidentService(db, settings=settings, topology=topology)

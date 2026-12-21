@@ -34,11 +34,12 @@ def build_services(cfg, db) -> Services:
     telemetry = Telemetry(cfg.telemetry_url, cfg.telemetry_timeout_s)
     llm = LLM(cfg)
     known = knowledge.build(settings=cfg, db=db)
+    network = topology.build(settings=cfg)
     return Services(
         knowledge=known,
-        incidents=incidents.build(settings=cfg, db=db),
+        incidents=incidents.build(settings=cfg, db=db, topology=network),
         integrations=integrations.build(settings=cfg, telemetry=telemetry),
-        topology=topology.build(settings=cfg),
+        topology=network,
         agent=agent.build(settings=cfg, knowledge=known, telemetry=telemetry, llm=llm),
         archive=Archive(db),
         telemetry=telemetry,

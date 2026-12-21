@@ -34,6 +34,7 @@ class Incident(BaseModel):
     telemetry_run_id: str | None = None
     # "Under investigation" is derived from latest_run.status == "running".
     latest_run: Run | None = None
+    alert_count: int | None = None
     # When the last alert joined. An alert can join until MATCH_FAR_S after it.
     last_alert_at: str | None = None
     resolved_at: str | None = None
@@ -71,6 +72,13 @@ class Alert(BaseModel):
     status: Literal["firing", "resolved"] = "firing"
 
 
+class PolledAlert(Alert):
+    """An observed state change, with a stable source identity."""
+
+    annotation_id: int
+    changed_at: str
+
+
 class Webhook(BaseModel):
     alerts: list[Alert] = Field(min_length=1, max_length=30)
 
@@ -83,6 +91,8 @@ class StoredAlert(BaseModel):
     status: Literal["firing", "resolved"]
     starts_at: str
     received_at: str
+    annotation_id: int | None = None
+    changed_at: str | None = None
     labels: dict[str, str]
     # Copied from the labels. Empty when the alert did not say.
     severity: str | None = None
@@ -134,6 +144,17 @@ class AlertLog(Protocol):
 
 
 class IncidentProvider(Protocol):
+    def recent(
+        self,
+        since: str,
+        *,
+        until: str | None = None,
+        unassigned: bool = False,
+        after: str | None = None,
+        limit: int | None = None,
+    ) -> list[StoredAlert]: ...
+    def receive(self, batch: list[Alert]) -> list[tuple[Run, bool]]: ...
+    def alerts(self, incident_id: str) -> list[Alert]: ...
     def datacenters(self) -> list[Datacenter]: ...
     def list(self, datacenter_id: str | None = None) -> list[Incident]: ...
     def get(self, incident_id: str) -> Incident: ...
