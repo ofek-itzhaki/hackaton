@@ -17,7 +17,7 @@ One FastAPI server (`backend/`), one Next.js app (`frontend/`), SQLite by defaul
 | `make types` | Regenerate the API types after a contract change |
 | `make check` | Lint, tests and build. Must pass before you push and before you merge |
 
-Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Live measurements cover servers and switches. Gateways and storage are not connected yet and show as not measured. `llm` is not written yet, and the server refuses to start with it and names the file to write.
+Two settings choose what is live. `MEASUREMENTS=recorded|live` and `AGENT_ENGINE=rules|llm`. Live measurements cover servers and switches. Gateways and storage are not connected yet and show as not measured. `llm` lets the language model choose the read tools. It needs a key or `ant auth login`. A recorded incident gives it the stored samples only, never live telemetry, and when telemetry is unreachable it still reads documents, alerts and history.
 
 ## How an alert becomes a report
 

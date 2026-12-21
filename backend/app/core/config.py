@@ -25,7 +25,9 @@ class Settings(BaseSettings):
     llm_model: str = "claude-opus-5-5"
     llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     agent_max_turns: int = Field(default=12, ge=1, le=40)
+    # One request to the model, and the whole review with all its requests and tools.
     agent_timeout_s: float = Field(default=90, gt=0, le=600)
+    agent_review_timeout_s: float = Field(default=300, gt=0, le=1800)
 
     # Search by meaning in the documents. Without a key, search matches words only.
     embedding_api_key: SecretStr | None = None
