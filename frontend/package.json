@@ -12,6 +12,7 @@
     "types": "node generate.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/heebo": "^5.3.1",
     "@tanstack/react-query": "^5",
     "boopface": "0.10.3",
     "class-variance-authority": "^0.7.1",
