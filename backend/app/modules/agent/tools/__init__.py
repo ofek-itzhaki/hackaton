@@ -16,6 +16,8 @@ A file registers its tools when it is imported. Import it at the bottom of this 
 How to write one: .claude/skills/add-agent-tool/SKILL.md
 """
 
+import dataclasses
+import importlib
 import inspect
 import re
 from collections.abc import Awaitable, Callable
@@ -24,9 +26,10 @@ from dataclasses import dataclass
 from anthropic.lib.tools import BetaAsyncFunctionTool
 from pydantic import BaseModel
 
-from app.contracts.incidents import AlertLog, Incident, IncidentProvider
-from app.contracts.integrations import Snapshot
+from app.contracts.incidents import Incident, IncidentProvider
+from app.contracts.integrations import LogEntry, Snapshot, Source
 from app.contracts.knowledge import KnowledgeProvider
+from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
 from app.core.llm import read_tool
 
@@ -43,8 +46,11 @@ class ToolContext:
     knowledge: KnowledgeProvider
     incidents: IncidentProvider
     archive: Archive
-    # None until the alert log is written.
-    alerts: AlertLog | None = None
+    topology: TopologyProvider | None = None
+    # The connected measurement sources, as the sources panel lists them.
+    sources: list[Source] = dataclasses.field(default_factory=list)
+    # Turns stored samples into the lines of the log panel. In modules/integrations/logs.py.
+    logs: Callable[[Incident, Snapshot], list[LogEntry]] | None = None
 
 
 @dataclass(frozen=True)
@@ -123,4 +129,7 @@ class Registry:
 registry = Registry()
 tool = registry.tool
 
-# Import the tool files here, so that they register. None is written yet.
+# Import the tool files here, so that they register. They import `tool` from this file, so they
+# are loaded after it exists.
+for _source in ("alerts", "documents", "history", "mapping", "measurements", "reports"):
+    importlib.import_module(f"{__name__}.{_source}")
