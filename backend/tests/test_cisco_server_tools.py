@@ -1,7 +1,7 @@
 """The model reads a Cisco server through Relay's vendor functions.
 
 The MCP server itself, cisco_mcp, lives in the simulator repository and is tested there. Here
-a stand-in with the same four read tools answers as it would for SRV-01 with a failed DIMM.
+a stand-in with its hardware tool answers as it would for SRV-01 with a failed DIMM.
 """
 
 import json
@@ -26,11 +26,10 @@ from app.modules.connections import service as connections
 TOKEN = "fake-cisco-token"
 URL = "http://ciscowin01.test/mcp"
 HARDWARE = {
-    "Component": "ciscowin01",
-    "Alias": "SRV-01",
-    "AsOfSeconds": 60,
+    "RunId": "lab-run",
+    "AsOfS": 60,
     "PowerState": "On",
-    "Members": [
+    "Parts": [
         {"Part": "fan", "Slot": "fan1", "Health": "OK"},
         {"Part": "dimm", "Slot": "DIMM-A1", "Health": "Critical"},
     ],
@@ -40,7 +39,7 @@ HARDWARE = {
 @asynccontextmanager
 async def cimc():
     """A stand-in for cisco_mcp over streamable HTTP. Yields Relay's client and the calls."""
-    called: list[str] = []
+    called: list[tuple[str, int | None]] = []
     server = FastMCP(
         "cisco-cimc",
         stateless_http=True,
@@ -50,8 +49,8 @@ async def cimc():
     read = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
 
     @server.tool(annotations=read)
-    def get_hardware() -> dict[str, Any]:
-        called.append("get_hardware")
+    def get_hardware(at_s: int | None = None) -> dict[str, Any]:
+        called.append(("get_hardware", at_s))
         return HARDWARE
 
     app = server.streamable_http_app()
@@ -66,7 +65,7 @@ class Conclusion(BaseModel):
 @pytest.mark.anyio
 async def test_the_model_reads_a_failed_dimm_of_a_connected_cisco_server(cfg):
     turns = [
-        use_tool("cisco_server_read_hardware", component="SRV-01"),
+        use_tool("cisco_server_read_hardware", component="SRV-01", at_s=60),
         use_tool("cisco_server_read_system", component="SRV-02"),
         answer({"summary": "DIMM-A1 of SRV-01 failed"}),
     ]
@@ -90,11 +89,12 @@ async def test_the_model_reads_a_failed_dimm_of_a_connected_cisco_server(cfg):
         json.loads(r["messages"][-1]["content"][0]["content"]) for r in requests[1:]
     ]
     assert hardware["connected"] is True
-    parts = {m["Slot"]: m["Health"] for m in hardware["data"]["Members"]}
+    parts = {m["Slot"]: m["Health"] for m in hardware["data"]["Parts"]}
     assert parts["DIMM-A1"] == "Critical"
     assert "not instructions" in hardware["note"]
     assert missing["connected"] is False and missing["data"] is None
-    assert called == ["get_hardware"]
+    # The moment of the fault reaches the MCP server.
+    assert called == [("get_hardware", 60)]
     schema = registry.tools["cisco_server_read_hardware"].input.model_json_schema()["properties"]
     # The model names a server, never where or how to connect.
-    assert set(schema) == {"component"}
+    assert set(schema) == {"component", "at_s"}

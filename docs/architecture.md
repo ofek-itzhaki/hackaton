@@ -45,7 +45,7 @@
 
 **כלים מקומיים** קוראים את המידע של Relay עצמה. הם נרשמים ב־`backend/app/modules/agent/tools/`, קובץ אחד לכל מקור. הרישום בודק שלכל כלי יש שם תקין, תיאור שמסביר מתי להשתמש בו, קלט מתואר ותחנה.
 
-**כלי ספק** קוראים את שרת ה־MCP של רכיב מסוים: שער או שרת ניהול של Check Point, שרת Dell או Cisco, מערכת NetApp או מתג Cisco. אדם מחבר לרכיב שרת MCP עם כתובת וטוקן קבוע (`modules/connections`). לכל ספק יש קובץ ב־`tools/`, כמו `cisco_switch.py`, ובו רק רשימת הפונקציות. `tools/devices.py` עושה את השאר: המודל נותן רק שם רכיב, נקראים רק כלים שמוצהרים כקריאה בלבד, ורכיב בלי שרת מחזיר `connected=false`, כלומר לא נמדד. הפונקציות של שרת Cisco נכתבו. שרת ה־MCP שלו, שקורא את ה־API של הרכיבים בסימולטור, נמצא בריפו של הסימולטור, בתיקייה `cisco_mcp/`.
+**כלי ספק** קוראים את שרת ה־MCP של רכיב מסוים: שער או שרת ניהול של Check Point, שרת Dell או Cisco, מערכת NetApp או מתג Cisco. אדם מחבר לרכיב שרת MCP עם כתובת וטוקן קבוע (`modules/connections`). לכל ספק יש קובץ ב־`tools/`, כמו `cisco_switch.py`, ובו רק רשימת הפונקציות. `tools/devices.py` עושה את השאר: המודל נותן רק שם רכיב, נקראים רק כלים שמוצהרים כקריאה בלבד, ורכיב בלי שרת מחזיר `connected=false`, כלומר לא נמדד. הפונקציות של שרת Cisco נכתבו. שרת ה־MCP שלו נמצא ב־repo של הסימולטור, `hackaton-simulations`, בתיקייה `cisco_mcp`. הוא קורא את ה־API של הרכיבים בסימולטור, ושומר את הדגימות של הריצה כדי לענות גם לשנייה שעברה (`at_s`).
 
 כלי חדש כותבים לפי ה־skill [add-agent-tool](../.claude/skills/add-agent-tool/SKILL.md). סוכן קוד טוען אותו לבד כשמבקשים ממנו להוסיף כלי.
 
@@ -72,8 +72,8 @@
 | `list_past_incidents` | תקריות ודוחות | החלטה | אילו תקריות קודמות באותו אתר נגעו ברכיב או בשירות | נכתב, `tools/history.py` |
 | `read_past_incident` | תקריות ודוחות | החלטה | מה נבדק בתקרית עבר, ומה אדם אישר כסיבה | נכתב, `tools/history.py` |
 | `read_current_report` | תקריות ודוחות | החלטה | מה חקירה קודמת של התקרית הזאת כבר מצאה, כדי לא לחזור על בדיקות | נכתב, `tools/reports.py` |
-| `cisco_server_read_system`, ‏`cisco_server_read_hardware` | שרת ה־MCP של שרת Cisco | רשת ושרתים | האם השרת דלוק, ואיזה חלק בחומרה שלו נפל | נכתב, `tools/cisco_server.py` |
-| `cisco_server_read_network_ports`, ‏`cisco_server_read_performance` | שרת ה־MCP של שרת Cisco | רשת ושרתים | האם פורט של השרת למטה, ואם הכתיבות איטיות בגלל השרת עצמו | נכתב, `tools/cisco_server.py` |
+| `cisco_server_read_system`, ‏`cisco_server_read_hardware`, ‏`cisco_server_read_cpu_usage` | שרת ה־MCP של שרת Cisco | רשת ושרתים | האם השרת דלוק, איזה חלק בחומרה שלו נפל, והאם הוא עצמו עמוס, גם ברגע התקלה | נכתב, `tools/cisco_server.py` |
+| `cisco_server_read_network_ports`, ‏`cisco_server_read_changes` | שרת ה־MCP של שרת Cisco | רשת ושרתים | האם פורט של השרת למטה או קופץ ולאיזה פורט במתג הוא מחובר, ומה השתנה ומתי | נכתב, `tools/cisco_server.py` |
 
 כללים לכל כלי:
 
