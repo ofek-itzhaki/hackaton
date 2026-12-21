@@ -9,6 +9,14 @@ export const getAlerts = (incident_id: string, signal?: AbortSignal) =>
       signal,
     }),
   );
+/** Every delivery that joined the incident, in the order it was received. */
+export const getDeliveries = (incident_id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.GET("/api/alerts", {
+      params: { query: { incident_id, limit: 1000 } },
+      signal,
+    }),
+  );
 export const getReport = (incident_id: string, signal?: AbortSignal) =>
   unwrap(
     api.GET("/api/incidents/{incident_id}/report", {

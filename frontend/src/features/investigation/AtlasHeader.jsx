@@ -72,6 +72,19 @@ export function AtlasHeader({
           <Icon name="link" />
           Knowledge
         </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Events"
+          aria-expanded={sheet === "events"}
+          className="px-2.5"
+          onClick={() =>
+            sheet === "events" ? closeSheet() : inspect("events")
+          }
+        >
+          <Icon name="list" />
+          Events
+        </Button>
       </nav>
     </>
   );

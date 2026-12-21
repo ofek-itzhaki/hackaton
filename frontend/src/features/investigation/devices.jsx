@@ -30,6 +30,7 @@ import { NOT_MEASURED, words } from "./measured";
 export const vendors = ["Check Point", "Cisco Nexus", "NetApp"];
 export const panels = {
   alerts: "Alerts",
+  events: "Events",
   knowledge: "Used by Atlas",
   sources: "Sources & servers",
   report: "Report",

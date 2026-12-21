@@ -14,7 +14,7 @@ Read [the shared rules](../AGENTS.md) first. Look and wording are in [DESIGN.md]
 - Types come from `src/generated/api.ts`. Requests go in `features/<domain>/api.ts`, keys and `queryOptions` in `queries.ts`, writes in `mutations.ts`.
 - Every request variable is part of the query key. Pass `signal`. Do not copy server data into `useState`.
 - After a write, refresh only the keys it changed. Search is a query even though it uses POST.
-- `features/incidents/stream.ts` opens the only event stream of a run and writes it to the query cache. Read it from there. Do not open a second `EventSource`.
+- `features/incidents/stream.ts` opens the only event stream of a run, and the only alert stream of an incident, and writes them to the query cache. Read them from there. Do not open another `EventSource`.
 
 **The investigation screen**
 - `features/investigation/` was imported from a prototype. `tour.jsx` draws the map and expects five findings in a fixed order: impact, gateways, network, storage, decision.

@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { makeQueryClient } from "@/lib/query-client";
 import { knowledgeQueries, knowledgeKeys } from "../knowledge/queries";
 import { incidentQueries } from "./queries";
-import { mergeEvent } from "./stream";
+import { mergeDelivery, mergeEvent } from "./stream";
 import type { Schema } from "@/lib/api";
 
 it("keeps matching terms in different incident scopes separate", async () => {
@@ -44,4 +44,15 @@ it("deduplicates simultaneous readers of the same query", async () => {
   ).toEqual([1, 1]);
   expect(queryFn).toHaveBeenCalledTimes(1);
   cache.clear();
+});
+
+it("adds a streamed alert once, after the ones already read", () => {
+  const alert = (id: string) =>
+    ({ id, fingerprint: id, status: "firing" }) as Schema["StoredAlert"];
+  const rows = mergeDelivery([alert("a")], alert("b"));
+  expect(rows.map((r) => r.id)).toEqual(["a", "b"]);
+  expect(mergeDelivery(rows, alert("a"))).toBe(rows);
+  expect(incidentQueries.deliveries("INC-1").queryKey).not.toEqual(
+    incidentQueries.alerts("INC-1").queryKey,
+  );
 });

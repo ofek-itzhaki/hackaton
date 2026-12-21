@@ -5,6 +5,7 @@ import { integrationKeys } from "../integrations/queries";
 import { topologyKeys } from "../topology/queries";
 import { incidentKeys } from "./queries";
 type EventRow = Schema["Event"];
+type Delivery = Schema["StoredAlert"];
 
 export function mergeEvent(rows: EventRow[] = [], event: EventRow) {
   return rows.some((row) => row.seq === event.seq)
@@ -66,4 +67,32 @@ export function useRunStream(run: Schema["Run"] | undefined, ready: boolean) {
     };
     return () => es.close();
   }, [client, ready, runId, incident, active]);
+}
+
+export function mergeDelivery(rows: Delivery[] = [], alert: Delivery) {
+  return rows.some((row) => row.id === alert.id) ? rows : [...rows, alert];
+}
+// The alerts that join an incident, from its own stream. Fetch the history first;
+// the stream continues after its last alert and the browser resumes with Last-Event-ID.
+export function useAlertStream(incident: string, ready: boolean) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!ready) return;
+    const key = incidentKeys.deliveries(incident);
+    const last = client.getQueryData<Delivery[]>(key)?.at(-1)?.id;
+    const es = new EventSource(
+      "/api/incidents/" +
+        encodeURIComponent(incident) +
+        "/alerts/stream" +
+        (last ? "?after=" + encodeURIComponent(last) : ""),
+    );
+    es.onmessage = (msg) => {
+      const alert = JSON.parse(msg.data) as Delivery;
+      client.setQueryData<Delivery[]>(key, (old) => mergeDelivery(old, alert));
+      void client.invalidateQueries({
+        queryKey: incidentKeys.alerts(incident),
+      });
+    };
+    return () => es.close();
+  }, [client, ready, incident]);
 }
