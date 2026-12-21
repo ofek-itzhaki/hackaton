@@ -599,3 +599,33 @@ async def test_network_tools_reject_a_different_simulation_run(cfg, deps, monkey
     assert report.findings[2].tool == ""
     assert "gateway_sync" not in {t["name"] for t in requests[0]["tools"]}
     await built.llm.close()
+
+
+@pytest.mark.parametrize(
+    ("limit", "turns", "last", "status", "reason"),
+    [
+        (12, [use_tool("read_samples"), REFUSAL], "investigation.completed", "partial", "declined"),
+        (1, [use_tool("read_samples")], "investigation.completed", "partial", "limit"),
+        (12, [REFUSAL], "investigation.failed", None, None),
+    ],
+)
+def test_a_refused_or_limited_review_ends_and_the_incident_stays_open(
+    cfg, limit, turns, last, status, reason
+):
+    settings = cfg.model_copy(update={"agent_engine": "llm", "agent_max_turns": limit})
+    with TestClient(create_app(settings)) as client:
+        services = client.app.state.services
+        services.agent, _ = agent(settings, services, turns)
+        run = client.post("/api/investigations", json={"incident_id": "INC-0043"}).json()
+        events = client.get(f"/api/investigations/{run['id']}/events").json()
+        # The screen reaches a final state either way.
+        assert events[-1]["type"] == last
+        assert client.get("/api/incidents/INC-0043").json()["status"] == "open"
+        report = client.get("/api/incidents/INC-0043/report").json()
+        if status is None:
+            # Nothing was checked: no report of this investigation replaces the last one.
+            assert report["run_id"] != run["id"]
+        else:
+            assert report["run_id"] == run["id"] and report["status"] == status
+            assert report["findings"][0]["tool"] == "read_samples"
+            assert reason in report["missing"][0]
