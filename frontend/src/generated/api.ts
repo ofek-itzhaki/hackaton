@@ -1033,6 +1033,8 @@ export interface components {
             next_check?: components["schemas"]["NextCheck"] | null;
             /** Recovery */
             recovery: string;
+            /** Replayable */
+            replayable?: boolean | null;
             /** Run Id */
             run_id?: string | null;
             /**

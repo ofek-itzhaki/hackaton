@@ -80,6 +80,9 @@ class Report(BaseModel):
     # How long the investigation took and how many tools it called. Empty for the rules agent.
     duration_s: float | None = None
     checks: int | None = None
+    # True when the stored measurements cover every moment the screen's replay shows.
+    # Empty for a report stored before this was decided.
+    replayable: bool | None = None
 
 
 class Step(BaseModel):

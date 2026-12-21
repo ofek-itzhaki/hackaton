@@ -1287,6 +1287,17 @@
             "title": "Recovery",
             "type": "string"
           },
+          "replayable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replayable"
+          },
           "run_id": {
             "anyOf": [
               {
