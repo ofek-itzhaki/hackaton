@@ -41,11 +41,13 @@ def symptom(labels: dict[str, str]) -> str:
 
 
 def family(labels: dict[str, str]) -> str | None:
-    words = set(re.findall(r"[a-z]+", symptom(labels)))
+    # A hardware alert names the failed part in a label, and a log event its category.
+    hints = " ".join(labels.get(k, "") for k in ("part", "category")).casefold()
+    words = set(re.findall(r"[a-z]+", f"{symptom(labels)} {hints}"))
     for group, terms in (
         ("cpu", {"cpu", "processor"}),
         ("memory", {"memory", "oom", "ram"}),
-        ("network", {"crc", "port", "link", "packet", "uplink", "network"}),
+        ("network", {"crc", "port", "link", "packet", "uplink", "network", "interface"}),
         ("storage", {"storage", "disk", "volume", "mount", "read", "write", "iowait", "wait"}),
     ):
         if terms & words:
@@ -92,6 +94,8 @@ class Matcher:
             kinds = {family(a.labels) for a in local} - {None}
             if name and any(symptom(a.labels) == name for a in local):
                 score, reason = 0.98, "Same component and symptom"
+            elif run and run in runs and age(alert, case) <= self.settings.match_near_s:
+                score, reason = 0.95, "Same component and simulator run"
             elif kind and kinds and kind not in kinds:
                 return None
             elif kind in kinds and (
