@@ -32,10 +32,11 @@ pytestmark = pytest.mark.anyio
 REFUSAL = {"content": [], "stop_reason": "refusal"}
 
 
-def draft(*findings, classification="network"):
+def draft(*findings, classification="network", decisive_tool=""):
     return answer(
         {
             "classification": classification,
+            "decisive_tool": decisive_tool,
             "recommendation": "Inspect the SW-01 link remotely first",
             "findings": [
                 {
@@ -430,6 +431,74 @@ def test_an_investigation_through_the_api(cfg):
         assert client.get("/api/investigations/nope/tool-calls").status_code == 404
         # A model report offers the next check too.
         assert client.post("/api/incidents/INC-0043/next-check").status_code == 200
+
+
+def test_ticket_requires_a_measured_conclusion(cfg, monkeypatch) -> None:
+    from pydantic import SecretStr
+
+    cfg.agent_engine = "llm"
+    cfg.snow_enabled = True
+    cfg.snow_instance = "example"
+    cfg.snow_token = SecretStr("test")
+    cfg.snow_groups = {"network": "a" * 32}
+    requests = []
+    tickets = []
+
+    async def send(client: httpx.AsyncClient, request: httpx.Request, **kwargs) -> httpx.Response:
+        requests.append(request.method)
+        assert request.url.host == "example.service-now.com"
+        assert request.headers["authorization"] == "Bearer test"
+        latest = services.incidents.get("INC-0043").latest_run
+        assert latest.status == "completed"
+        assert services.archive.latest("INC-0043").run_id == latest.id
+        if request.method == "GET":
+            assert request.url.params["sysparm_query"] == "correlation_id=relay:INC-0043"
+            return httpx.Response(200, json={"result": tickets}, request=request)
+        tickets.append(json.loads(request.content))
+        return httpx.Response(201, json={"result": {"sys_id": "id"}}, request=request)
+
+    with TestClient(create_app(cfg)) as client:
+        services = client.app.state.services
+        monkeypatch.setattr(httpx.AsyncClient, "send", send)
+
+        def review(domain: str, tool: str) -> None:
+            result = draft(
+                (0, "read_samples", "CRC increased on SW-01"),
+                classification=domain,
+                decisive_tool=tool,
+            )
+            services.agent, _ = agent(cfg, services, [use_tool("read_samples"), result])
+            run = client.post("/api/investigations", json={"incident_id": "INC-0043"})
+            assert run.status_code == 202
+            report = client.get("/api/incidents/INC-0043/report").json()
+            assert report["status"] == "complete" and report["run_id"] == run.json()["id"]
+
+        review("unknown", "read_samples")
+        review("network", "")
+        review("network", "get_cpu_information")
+        review("server", "read_samples")
+        cfg.snow_enabled = False
+        review("network", "read_samples")
+        assert not requests
+        cfg.snow_enabled = True
+        review("network", "read_samples")
+        review("network", "read_samples")
+        assert requests == ["GET", "POST", "GET"]
+        (ticket,) = tickets
+        assert ticket["assignment_group"] == "a" * 32
+        assert ticket["correlation_id"] == "relay:INC-0043"
+        body = ticket["description"]
+        assert "Conclusion: CRC increased on SW-01" in body
+        assert "Inspect the SW-01 link remotely first" in body
+        assert "Check remotely." in body
+        assert "Not checked:" in body
+
+        async def offline(*args, **kwargs) -> httpx.Response:
+            raise httpx.ConnectError("offline")
+
+        monkeypatch.setattr(httpx.AsyncClient, "send", offline)
+        review("network", "read_samples")
+        assert services.incidents.get("INC-0043").latest_run.status == "completed"
 
 
 @pytest.fixture

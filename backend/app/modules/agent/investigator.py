@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel
 
-from app.contracts.agent import Finding, Report, Step, ToolCall
+from app.contracts.agent import ConclusiveReport, Finding, Report, Step, ToolCall
 from app.contracts.connections import ConnectionProvider
 from app.contracts.incidents import Incident, IncidentProvider, Scenario, StoredAlert
 from app.contracts.integrations import IntegrationProvider, LogEntry, Snapshot
@@ -40,6 +40,7 @@ from .tools import (
     registry,
 )
 from .tools.devices import DeviceReading
+from .tools.measurements import Samples
 
 log = logging.getLogger(__name__)
 
@@ -143,6 +144,9 @@ You may check a station again.
 
 When you have enough evidence, answer with a draft:
 - classification: network, server, ha (a gateway failed over) or unknown.
+- decisive_tool: the exact tool of the finding that establishes the fault in one domain. \
+Leave empty for a hypothesis, conflicting evidence, an affected component alone, or no \
+direct measurement. Explain the conclusion in that finding.
 - recommendation: the first thing the person on call should do, in one sentence.
 - findings: one for each thing you checked, with the tool whose result supports it. \
 Use the tool's exact name. Leave out stations you did not check."""
@@ -161,8 +165,26 @@ class DraftFinding(BaseModel):
 
 class Draft(BaseModel):
     classification: Scenario
+    decisive_tool: str = ""
     recommendation: str
     findings: list[DraftFinding]
+
+
+def supports_conclusion(domain: Scenario, tool: str, result: BaseModel | None) -> bool:
+    """Only measurements from this review can support a routing decision."""
+    if isinstance(result, Samples):
+        return bool(result.samples)
+    if isinstance(result, ToolResult):
+        source = {"network": "cisco", "server": "servers", "ha": "checkpoint"}.get(domain)
+        return any(
+            item.source == source and item.quality == "ok" and item.data for item in result.items
+        )
+    if isinstance(result, DeviceReading) and result.connected and result.data:
+        if domain == "network":
+            return tool in cisco_switch.TOOLS
+        if domain == "ha":
+            return tool in checkpoint_firewall.TOOLS or tool in checkpoint_management.TOOLS
+    return False
 
 
 class LLMAgent:
@@ -509,9 +531,12 @@ class Review:
         if self.failure and not measured:
             raise self.failure
         findings: list[Finding | None] = [None] * 5
+        decisive_tool = ""
         for f in self.draft.findings if self.draft else []:
             station = self.station_of(f.tool)
             if f.tool in measured and findings[station] is None:
+                if self.draft and f.tool == self.draft.decisive_tool and f.text.strip():
+                    decisive_tool = f.tool
                 findings[station] = Finding(
                     title=f.title,
                     text=f.text,
@@ -538,7 +563,7 @@ class Review:
             missing.insert(0, UNREACHABLE + ".")
         if self.failure:
             missing.insert(0, f"{self.failure}. The review stopped early.")
-        return Report(
+        report = Report(
             incident_id=self.incident.id,
             status="partial" if self.failure or self.unreachable else "complete",
             findings=[f or not_checked(i, self.unreachable) for i, f in enumerate(findings)],
@@ -552,6 +577,14 @@ class Review:
             duration_s=round(time.monotonic() - self.started, 1),
             checks=len(self.results),
         )
+        if (
+            report.status == "complete"
+            and report.scenario != "unknown"
+            and decisive_tool
+            and supports_conclusion(report.scenario, decisive_tool, measured.get(decisive_tool))
+        ):
+            return ConclusiveReport(**report.model_dump(), decisive_tool=decisive_tool)
+        return report
 
 
 def not_checked(station: int, unreachable: bool = False) -> Finding:
