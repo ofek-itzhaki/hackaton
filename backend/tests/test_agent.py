@@ -1,15 +1,19 @@
 """The model investigation, offline: recorded telemetry and a scripted model."""
 
 import asyncio
+import dataclasses
 import json
+from contextlib import asynccontextmanager
 
+import httpx
 import pytest
-from fakes import answer, recorded_telemetry, scripted_llm, use_tool
+from fakes import RECORDING, answer, recorded_telemetry, scripted_llm, use_tool
 from fastapi.testclient import TestClient
 
 from app.contracts.agent import Report, Step
 from app.contracts.incidents import StoredAlert
-from app.core.llm import LLMError
+from app.core.llm import CRASHED, LLMError
+from app.core.telemetry import Telemetry
 from app.main import create_app
 from app.modules.agent import service as agent_service
 from app.modules.agent.investigator import LOCAL_TOOLS, TELEMETRY_TOOLS, LLMAgent
@@ -47,20 +51,40 @@ def deps(cfg):
         yield client.app.state.services
 
 
-def case(deps, incident_id="INC-0043"):
+# The run the recorded telemetry holds. A live snapshot of the fault names it.
+NETWORK_RUN = RECORDING["cases"]["network"][0][2]["run_id"]
+
+
+def case(deps, incident_id="INC-0043", **snapshot):
+    """A live incident measured in the recorded telemetry run, unless `snapshot` says otherwise."""
     incident = deps.incidents.get(incident_id)
     run, _ = deps.incidents.start(incident)
-    snapshot = deps.integrations.preview(incident)
-    deps.archive.save_snapshot(incident.id, run.id, snapshot)
-    return incident, snapshot, run.id
-
-
-def agent(cfg, deps, turns, telemetry="network"):
-    llm, requests = scripted_llm(cfg, turns)
-    built = LLMAgent(
-        cfg, deps.knowledge, recorded_telemetry(telemetry), llm, deps.incidents, deps.archive
+    measured = deps.integrations.preview(incident).model_copy(
+        update={"mode": "live", "telemetry_run_id": NETWORK_RUN, **snapshot}
     )
+    deps.archive.save_snapshot(incident.id, run.id, measured)
+    return incident, measured, run.id
+
+
+def agent(cfg, deps, turns, telemetry: str | Telemetry = "network"):
+    llm, requests = scripted_llm(cfg, turns)
+    source = recorded_telemetry(telemetry) if isinstance(telemetry, str) else telemetry
+    built = LLMAgent(cfg, deps.knowledge, source, llm, deps.incidents, deps.archive)
     return built, requests
+
+
+class Unreachable(Telemetry):
+    """A telemetry service that refuses every connection."""
+
+    def __init__(self):
+        super().__init__("http://unreachable.test/mcp")
+        self.opened = 0
+
+    @asynccontextmanager
+    async def connect(self):
+        self.opened += 1
+        raise httpx.ConnectError("refused")
+        yield
 
 
 async def investigate(built, incident, snapshot, run_id, news=None):
@@ -129,6 +153,103 @@ async def test_each_check_is_shown_as_it_happens(cfg, deps):
         "Storage was not checked",
         "Decision was not checked",
     ]
+    # The check the measurements point at, as the rules engine derives it.
+    assert report.next_check and report.next_check.id == "optics"
+
+
+async def test_a_station_whose_tool_answered_is_never_not_checked(cfg, deps):
+    incident, snapshot, run_id = case(deps, missing=["NA-01"])
+    built, _ = agent(
+        cfg,
+        deps,
+        [
+            use_tool("servers_compare_writes"),
+            use_tool("get_volume_performance"),
+            # The draft leaves out the storage check that ran.
+            draft((0, "servers_compare_writes", "Only path A is slow")),
+        ],
+    )
+    _, report = await investigate(built, incident, snapshot, run_id)
+    storage = report.findings[3]
+    assert storage.tool == "get_volume_performance" and storage.result["items"]
+    assert storage.title != "Not checked" and storage.text
+    assert "Storage was not checked" not in report.missing
+    # What the snapshot did not measure is still said.
+    assert "NA-01 was not measured" in report.missing
+
+
+async def test_unreachable_telemetry_still_reviews_with_the_local_tools(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    built, requests = agent(
+        cfg,
+        deps,
+        [
+            use_tool("search_documents", query="CRC errors"),
+            draft((4, "search_documents", "The runbook says to inspect the link")),
+        ],
+        telemetry=Unreachable(),
+    )
+    steps, report = await investigate(built, incident, snapshot, run_id)
+    offered = {tool["name"] for tool in requests[0]["tools"]}
+    assert offered and not offered & set(TELEMETRY_TOOLS)
+    assert "unreachable" in requests[0]["messages"][0]["content"]
+    assert report.status == "partial"
+    assert report.missing[0].startswith("Telemetry was unreachable")
+    assert report.findings[4].tool == "search_documents"
+    # The telemetry stations say they were not measured, never a value.
+    for finding in report.findings[:4]:
+        assert finding.title == "Not checked" and "not measured" in finding.text
+        assert finding.result == {}
+
+
+async def test_a_recorded_incident_never_reads_another_runs_telemetry(cfg, deps):
+    incident, snapshot, run_id = case(deps, mode="recorded")
+    telemetry = Unreachable()
+    built, requests = agent(cfg, deps, [use_tool("read_samples"), draft()], telemetry=telemetry)
+    _, report = await investigate(built, incident, snapshot, run_id)
+    assert telemetry.opened == 0
+    offered = {tool["name"] for tool in requests[0]["tools"]}
+    assert "read_samples" in offered and not offered & set(TELEMETRY_TOOLS)
+    assert "recorded incident" in requests[0]["messages"][0]["content"]
+    assert report.status == "complete" and report.findings[0].tool == "read_samples"
+
+
+async def test_a_live_incident_reads_only_its_own_run(cfg, deps):
+    incident, snapshot, run_id = case(deps, telemetry_run_id="another-run")
+    built, _ = agent(cfg, deps, [use_tool("servers_compare_writes"), draft()])
+    steps, report = await investigate(built, incident, snapshot, run_id)
+    done = next(s for s in steps if s.type == "tool.completed")
+    assert done.failed is True
+    assert report.findings[0].title == "Not checked"
+    [call] = deps.archive.tool_calls(run_id)
+    assert call.result is None
+
+
+async def test_a_crashed_tool_is_stored_and_shown_as_failed(cfg, deps, monkeypatch):
+    async def crash(context, input):
+        raise KeyError("secret-detail")
+
+    tool = registry.tools["search_documents"]
+    monkeypatch.setitem(registry.tools, tool.name, dataclasses.replace(tool, run=crash))
+    incident, snapshot, run_id = case(deps)
+    built, requests = agent(cfg, deps, [use_tool("search_documents", query="CRC"), draft()])
+    steps, report = await investigate(built, incident, snapshot, run_id)
+    done = next(s for s in steps if s.type == "tool.completed")
+    assert done.failed is True and CRASHED in done.label
+    [call] = deps.archive.tool_calls(run_id)
+    assert call.tool == "search_documents" and call.error == CRASHED and call.result is None
+    result = requests[1]["messages"][-1]["content"][0]
+    assert result["is_error"] is True and "secret-detail" not in json.dumps(result)
+    assert report.findings[4].title == "Not checked"
+
+
+async def test_a_call_the_model_sent_wrong_is_told_apart_from_a_crash(cfg, deps):
+    incident, snapshot, run_id = case(deps)
+    built, _ = agent(cfg, deps, [use_tool("search_documents"), draft()])
+    steps, _ = await investigate(built, incident, snapshot, run_id)
+    done = next(s for s in steps if s.type == "tool.completed")
+    assert done.failed is True and "invalid" in done.label and CRASHED not in done.label
+    assert deps.archive.tool_calls(run_id) == []
 
 
 async def test_the_model_gets_no_hint_of_the_answer(cfg, deps):
@@ -194,7 +315,9 @@ async def test_a_review_with_nothing_checked_fails(cfg, deps):
 
 async def test_a_review_that_runs_out_of_time_ends(cfg, deps):
     incident, snapshot, run_id = case(deps)
-    built, _ = agent(cfg.model_copy(update={"agent_timeout_s": 0.5}), deps, [])
+    # One model request may take long. The whole review has its own limit.
+    limits = {"agent_timeout_s": 600, "agent_review_timeout_s": 0.5}
+    built, _ = agent(cfg.model_copy(update=limits), deps, [])
 
     async def slow_run(system, prompt, tools, output, steer=None):
         await asyncio.sleep(5)
@@ -283,7 +406,8 @@ def test_an_investigation_through_the_api(cfg):
         services.agent, _ = agent(
             cfg,
             services,
-            [use_tool("servers_compare_writes"), draft((0, "servers_compare_writes", "Slow"))],
+            # A recorded incident: its stored samples, never another run's telemetry.
+            [use_tool("read_samples"), draft((0, "read_samples", "Slow"))],
         )
         run = client.post("/api/investigations", json={"incident_id": "INC-0043"}).json()
         events = client.get(f"/api/investigations/{run['id']}/events").json()
@@ -292,9 +416,13 @@ def test_an_investigation_through_the_api(cfg):
         assert "tool.started" in kinds and "tool.completed" in kinds
         report = client.get("/api/incidents/INC-0043/report").json()
         assert report["run_id"] == run["id"] and report["findings"][0]["title"] == "Slow"
-        assert [c.tool for c in services.archive.tool_calls(run["id"])] == [
-            "servers_compare_writes"
-        ]
+        # The stored checks are served without calling the model or a tool again.
+        calls = client.get(f"/api/investigations/{run['id']}/tool-calls").json()
+        assert [(c["seq"], c["tool"], c["station"]) for c in calls] == [(1, "read_samples", 0)]
+        assert calls[0]["result"]["samples"] and calls[0]["error"] is None
+        assert client.get("/api/investigations/nope/tool-calls").status_code == 404
+        # A model report offers the next check too.
+        assert client.post("/api/incidents/INC-0043/next-check").status_code == 200
 
 
 async def test_every_registered_tool_runs_through_the_agent(cfg, deps):

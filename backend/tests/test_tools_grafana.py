@@ -101,7 +101,8 @@ async def test_review_uses_grafana_at_incident_time(cfg: Settings) -> None:
             deps.connections.devices = Devices(transport=httpx.ASGITransport(app))
             assert client.put(URL, json=SERVER).status_code == 200
             assert await deps.connections.check_monitoring("DC-01") == ["logs", "metrics", "traces"]
-            incident, snapshot, run = case(deps)
+            # A recorded incident: Grafana is read at the time it opened.
+            incident, snapshot, run = case(deps, mode="recorded")
             incident = incident.model_copy(update={"component": "SRV-01", "service": "files-a"})
             names = ["read_incident_logs", "read_service_metrics", "search_error_traces"]
             built, requests = agent(

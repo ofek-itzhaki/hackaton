@@ -40,6 +40,18 @@ FAMILIES = {
 MAX_LOGS = 12
 
 
+def follow(snapshot):
+    """The next check the measurements point at. Reads the snapshot, never the scenario."""
+    point = incident_sample(snapshot)
+    if point is None:
+        return None
+    return next_check.choose(
+        standby_down=snapshot.gateway.get("CP-02") == "down",
+        waits_locally=(point.local_wait_ms or 0) > 0,
+        link_suspect=network_fault(snapshot, point)[0] in ("errors", "port"),
+    )
+
+
 class RulesAgent:
     """Explains a snapshot with fixed rules. Works offline and never calls a model."""
 
@@ -144,11 +156,7 @@ class RulesAgent:
             status="partial" if missing else "complete",
             scenario=incident.scenario,
             findings=findings,
-            next_check=next_check.choose(
-                standby_down=snapshot.gateway.get("CP-02") == "down",
-                waits_locally=local,
-                link_suspect=fault[0] in ("errors", "port"),
-            ),
+            next_check=follow(snapshot),
             recovery=recovery(snapshot),
             missing=missing,
         )

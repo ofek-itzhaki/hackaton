@@ -115,6 +115,21 @@ test("investigate, attach context, chat and switch cases", async ({
   await page.getByRole("button", { name: "Open report" }).click();
   await expect(button("Download report")).toBeVisible();
   await expect(page.getByText(/At \+90 s, CP-02/)).toBeVisible();
+  // A person confirms what fixed it, and the report joins Knowledge once.
+  await button("This solved it").click();
+  await page.getByLabel("What fixed it").fill("Restarted CP-02");
+  await button("Add to Knowledge").click();
+  await expect(page.getByText("Added to Knowledge")).toBeVisible();
+  await button("Open in Library").click();
+  const solvedHere = page.locator(".lib-card", { hasText: "Solved here" });
+  await expect(solvedHere.first()).toContainText("INC-0044 · Solved fault");
+  const before = await solvedHere.count();
+  page.once("dialog", (d) => d.accept());
+  await solvedHere
+    .first()
+    .getByRole("button", { name: /^Delete/ })
+    .click();
+  await expect(solvedHere).toHaveCount(before - 1);
   await page.goto("/#incident/INC-0045");
   await finishRun(page, request);
   await page.locator(".guide .mention").first().click();

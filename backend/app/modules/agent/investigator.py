@@ -10,6 +10,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
+from contextlib import AsyncExitStack
 from datetime import UTC, datetime
 
 from pydantic import BaseModel
@@ -24,9 +25,9 @@ from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
 from app.core.config import Settings
 from app.core.llm import LLM, LLMError, telemetry_tools
-from app.core.telemetry import Telemetry, TelemetryError
+from app.core.telemetry import Telemetry, TelemetryError, TelemetrySession
 
-from .rules import RulesAgent
+from .rules import RulesAgent, follow
 from .tools import ToolContext, registry
 
 log = logging.getLogger(__name__)
@@ -89,6 +90,10 @@ NOT_CHECKED = (
 TELLING = ("_ms", "delta", "error", "drop", "deny")
 WAITING = "Waiting for another review"
 OUT_OF_TIME = "The review ran out of time"
+UNREACHABLE = (
+    "Telemetry was unreachable, so nothing was measured live. "
+    "The review used stored measurements, documents, alerts and history only"
+)
 # How many investigations may call the model at once. The others wait their turn.
 PARALLEL = 2
 
@@ -206,12 +211,14 @@ class Review:
         self.station = None
         self.draft: Draft | None = None
         self.failure: Exception | None = None
+        # Set when the telemetry service could not be reached. The local tools still run.
+        self.unreachable = False
         self.started = time.monotonic()
 
     async def steps(self):
         """Yields each step as it happens, then the report. The model runs in its own task."""
         task = asyncio.create_task(self.run())
-        deadline = asyncio.get_running_loop().time() + self.agent.settings.agent_timeout_s
+        deadline = asyncio.get_running_loop().time() + self.agent.settings.agent_review_timeout_s
         try:
             while True:
                 left = deadline - asyncio.get_running_loop().time()
@@ -233,12 +240,11 @@ class Review:
 
     async def run(self):
         try:
-            # A recorded snapshot names a run that the telemetry server may not hold.
-            pin = self.snapshot.telemetry_run_id if self.snapshot.mode == "live" else None
-            async with self.agent.telemetry.session(run_id=pin) as session:
+            async with AsyncExitStack() as stack:
+                session = await self.connect(stack)
                 tools = []
-                until_s = self.moment()
-                if until_s is not None:
+                until_s = self.moment() if session else None
+                if session and until_s is not None:
                     allowed = [name for name in TELEMETRY_TOOLS if name in session.tools]
                     tools += telemetry_tools(session, allowed, until_s, self.on_result)
                 local = LOCAL_TOOLS & set(registry.tools)
@@ -274,6 +280,24 @@ class Review:
             self.failure = exc
         finally:
             self.queue.put_nowait(None)
+
+    async def connect(self, stack: AsyncExitStack) -> TelemetrySession | None:
+        """The telemetry of this incident's own run, or None.
+
+        A recorded snapshot was measured in a run that the telemetry server does not hold, and
+        whatever run it holds belongs to another fault. So only a live snapshot reads telemetry,
+        pinned to its run: a reading of any other run fails instead of becoming evidence.
+        """
+        if self.snapshot.mode != "live" or not self.snapshot.telemetry_run_id:
+            return None
+        try:
+            return await stack.enter_async_context(
+                self.agent.telemetry.session(run_id=self.snapshot.telemetry_run_id)
+            )
+        except TelemetryError as exc:
+            log.warning("Telemetry for %s unreachable: %s", self.incident.id, exc)
+            self.unreachable = True
+            return None
 
     def moment(self) -> int | None:
         """The time telemetry is read at: the fault, or the last sample. None without data."""
@@ -312,7 +336,17 @@ class Review:
         if opening:
             lines.append("Alerts that opened it:")
             lines += [describe(a) for a in opening]
-        if until_s is None:
+        if self.unreachable:
+            lines.append(
+                "The telemetry service is unreachable, so no telemetry tool is available. "
+                "Use the other tools, and name in your findings what could not be measured."
+            )
+        elif self.snapshot.mode != "live" and self.snapshot.samples:
+            lines.append(
+                "This is a recorded incident. Live telemetry belongs to another run, so it is not "
+                "offered. Its stored measurements are read with read_samples."
+            )
+        elif until_s is None:
             lines.append("No telemetry was measured for it.")
         else:
             lines.append(
@@ -367,7 +401,10 @@ class Review:
 
     def unanswered(self):
         for name in self.pending:
-            self.emit("tool.completed", "Not checked · invalid input", self.station_of(name), True)
+            # A call that ran, even one that crashed, reached on_result. This one never ran.
+            self.emit(
+                "tool.completed", "Not checked · the call was invalid", self.station_of(name), True
+            )
         self.pending.clear()
 
     def steer(self) -> str | None:
@@ -404,51 +441,59 @@ class Review:
         if self.failure and not measured:
             raise self.failure
         findings: list[Finding | None] = [None] * 5
-        if self.draft:
-            for f in self.draft.findings:
-                station = self.station_of(f.tool)
-                if f.tool in measured and findings[station] is None:
-                    findings[station] = Finding(
-                        title=f.title,
-                        text=f.text,
-                        tool=f.tool,
-                        result=measured[f.tool].model_dump(mode="json"),
-                        question=f.question,
-                        answer=f.answer,
-                    )
-        else:
-            for name, result in measured.items():
-                station = self.station_of(name)
-                if findings[station] is None:
-                    findings[station] = Finding(
-                        title=name,
-                        text=summary(result),
-                        tool=name,
-                        result=result.model_dump(mode="json"),
-                        question="",
-                        answer="",
-                    )
+        for f in self.draft.findings if self.draft else []:
+            station = self.station_of(f.tool)
+            if f.tool in measured and findings[station] is None:
+                findings[station] = Finding(
+                    title=f.title,
+                    text=f.text,
+                    tool=f.tool,
+                    result=measured[f.tool].model_dump(mode="json"),
+                    question=f.question,
+                    answer=f.answer,
+                )
+        # A station whose tool answered was checked, whether or not the draft cites it.
+        for name, result in measured.items():
+            station = self.station_of(name)
+            if findings[station] is None:
+                findings[station] = Finding(
+                    title=name,
+                    text=summary(result),
+                    tool=name,
+                    result=result.model_dump(mode="json"),
+                    question="",
+                    answer="",
+                )
         missing = [NOT_CHECKED[i] for i, f in enumerate(findings) if f is None]
+        missing += [f"{device} was not measured" for device in self.snapshot.missing]
+        if self.unreachable:
+            missing.insert(0, UNREACHABLE + ".")
         if self.failure:
             missing.insert(0, f"{self.failure}. The review stopped early.")
         return Report(
             incident_id=self.incident.id,
-            status="partial" if self.failure else "complete",
-            findings=[f or not_checked(i) for i, f in enumerate(findings)],
+            status="partial" if self.failure or self.unreachable else "complete",
+            findings=[f or not_checked(i, self.unreachable) for i, f in enumerate(findings)],
             recovery=self.draft.recommendation
             if self.draft
             else "The review stopped before a recommendation. Run the checks again.",
             scenario=self.draft.classification if self.draft else "unknown",
             missing=missing,
+            # The same check the rules engine suggests, from the stored measurements only.
+            next_check=follow(self.snapshot),
             duration_s=round(time.monotonic() - self.started, 1),
             checks=len(self.results),
         )
 
 
-def not_checked(station: int) -> Finding:
+def not_checked(station: int, unreachable: bool = False) -> Finding:
+    # Missing is not zero: a station that needed telemetry says it was not measured.
+    text = NOT_CHECKED[station] + "."
+    if unreachable and station < 4:
+        text = NOT_CHECKED[station] + ". Telemetry was unreachable, so it was not measured."
     return Finding(
         title="Not checked",
-        text=NOT_CHECKED[station] + ".",
+        text=text,
         tool="",
         result={},
         question="",
