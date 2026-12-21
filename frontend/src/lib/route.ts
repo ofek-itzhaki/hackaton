@@ -4,11 +4,13 @@ export type Route =
   | { page: "home" }
   | { page: "incident"; id: string; library: boolean }
   | { page: "chat"; id: string }
-  | { page: "library" };
+  | { page: "library" }
+  | { page: "devices" };
 
 export function parseRoute(hash: string): Route {
   const [page, id, sub] = hash.replace(/^#/, "").split("/");
   if (page === "library") return { page: "library" };
+  if (page === "devices") return { page: "devices" };
   if (page === "chat" && id) return { page: "chat", id };
   if (page === "incident" && id)
     return { page: "incident", id, library: sub === "library" };
@@ -17,6 +19,7 @@ export function parseRoute(hash: string): Route {
 export const links = {
   home: "#",
   library: "#library",
+  devices: "#devices",
   chat: (id: string) => "#chat/" + id,
   incident: (id: string) => "#incident/" + id,
   incidentLibrary: (id: string) => "#incident/" + id + "/library",

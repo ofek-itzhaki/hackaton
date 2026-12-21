@@ -156,6 +156,88 @@
         "title": "Check",
         "type": "object"
       },
+      "Component": {
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Connection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "datacenter_id": {
+            "title": "Datacenter Id",
+            "type": "string"
+          },
+          "found_by": {
+            "title": "Found By",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "checkpoint_firewall",
+              "checkpoint_management",
+              "dell_server",
+              "netapp_storage",
+              "cisco_switch"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "datacenter_id",
+          "found_by"
+        ],
+        "title": "Component",
+        "type": "object"
+      },
+      "Connection": {
+        "properties": {
+          "added_at": {
+            "title": "Added At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "checkpoint_firewall",
+              "checkpoint_management",
+              "dell_server",
+              "netapp_storage",
+              "cisco_switch"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "token_set": {
+            "title": "Token Set",
+            "type": "boolean"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "url",
+          "token_set",
+          "added_at"
+        ],
+        "title": "Connection",
+        "type": "object"
+      },
       "Datacenter": {
         "properties": {
           "alert": {
@@ -825,6 +907,38 @@
           "excerpt"
         ],
         "title": "Match",
+        "type": "object"
+      },
+      "NewConnection": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "checkpoint_firewall",
+              "checkpoint_management",
+              "dell_server",
+              "netapp_storage",
+              "cisco_switch"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "token": {
+            "format": "password",
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "url",
+          "token"
+        ],
+        "title": "NewConnection",
         "type": "object"
       },
       "NextCheck": {
@@ -1670,6 +1784,116 @@
         "summary": "Infrastructure",
         "tags": [
           "agent"
+        ]
+      }
+    },
+    "/api/components": {
+      "get": {
+        "operationId": "components_api_components_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Component"
+                  },
+                  "title": "Response Components Api Components Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Components",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/components/{component_id}/connection": {
+      "delete": {
+        "operationId": "disconnect_api_components__component_id__connection_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect",
+        "tags": [
+          "connections"
+        ]
+      },
+      "put": {
+        "operationId": "connect_api_components__component_id__connection_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Component"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect",
+        "tags": [
+          "connections"
         ]
       }
     },

@@ -2,6 +2,7 @@ from alembic import context
 
 # Importing a file of tables registers them on the metadata.
 import app.core.archive
+import app.modules.connections.models
 import app.modules.incidents.models
 import app.modules.knowledge.models  # noqa: F401
 from app.core.config import Settings

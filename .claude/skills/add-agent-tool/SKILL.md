@@ -20,7 +20,9 @@ Before writing, search `registry.tools` and the catalog in `docs/architecture.md
 
 ## 2. Place it
 
-One file per source in `backend/app/modules/agent/tools/`: `documents.py`, `alerts.py`, `history.py`, `measurements.py`, `mapping.py`. Add to the file of the source, or create it and import it at the bottom of `tools/__init__.py`. A file that is not imported there registers nothing.
+One file per source in `backend/app/modules/agent/tools/`: `documents.py`, `alerts.py`, `history.py`, `measurements.py`, `mapping.py`. Add to the file of the source, or create it and add its name to `TOOL_FILES` at the bottom of `tools/__init__.py`. A file that is not listed there registers nothing.
+
+A read of a component's own MCP server (a Check Point gateway or management server, a Dell server, a NetApp system, a Cisco switch) is a vendor function. Add it to the vendor's file, such as `cisco_switch.py`, with `<vendor>.function(...)`. `devices.py` explains the rules and does the rest: it finds the component's connection, calls only tools that read, and returns `connected=False` for a component without a server.
 
 ## 3. Write the input, the output and the function
 
@@ -107,5 +109,5 @@ Run `make check`. Then try it once with the scripted model, and only after the p
 - [ ] It reads only, through `context`, inside this incident and at the time of the fault.
 - [ ] It returns no `scenario` and no fault name.
 - [ ] Tests cover real data and missing data, and failed before the code.
-- [ ] It is imported in `tools/__init__.py`, allowed in the investigator and listed in `docs/architecture.md`.
+- [ ] Its file is listed in `TOOL_FILES` in `tools/__init__.py`, allowed in the investigator and listed in `docs/architecture.md`.
 - [ ] `make check` passes.

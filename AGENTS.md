@@ -47,6 +47,7 @@ Grafana ─alerts─▶ match ─incident─▶ investigation ─▶ one report
 | Match an alert to an incident | Contract and settings ready | `AlertMatcher` → `incidents/matching.py` |
 | The agent loop over the read tools | Clients ready | `agent/investigator.py` |
 | Register a read tool for the model | Works, no tool written yet | `agent/tools/`, `read_tool` in `core/llm.py` |
+| Connect a component to its vendor's MCP server, read it from a vendor tool | Works, no vendor function written yet. Discovery is a lab list | `modules/connections/`, `core/devices.py`, `agent/tools/devices.py` |
 | Steer a running investigation | Hook ready: `llm.run(steer=...)`, `investigate(news=...)` | `incidents/investigation.py`, `agent/investigator.py` |
 
 Until the matcher is written, an alert without an `incident_id` label lands on INC-0043.

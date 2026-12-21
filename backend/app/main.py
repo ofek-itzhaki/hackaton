@@ -2,6 +2,7 @@ import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.checks import Check, run_checks
@@ -10,6 +11,7 @@ from app.core.database import database, metadata
 from app.core.dependencies import build_services
 from app.core.errors import InvalidInput, NotFound, Unavailable
 from app.modules.agent import router as agent
+from app.modules.connections import router as connections
 from app.modules.incidents import router as incidents
 from app.modules.incidents.polling import poll_alerts
 from app.modules.integrations import router as integrations
@@ -47,7 +49,7 @@ def create_app(settings: Settings | None = None):
             engine.dispose()
 
     api = FastAPI(title="Relay", version="0.1.0", lifespan=lifespan)
-    for module in [agent, knowledge, topology, integrations, incidents]:
+    for module in [agent, knowledge, topology, integrations, incidents, connections]:
         api.include_router(module.router, prefix="/api")
 
     @api.get("/api/health")
@@ -70,6 +72,13 @@ def create_app(settings: Settings | None = None):
     @api.exception_handler(NotFound)
     async def missing(request: Request, exc: NotFound):
         return JSONResponse({"detail": "Unknown identifier"}, status_code=404)
+
+    @api.exception_handler(RequestValidationError)
+    async def malformed(request: Request, exc: RequestValidationError):
+        # The default answer quotes the rejected body, which can hold a token. Say where and why.
+        fields = ("type", "loc", "msg")
+        detail = [{key: e[key] for key in fields if key in e} for e in exc.errors()]
+        return JSONResponse({"detail": detail}, status_code=422)
 
     @api.exception_handler(InvalidInput)
     async def invalid(request: Request, exc: InvalidInput):

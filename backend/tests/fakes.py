@@ -3,6 +3,7 @@
 `recorded_telemetry("network")` answers the calls listed in scripts/telemetry.py.
 `scripted_llm(cfg, turns)` returns an LLM that replays `turns`, and the requests it received.
 `scripted_embeddings(cfg)` returns embeddings in which texts that share words are close.
+`device_server(token)` runs a component's MCP server in the test and returns the client for it.
 """
 
 import json
@@ -14,11 +15,14 @@ from pathlib import Path
 
 import httpx
 import httpx2
+from mcp.server.fastmcp import FastMCP
 from mcp.server.lowlevel import Server
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.memory import create_connected_server_and_client_session
-from mcp.types import CallToolResult, TextContent, Tool
+from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
 
 from app.core.config import Settings
+from app.core.devices import Devices
 from app.core.embeddings import Embeddings
 from app.core.llm import LLM
 from app.core.telemetry import Telemetry
@@ -144,3 +148,48 @@ async def call_tool(context, name: str, **arguments):
     """Runs a registered read tool as the model would, with validated input."""
     tool = registry.tools[name]
     return await tool.run(context, tool.input(**arguments))
+
+
+@asynccontextmanager
+async def device_server(token: str):
+    """A component's MCP server over streamable HTTP, inside the test. Yields the client and
+    the names of the tools that were called. A request without the bearer token gets 401.
+
+    Its tools: `read_status` declares that it reads, `restart` that it writes, and
+    `read_unannotated` declares nothing.
+    """
+    called: list[str] = []
+    server = FastMCP(
+        "device",
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    def read_status(interface: str = "all") -> dict[str, str]:
+        called.append("read_status")
+        return {"interface": interface, "oper": "up"}
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True))
+    def restart() -> str:
+        called.append("restart")
+        return "restarted"
+
+    @server.tool()
+    def read_unannotated() -> str:
+        called.append("read_unannotated")
+        return "uptime 12 days"
+
+    app = server.streamable_http_app()
+    expected = f"Bearer {token}".encode()
+
+    async def guarded(scope, receive, send):
+        if scope["type"] == "http" and dict(scope["headers"]).get(b"authorization") != expected:
+            await send({"type": "http.response.start", "status": 401, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+            return
+        await app(scope, receive, send)
+
+    async with server.session_manager.run():
+        yield Devices(transport=httpx.ASGITransport(guarded)), called

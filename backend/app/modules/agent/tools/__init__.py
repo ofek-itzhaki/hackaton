@@ -12,7 +12,7 @@
         recommending an action, to cite the procedure.'''
         ...
 
-A file registers its tools when it is imported. Import it at the bottom of this file.
+A file registers its tools when it is imported. Add its name to TOOL_FILES at the bottom.
 How to write one: .claude/skills/add-agent-tool/SKILL.md
 """
 
@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from anthropic.lib.tools import BetaAsyncFunctionTool
 from pydantic import BaseModel
 
+from app.contracts.connections import ConnectionProvider
 from app.contracts.incidents import Incident, IncidentProvider
 from app.contracts.integrations import LogEntry, Snapshot, Source
 from app.contracts.knowledge import KnowledgeProvider
@@ -51,6 +52,8 @@ class ToolContext:
     sources: list[Source] = dataclasses.field(default_factory=list)
     # Turns stored samples into the lines of the log panel. In modules/integrations/logs.py.
     logs: Callable[[Incident, Snapshot], list[LogEntry]] | None = None
+    # The MCP servers of the components. None when the investigation may not read them.
+    connections: ConnectionProvider | None = None
 
 
 @dataclass(frozen=True)
@@ -129,7 +132,20 @@ class Registry:
 registry = Registry()
 tool = registry.tool
 
-# Import the tool files here, so that they register. They import `tool` from this file, so they
-# are loaded after it exists.
-for _source in ("alerts", "documents", "history", "mapping", "measurements", "reports"):
-    importlib.import_module(f"{__name__}.{_source}")
+# The tool files, imported after the registry exists so that they register.
+# The vendor files list the read functions of each vendor's MCP server. See devices.py.
+TOOL_FILES = (
+    "alerts",
+    "documents",
+    "history",
+    "mapping",
+    "measurements",
+    "reports",
+    "checkpoint_firewall",
+    "checkpoint_management",
+    "cisco_switch",
+    "dell_server",
+    "netapp_storage",
+)
+for _file in TOOL_FILES:
+    importlib.import_module(f"{__name__}.{_file}")
