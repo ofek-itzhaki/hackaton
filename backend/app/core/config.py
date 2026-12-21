@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     grafana_url: str | None = None
     grafana_token: SecretStr | None = None
     grafana_poll_seconds: int = Field(default=10, ge=1, le=300)
+    loki_datasource_uid: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,40}$")
+    classify_log_events: bool = False
 
     # Encrypts the tokens of the components' MCP servers in the database. Without it, no
     # token is stored. A Fernet key: 32 random bytes in URL-safe base64.

@@ -55,9 +55,9 @@ async def poll_once(
 @asynccontextmanager
 async def poll_alerts(
     settings: Settings, db: Engine, deps: Services, read: Reader
-) -> AsyncIterator[None]:
+) -> AsyncIterator[httpx.AsyncClient | None]:
     if not settings.grafana_url:
-        yield
+        yield None
         return
     endpoint = urlsplit(settings.grafana_url)
     if (
@@ -98,7 +98,7 @@ async def poll_alerts(
 
         loop = asyncio.create_task(worker())
         try:
-            yield
+            yield client
         finally:
             loop.cancel()
             await asyncio.gather(loop, return_exceptions=True)
