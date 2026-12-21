@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty";
 import { links, parseRoute, useRoute } from "@/lib/route";
 import type { Schema } from "@/lib/api";
 import { InfrastructureChat } from "../agent/InfrastructureChat";
+import { DevicesPage } from "../connections/DevicesPage";
 import { CallFlight } from "../incidents/CallFlight";
 import { Sidebar } from "../incidents/Sidebar";
 import { useCalls, type Call } from "../incidents/calls";
@@ -46,7 +47,8 @@ export default function Workspace() {
   // Atlas brings the reader along, unless they are in the middle of something.
   function read() {
     const here = parseRoute(location.hash);
-    if (!call || here.page === "library") return;
+    // Nor is a person who is connecting a device.
+    if (!call || here.page === "library" || here.page === "devices") return;
     // A question about the infrastructure is not interrupted either.
     if (here.page === "chat") {
       const thread = readThread(here.id);
@@ -75,6 +77,7 @@ export default function Workspace() {
         calls={queue}
         openId={openId}
         library={route.page === "library"}
+        devices={route.page === "devices"}
         chats={chats}
         chatId={route.page === "chat" ? route.id : undefined}
         open={menu}
@@ -107,15 +110,19 @@ export default function Workspace() {
           <b>
             {route.page === "library"
               ? "Library"
-              : route.page === "chat"
-                ? (chats.find((c) => c.id === route.id)?.title ?? "New chat")
-                : (incident?.title ?? "Relay")}
+              : route.page === "devices"
+                ? "Devices"
+                : route.page === "chat"
+                  ? (chats.find((c) => c.id === route.id)?.title ?? "New chat")
+                  : (incident?.title ?? "Relay")}
           </b>
         </header>
         {route.page === "home" ? (
           <HomePage incidents={list.data} />
         ) : route.page === "library" ? (
           <KnowledgePanel />
+        ) : route.page === "devices" ? (
+          <DevicesPage />
         ) : route.page === "chat" ? (
           <InfrastructureChat key={route.id} id={route.id} />
         ) : incident && route.page === "incident" ? (

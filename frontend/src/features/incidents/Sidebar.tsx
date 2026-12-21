@@ -41,6 +41,7 @@ export function Sidebar({
   calls,
   openId,
   library,
+  devices,
   chats,
   chatId,
   open,
@@ -51,6 +52,7 @@ export function Sidebar({
   calls: Call[];
   openId?: string;
   library: boolean;
+  devices: boolean;
   /** Questions about the infrastructure, outside any incident. */
   chats: Chat[];
   chatId?: string;
@@ -178,6 +180,29 @@ export function Sidebar({
                 <path d="M5 4v16M10 4v16M14.5 4.8l4.5 15" />
               </svg>
               Library
+            </a>
+          </Button>
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-9 px-2.5 text-foreground aria-[current]:bg-border"
+          >
+            <a href={links.devices} aria-current={devices ? "page" : undefined}>
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 5h16v5H4zM4 14h16v5H4zM8 7.5h.01M8 16.5h.01" />
+              </svg>
+              Devices
             </a>
           </Button>
           <Button
