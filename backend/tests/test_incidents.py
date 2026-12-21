@@ -10,9 +10,11 @@ from app.main import create_app
 from app.modules.incidents import models, service
 from app.modules.topology import service as topology
 
+# One start time for every send, and newer than the incidents the server opens at start.
+STARTS = datetime.now(UTC).isoformat()
 
-def alert(status: str, starts: str | None = None) -> dict:
-    starts = starts or datetime.now(UTC).isoformat()
+
+def alert(status, starts=STARTS):
     labels = {"incident_id": "INC-0045"}
     return {"fingerprint": "srv", "startsAt": starts, "labels": labels, "status": status}
 
@@ -233,14 +235,13 @@ def test_datacenter_alert_follows_the_webhook(cfg):
 
         assert dc()["open_incidents"] == 1 and dc()["alert"]["id"] == "INC-0043"
         assert dc("DC-03")["alert"] is None
-        starts = datetime.now(UTC).isoformat()
-        send(alert("firing", starts))
+        send(alert("firing"))
         assert dc()["open_incidents"] == 2
         assert dc()["alert"]["id"] == "INC-0045"
         assert dc()["alert"]["latest_run"]["status"] == "completed"
-        send(alert("resolved", starts))
+        send(alert("resolved"))
         assert dc()["open_incidents"] == 1
-        send(alert("firing", starts))  # The same alert again
+        send(alert("firing"))  # The same alert again
         assert dc()["open_incidents"] == 1
         rows = client.get("/api/incidents", params={"datacenter_id": "DC-01"}).json()
         assert [r["id"] for r in rows] == ["INC-0045", "INC-0043"]

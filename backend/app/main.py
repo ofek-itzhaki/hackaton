@@ -1,3 +1,4 @@
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -14,6 +15,7 @@ from app.modules.incidents.polling import poll_alerts
 from app.modules.integrations import router as integrations
 from app.modules.integrations.grafana import read_changes
 from app.modules.knowledge import router as knowledge
+from app.modules.knowledge.embedding import embed
 from app.modules.topology import router as topology
 
 
@@ -29,7 +31,14 @@ def create_app(settings: Settings | None = None):
             app.state.settings = cfg
             app.state.db = engine
             app.state.services = build_services(cfg, engine)
-            app.state.services.knowledge.seed()
+            known = app.state.services.knowledge
+            known.seed()
+            if waiting := known.waiting():
+                # Embedding can take a while. The server answers meanwhile.
+                app.state.embedding = threading.Thread(
+                    target=embed, args=(known, waiting), daemon=True
+                )
+                app.state.embedding.start()
             async with poll_alerts(cfg, engine, app.state.services, read_changes):
                 yield
         finally:

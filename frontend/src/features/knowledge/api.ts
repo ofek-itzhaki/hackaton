@@ -1,6 +1,13 @@
 import { api, unwrap } from "@/lib/api";
 export const listDocuments = (signal?: AbortSignal) =>
   unwrap(api.GET("/api/knowledge/documents", { signal }));
+export const listSections = (document_id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.GET("/api/knowledge/documents/{document_id}/sections", {
+      params: { path: { document_id } },
+      signal,
+    }),
+  );
 export const searchDocuments = (
   scope: string,
   query: string,

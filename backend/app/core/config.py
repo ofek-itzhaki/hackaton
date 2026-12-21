@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     agent_max_turns: int = Field(default=12, ge=1, le=40)
     agent_timeout_s: float = Field(default=90, gt=0, le=600)
 
+    # Search by meaning in the documents. Without a key, search matches words only.
+    embedding_api_key: SecretStr | None = None
+    embedding_model: str = "text-embedding-3-small"
+    # A section further than this in cosine distance from the query is not close in meaning.
+    # Depends on the model. 0 is the same meaning, 1 is unrelated. Measured on the starter
+    # documents: a right section is up to 0.72 away, an unrelated question at least 0.75.
+    embedding_max_distance: float = Field(default=0.73, ge=0, le=2)
+
     # An alert of this severity opens an incident. The others are stored for the agent to read.
     jev_api_key: SecretStr | None = None
     incident_severity: str = "critical"

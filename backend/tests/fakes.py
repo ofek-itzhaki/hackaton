@@ -2,18 +2,24 @@
 
 `recorded_telemetry("network")` answers the calls listed in scripts/telemetry.py.
 `scripted_llm(cfg, turns)` returns an LLM that replays `turns`, and the requests it received.
+`scripted_embeddings(cfg)` returns embeddings in which texts that share words are close.
 """
 
 import json
+import re
+import zlib
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 import httpx2
 from mcp.server.lowlevel import Server
 from mcp.shared.memory import create_connected_server_and_client_session
 from mcp.types import CallToolResult, TextContent, Tool
 
 from app.core.config import Settings
+from app.core.embeddings import Embeddings
 from app.core.llm import LLM
 from app.core.telemetry import Telemetry
 
@@ -81,3 +87,35 @@ def scripted_llm(cfg: Settings, turns: list[dict]) -> tuple[LLM, list[dict]]:
 
 
 _TEST_KEY = Settings(_env_file=None, llm_api_key="test").llm_api_key
+
+
+def word_vector(text: str, size: int = 64) -> list[float]:
+    """Counts the words of a text in `size` buckets. Texts that share words point the same way."""
+    vector = [0.0] * size
+    for word in re.findall(r"[\w-]{2,}", text.casefold()):
+        vector[zlib.crc32(word.encode()) % size] += 1
+    return vector
+
+
+def scripted_embeddings(
+    cfg: Settings, status: int = 200, vector: Callable[[str], list[float]] = word_vector
+) -> tuple[Embeddings, list[dict]]:
+    """Embeddings with a key and no network. Any other `status` is how every request fails.
+
+    `vector` turns one text into its vector. By default texts that share words are close.
+    """
+    requests = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        requests.append(body)
+        if status != 200:
+            return httpx.Response(status, json={"error": {"message": "scripted failure"}})
+        data = [
+            {"object": "embedding", "index": i, "embedding": vector(text)}
+            for i, text in enumerate(body["input"])
+        ]
+        return httpx.Response(200, json={"object": "list", "data": data})
+
+    cfg = cfg.model_copy(update={"embedding_api_key": _TEST_KEY})
+    return Embeddings(cfg, transport=httpx.MockTransport(respond)), requests
