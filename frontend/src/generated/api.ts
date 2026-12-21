@@ -418,6 +418,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/log-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Log Events */
+        get: operations["log_events_api_log_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/logs": {
         parameters: {
             query?: never;
@@ -777,6 +794,36 @@ export interface components {
             message: string;
             /** Observed At */
             observed_at: string;
+        };
+        /** LogEvent */
+        LogEvent: {
+            /** Attempts */
+            attempts: number;
+            /** Category */
+            category: string | null;
+            /** Component */
+            component: string;
+            /** Confidence */
+            confidence: number | null;
+            /** Details */
+            details: {
+                [key: string]: string | number;
+            };
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Observed At */
+            observed_at: string;
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "classified" | "failed";
+            /** Telemetry Run Id */
+            telemetry_run_id: string;
         };
         /**
          * Marks
@@ -1823,6 +1870,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Match"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_events_api_log_events_get: {
+        parameters: {
+            query?: {
+                telemetry_run_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEvent"][];
                 };
             };
             /** @description Validation Error */

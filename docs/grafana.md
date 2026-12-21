@@ -17,7 +17,18 @@ The first read covers the last minute. Subsequent reads resume from `poll_positi
 
 The `alerts` table records each transition to Alerting as `firing` and each return from Alerting or Recovering to Normal as `resolved`. Intermediate states are ignored. An annotation replay does not start another investigation. Recovery updates the alert while leaving incident closure to the operator.
 
-Set the rule labels `project=relay`, `component` and `severity`. The component must match an ID in `backend/app/data/topology.json` to join a case automatically. Vendor names are never used for matching. By default a critical alert can open a case. A warning can join an open case on the same site and path. Unknown components stay available for correlation. This is basic grouping. No correlation model runs here.
+Set the rule labels `project=relay`, `component` and `severity`. The component must match an ID in `backend/app/data/topology.json` to join a case automatically. By default a critical alert can open a case. A warning can join an open case. Unknown components stay available for correlation. Alert matching can also use Jev when a key is configured.
+
+## Classify simulator log events
+
+1. Run the database upgrade above before starting Relay. Use one polling worker per database.
+2. Set `LOKI_DATASOURCE_UID=loki` in the backend's environment alongside `GRAFANA_URL`. The Grafana identity needs query access to that datasource. Leave the UID unset to disable this pipeline.
+3. To send selected simulator fields to TypeSafe System One, set `CLASSIFY_LOG_EVENTS=true` and supply `JEV_API_KEY` via the local environment. Restart the backend. The same key also enables existing alert matching independently of this switch.
+4. Start a network simulation. Open [stored events](http://127.0.0.1:8010/api/log-events) and filter with `?telemetry_run_id=<simulator run ID>&limit=100`. The API serves up to 500 rows, newest first. Reading it makes no external requests.
+
+The backend queries the Grafana datasource proxy for the simulator dashboard's six event kinds (`anomaly`, `syslog`, `journal`, `pressure`, `ha_event`, `ems`). Only simulated `relay.v1` records from the four lab sources qualify. The first poll covers the last hour with a one-minute overlap. Later polls resume from `log_cursors`, advancing only after the events are saved. Replayed records keep their original classification. Raw lines, arbitrary labels, run IDs and timestamps are excluded from the classifier request. It receives source, component, kind and selected structured fields such as state, port, metric and value.
+
+`log_events` holds pending work and results. With classification disabled, events stay pending until enabled. Each classification yields a category (network, host, gateway, storage, recovery or other) and confidence. A failed request retries after 30, 60, 120 and 240 seconds. Five failed attempts leave the event marked `failed`. A worker crash releases the claim after one minute and may repeat a model call. Events are retained until explicitly removed. These classifications do not open or resolve incidents. Grafana alert history remains the input for that workflow.
 
 ## Read events for correlation
 

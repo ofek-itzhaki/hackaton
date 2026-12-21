@@ -16,6 +16,7 @@ from app.modules.incidents import router as incidents
 from app.modules.incidents.polling import poll_alerts
 from app.modules.integrations import router as integrations
 from app.modules.integrations.grafana import read_changes
+from app.modules.integrations.log_events import poll_events
 from app.modules.knowledge import router as knowledge
 from app.modules.knowledge.embedding import embed
 from app.modules.topology import router as topology
@@ -41,8 +42,9 @@ def create_app(settings: Settings | None = None):
                     target=embed, args=(known, waiting), daemon=True
                 )
                 app.state.embedding.start()
-            async with poll_alerts(cfg, engine, app.state.services, read_changes):
-                yield
+            async with poll_alerts(cfg, engine, app.state.services, read_changes) as client:
+                async with poll_events(client, cfg, engine, app.state.services.llm):
+                    yield
         finally:
             if started := getattr(app.state, "services", None):
                 await started.llm.close()

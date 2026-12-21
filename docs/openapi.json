@@ -787,6 +787,101 @@
         "title": "LogEntry",
         "type": "object"
       },
+      "LogEvent": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "details": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "Details",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "classified",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "telemetry_run_id": {
+            "title": "Telemetry Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "telemetry_run_id",
+          "observed_at",
+          "source",
+          "component",
+          "kind",
+          "details",
+          "status",
+          "category",
+          "confidence",
+          "attempts"
+        ],
+        "title": "LogEvent",
+        "type": "object"
+      },
       "Marks": {
         "description": "Times of the samples worth showing. None means that the moment was not observed.",
         "properties": {
@@ -2757,6 +2852,71 @@
         "summary": "Search",
         "tags": [
           "knowledge"
+        ]
+      }
+    },
+    "/api/log-events": {
+      "get": {
+        "operationId": "log_events_api_log_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "telemetry_run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Telemetry Run Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogEvent"
+                  },
+                  "title": "Response Log Events Api Log Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log Events",
+        "tags": [
+          "integrations"
         ]
       }
     },
