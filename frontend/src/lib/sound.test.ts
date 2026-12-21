@@ -36,7 +36,7 @@ describe("sound", () => {
   it("keeps every sound short", () => {
     for (const tones of Object.values(palette)) {
       const end = Math.max(...tones.map((t) => t.at + t.length));
-      expect(end).toBeLessThanOrEqual(0.7);
+      expect(end).toBeLessThanOrEqual(1);
     }
   });
 });

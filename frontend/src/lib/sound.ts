@@ -37,19 +37,19 @@ const tone = (
 ): Tone => ({ freq, at, length, gain, wave, to });
 
 export const palette: Record<Sound, Tone[]> = {
-  tick: [tone(1800, 0, 0.018, 0.12, "triangle")],
-  send: [tone(720, 0, 0.06, 0.18, "sine", 1080)],
+  tick: [tone(1800, 0, 0.05, 0.25, "triangle")],
+  send: [tone(660, 0, 0.14, 0.35, "sine", 990)],
   // A bright, glassy tick around 2.3 kHz with a softer octave under it.
-  reply: [tone(2300, 0, 0.04, 0.14, "triangle"), tone(1150, 0, 0.06, 0.06)],
-  alert: [tone(880, 0, 0.12, 0.2), tone(1320, 0.13, 0.16, 0.2)],
+  reply: [tone(2300, 0, 0.12, 0.25, "triangle"), tone(1150, 0, 0.2, 0.2)],
+  alert: [tone(880, 0, 0.2, 0.4), tone(1320, 0.2, 0.3, 0.4)],
   done: [
-    tone(1047, 0, 0.32, 0.14),
-    tone(1319, 0.08, 0.32, 0.14),
-    tone(1568, 0.16, 0.45, 0.14),
+    tone(1047, 0, 0.5, 0.3),
+    tone(1319, 0.1, 0.5, 0.3),
+    tone(1568, 0.2, 0.8, 0.3),
   ],
   fail: [
-    tone(440, 0, 0.14, 0.14, "triangle"),
-    tone(330, 0.15, 0.22, 0.14, "triangle"),
+    tone(440, 0, 0.22, 0.35, "triangle"),
+    tone(330, 0.22, 0.34, 0.35, "triangle"),
   ],
 };
 
@@ -121,7 +121,7 @@ export function play(sound: Sound) {
     osc.frequency.setValueAtTime(t.freq, begin);
     if (t.to) osc.frequency.exponentialRampToValueAtTime(t.to, end);
     env.gain.setValueAtTime(0.0001, begin);
-    env.gain.exponentialRampToValueAtTime(t.gain, begin + 0.004);
+    env.gain.exponentialRampToValueAtTime(t.gain, begin + 0.008);
     env.gain.exponentialRampToValueAtTime(0.0001, end);
     osc.connect(env).connect(ctx.destination);
     osc.start(begin);
