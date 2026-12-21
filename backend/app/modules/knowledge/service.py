@@ -148,6 +148,16 @@ class KnowledgeService:
             if not c.execute(delete(documents).where(documents.c.id == document_id)).rowcount:
                 raise NotFound(document_id)
 
+    def read(self, document_id: str, scope: str) -> str:
+        query = select(documents.c.content).where(
+            documents.c.id == document_id, documents.c.scope.in_(["global", scope])
+        )
+        with self.db.connect() as c:
+            content = c.scalar(query)
+        if content is None:
+            raise NotFound(document_id)
+        return content
+
     def sections(self, document_id: str) -> list[Section]:
         with self.db.connect() as c:
             if not c.scalar(select(documents.c.id).where(documents.c.id == document_id)):
