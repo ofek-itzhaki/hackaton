@@ -1,4 +1,5 @@
 import { AlertList } from "../incidents/AlertList";
+import { EventQueue } from "../incidents/EventQueue";
 import { IncidentEvents } from "../incidents/IncidentEvents";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { CallIntro } from "../incidents/CallIntro";
 import { CHECKS } from "../incidents/live";
 import { LiveRun } from "../incidents/LiveRun";
 import { useStartRun } from "../incidents/mutations";
+import { useDeliveries } from "../incidents/stream";
 import { SourcePanel } from "../integrations/SourcePanel";
 import { KnowledgePanel } from "../knowledge/KnowledgePanel";
 import { UsedKnowledge } from "../knowledge/UsedKnowledge";
@@ -86,6 +88,7 @@ export default function Tour({
       reportSteps.map((label, i) => ({ id: String(i), label })),
     );
   const thread = useThread(incident.id);
+  const deliveries = useDeliveries(incident.id).data;
   const { messages, draft, asking, pending } = thread;
   const patch = (change) => patchThread(incident.id, change);
   const edit = (text) => patch(() => ({ draft: text }));
@@ -466,6 +469,9 @@ export default function Tour({
             tick={replaying ? tick : 0}
             notes={notes}
             hold={() => setFollow(false)}
+            queue={
+              <EventQueue rows={deliveries} onOpen={() => inspect("events")} />
+            }
           />
           <Playbar
             end={end}
@@ -562,6 +568,7 @@ export default function Tour({
             sheet={sheet}
             closeSheet={closeSheet}
             tools={tools}
+            events={deliveries?.length}
           />
           <div className="thread" ref={scroll}>
             <CallIntro

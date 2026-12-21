@@ -1,10 +1,10 @@
 import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Schema } from "@/lib/api";
 import { play } from "@/lib/sound";
 import { integrationKeys } from "../integrations/queries";
 import { topologyKeys } from "../topology/queries";
-import { incidentKeys } from "./queries";
+import { incidentKeys, incidentQueries } from "./queries";
 type EventRow = Schema["Event"];
 type Delivery = Schema["StoredAlert"];
 
@@ -101,4 +101,11 @@ export function useAlertStream(incident: string, ready: boolean) {
     };
     return () => es.close();
   }, [client, ready, incident]);
+}
+
+// The alerts of an incident, kept current for as long as the incident screen is open.
+export function useDeliveries(incident: string) {
+  const deliveries = useQuery(incidentQueries.deliveries(incident));
+  useAlertStream(incident, deliveries.isSuccess);
+  return deliveries;
 }

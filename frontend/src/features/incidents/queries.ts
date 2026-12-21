@@ -29,7 +29,7 @@ export const incidentQueries = {
       queryFn: ({ signal }) => requests.getAlerts(id, signal),
       refetchInterval: 4000,
     }),
-  // Read once. useAlertStream keeps it current while the tab is open.
+  // Read once. useDeliveries keeps it current while the incident is open.
   deliveries: (id: string) =>
     queryOptions({
       queryKey: incidentKeys.deliveries(id),
