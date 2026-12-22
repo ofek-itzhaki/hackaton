@@ -216,3 +216,14 @@ async def test_before_an_investigation_the_model_is_not_asked(cfg, deps):
     reply, requests = await ask_incident(cfg, deps, [], pending, snapshot, question="Why?")
     assert "not investigated yet" in reply.ans
     assert requests == []
+
+
+async def test_before_an_investigation_a_matching_document_is_quoted(cfg, deps):
+    incident = deps.incidents.get("INC-0043")
+    snapshot = deps.integrations.preview(incident)
+    pending = Report(incident_id=incident.id, status="pending", findings=[], recovery="")
+    deps.knowledge.upload("fans.md", incident.id, "# Fans\n\nReplace the zebra fan.")
+    reply, requests = await ask_incident(cfg, deps, [], pending, snapshot, question="zebra")
+    assert reply.ans == "Replace the zebra fan."
+    assert [source.title for source in reply.sources] == ["fans.md"]
+    assert requests == []

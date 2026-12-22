@@ -2,6 +2,7 @@
 
 from app.contracts.agent import Answer, Evidence, NextCheck
 from app.contracts.integrations import Sample, Snapshot
+from app.core.samples import SWITCHES, incident_sample, new_errors
 
 OPTICS = NextCheck(id="optics", label="Compare optical readings")
 STANDBY = NextCheck(id="standby", label="Check CP-02 again")
@@ -13,6 +14,54 @@ MOCK_OPTICS = {
     "link": "SW-01 Eth1/7 to NA-01",
     "rx_dbm": {"SW-01": -9.8, "NA-01": -2.6},
 }
+
+
+def cited(snapshot, tool):
+    """The stored result of a tool. Two calls of one tool, one per switch, become one result."""
+    results = [c["result"] for c in snapshot.calls if c["tool"] == tool]
+    if len(results) < 2:
+        return results[0] if results else None
+    return {
+        **results[0],
+        "items": [item for r in results for item in r.get("items", [])],
+        "missing": sorted({m for r in results for m in r.get("missing", [])}),
+    }
+
+
+def port_rows(snapshot):
+    """The port that leads to the storage, by switch."""
+    result = cited(snapshot, "get_nd_fabric_network_analytics") or {}
+    return {
+        i["component"]: i["data"]
+        for i in result.get("items", [])
+        if i.get("kind") == "port" and i.get("quality") == "ok"
+    }
+
+
+def network_fault(snapshot, point):
+    """The switch that stands out: ("port" | "errors" | "clean" | "unknown", switch)."""
+    ports = port_rows(snapshot)
+    for switch in SWITCHES:
+        if ports.get(switch, {}).get("oper") == "down":
+            return "port", switch
+    errors = {s: new_errors(snapshot.samples, point, s) for s in SWITCHES}
+    known = {s: n for s, n in errors.items() if n is not None}
+    if not known:
+        return "unknown", None
+    worst = max(known, key=known.get)
+    return ("errors", worst) if known[worst] else ("clean", None)
+
+
+def follow(snapshot):
+    """The next check the measurements point at. Reads the snapshot, never the scenario."""
+    point = incident_sample(snapshot)
+    if point is None:
+        return None
+    return choose(
+        standby_down=snapshot.gateway.get("CP-02") == "down",
+        waits_locally=(point.local_wait_ms or 0) > 0,
+        link_suspect=network_fault(snapshot, point)[0] in ("errors", "port"),
+    )
 
 
 def choose(*, standby_down: bool, waits_locally: bool, link_suspect: bool) -> NextCheck | None:

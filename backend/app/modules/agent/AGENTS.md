@@ -2,7 +2,7 @@
 
 Read [the shared rules](../../../../AGENTS.md) first.
 
-`rules.py` explains a snapshot with fixed rules, and `readings.py` puts its measurements into words. It is the offline option and the fallback when the model fails, so keep it working. The model option goes in `investigator.py` and is connected in `service.py`.
+`investigator.py` is the live agent. `rules.py` explains a snapshot with fixed rules for the demo, and `readings.py` puts its measurements into words. `service.py` chooses one of them, and the live agent never imports the demo's files. When the model fails, the live agent returns a partial report of its own. `next_check.py` serves both.
 
 **`investigate`**
 - Yield each `Step` when it happens. The map and the chat show steps as they arrive.
@@ -39,7 +39,7 @@ Read [the shared rules](../../../../AGENTS.md) first.
 
 **`report` and `chat`**
 - `report` runs whenever a screen opens before a result is stored. It never calls a model or a tool.
-- `chat` answers about one investigated incident and cites what it read. With the model it is `conversation.py`: the stored report is the first result, and the model checks further with the local tools of this incident only. Before an investigation, and with the rules agent, it answers from the stored report by fixed rules. It never starts an investigation.
+- `chat` answers about one investigated incident and cites what it read. With the model it is `conversation.py`: the stored report is the first result, and the model checks further with the local tools of this incident only. Before an investigation it quotes a matching document or says that nothing was investigated. The rules agent answers from the stored report by fixed rules. It never starts an investigation.
 - `ask_infrastructure` answers a question that belongs to no incident. With the model it is `conversation.py`: the model reads every datacenter through the tools of `tools/fleet.py` and the local tools of a named incident, and cites the results by number. With the rules agent it filters the stored log lines. It never starts an investigation either.
 
 Test with `scripted_llm` and `recorded_telemetry` from `tests/fakes.py`. The network and server faults show the same slow write, and must lead to different conclusions.

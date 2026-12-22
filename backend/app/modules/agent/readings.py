@@ -6,33 +6,13 @@ Each function returns (title, text) for one finding.
 from app.contracts.integrations import Sample, Snapshot
 from app.core.samples import GATEWAYS, SWITCHES, before, new_errors, slow
 
+from .next_check import port_rows
+
 NOT_MEASURED = "not measured"
 
 
 def milliseconds(value):
     return NOT_MEASURED if value is None else f"{value} ms"
-
-
-def cited(snapshot, tool):
-    """The stored result of a tool. Two calls of one tool, one per switch, become one result."""
-    results = [c["result"] for c in snapshot.calls if c["tool"] == tool]
-    if len(results) < 2:
-        return results[0] if results else None
-    return {
-        **results[0],
-        "items": [item for r in results for item in r.get("items", [])],
-        "missing": sorted({m for r in results for m in r.get("missing", [])}),
-    }
-
-
-def port_rows(snapshot):
-    """The port that leads to the storage, by switch."""
-    result = cited(snapshot, "get_nd_fabric_network_analytics") or {}
-    return {
-        i["component"]: i["data"]
-        for i in result.get("items", [])
-        if i.get("kind") == "port" and i.get("quality") == "ok"
-    }
 
 
 def impact(snapshot, point, ha, fault):
@@ -84,20 +64,6 @@ def standby_answer(snapshot):
         name = GATEWAYS[states.index("down")]
         return f"Standby is normal. {name} is down, so it cannot take over."
     return "No. One active and one standby member is normal."
-
-
-def network_fault(snapshot, point):
-    """The switch that stands out: ("port" | "errors" | "clean" | "unknown", switch)."""
-    ports = port_rows(snapshot)
-    for switch in SWITCHES:
-        if ports.get(switch, {}).get("oper") == "down":
-            return "port", switch
-    errors = {s: new_errors(snapshot.samples, point, s) for s in SWITCHES}
-    known = {s: n for s, n in errors.items() if n is not None}
-    if not known:
-        return "unknown", None
-    worst = max(known, key=known.get)
-    return ("errors", worst) if known[worst] else ("clean", None)
 
 
 def network(snapshot, point, fault, local):
