@@ -128,4 +128,4 @@ $report.findings | Format-Table title, text -Wrap
 .\.venv\Scripts\python.exe -m pytest -q tests/test_rules_ticketing.py tests/test_live.py tests/test_agent.py
 ```
 
-קוד רלוונטי למפתחים נמצא ב־[הגדרות](../backend/app/core/config.py), [כללי ההכרעה](../backend/app/modules/agent/rules.py), [סיום החקירה](../backend/app/modules/incidents/investigation.py) ו־[שליחת הכרטיס](../backend/app/core/ticketing.py). החיבור משתמש ב־`POST /oauth_token.do` וב־GET ו־POST אל [Table API](https://www.servicenow.com/docs/r/api-reference/rest-apis/c_TableAPI.html) בנתיב `/api/now/table/incident`.
+קוד רלוונטי למפתחים נמצא ב־[הגדרות](../backend/app/core/config.py), [כללי ההכרעה](../backend/app/demo/rules.py), [סיום החקירה](../backend/app/modules/incidents/investigation.py) ו־[שליחת הכרטיס](../backend/app/core/ticketing.py). החיבור משתמש ב־`POST /oauth_token.do` וב־GET ו־POST אל [Table API](https://www.servicenow.com/docs/r/api-reference/rest-apis/c_TableAPI.html) בנתיב `/api/now/table/incident`.

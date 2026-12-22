@@ -10,7 +10,8 @@ backend/app/
   modules/<domain>/        router.py, service.py, optional models.py
   modules/incidents/investigation.py   one investigation, from alert to stored report
   modules/agent/tools/     registry of the read tools the model may call
-  data/                    recorded runs and starter documents
+  data/                    the lab: devices, design and service map
+  demo/                    everything that exists only with DEMO=true
 backend/migrations/        Alembic
 frontend/src/
   app/                     layout, providers, entry point, styles
@@ -25,7 +26,7 @@ docs/architecture.md       how the model investigates, and the catalog of its to
 .claude/skills/            instructions that a coding agent loads for one kind of task
 ```
 
-שרת אחד מחבר חמישה תחומים. כיוון התלויות אחד: `contracts` ← `core` ← `modules` ← `main`, ו־`tests/test_architecture.py` נכשל כשמפרים אותו. הקריאות בין המודולים הן קריאות Python דרך ממשקים. פרטי HTTP מרוכזים בנתבים. שירות חיצוני יכול להיכנס דרך מחבר בתחום שלו.
+שרת אחד מחבר חמישה תחומים. כיוון התלויות אחד: `contracts` ← `core` ← `modules` ← `demo` ← `main`, ו־`tests/test_architecture.py` נכשל כשמפרים אותו. הקריאות בין המודולים הן קריאות Python דרך ממשקים. פרטי HTTP מרוכזים בנתבים. שירות חיצוני יכול להיכנס דרך מחבר בתחום שלו.
 
 ## איך המערכת עובדת
 
@@ -93,7 +94,7 @@ Grafana ─אירועים─▶ שיוך ─תקרית─▶ חקירה ─▶ �
 | פתיחת תקרית | במקביל `GET /api/incidents/{id}/report`, `/api/incidents/{id}/snapshot` ו־`/api/topology?incident_id=…` |
 | תצפיות | `GET /api/integrations` ו־`GET /api/devices/{device_id}?incident_id=…` |
 | צ׳אט | `POST /api/chat` עם `incident_id`, `question`, `context` ו־`at_s` אופציונלי |
-| הבדיקה הבאה | `POST /api/incidents/{incident_id}/next-check`. התשובה היא `Answer`. קריאות האופטיקה מדומות ונמצאות ב־`modules/agent/next_check.py` |
+| הבדיקה הבאה | `POST /api/incidents/{incident_id}/next-check`. התשובה היא `Answer`. קריאות האופטיקה מדומות בהדגמה בלבד ונמצאות ב־`demo/optics.py` |
 | צ׳אט על התשתית | `POST /api/chat/infrastructure` עם `question`. ‏`GET /api/logs` מחזיר את שורות הלוג של כל האתרים |
 | מסמכים | `GET/POST /api/knowledge/documents`, מחיקה ב־`DELETE /api/knowledge/documents/{id}`, חיפוש ב־`POST /api/knowledge/search` |
 | הפעלה | `POST /api/webhooks/grafana` או `POST /api/investigations` |

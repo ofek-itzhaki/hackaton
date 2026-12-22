@@ -2,7 +2,7 @@
 
 Read [the shared rules](../../../../AGENTS.md) first.
 
-`recorded.py` replays the runs in `app/data`. `live.py` reads the telemetry service. `metrics.py` reads the Prometheus data source of a datacenter's Grafana. `service.py` chooses between them.
+`live.py` reads the telemetry service. `metrics.py` reads the Prometheus data source of a datacenter's Grafana. `service.py` connects them. The demo replaces them with `app/demo/recorded.py`.
 
 **Metrics of a Grafana**
 - A datacenter whose Devices → Monitoring entry has a Prometheus UID is measured from the simulator's `relay_*` metrics, through Grafana's data source proxy. Every other datacenter reads the telemetry service.

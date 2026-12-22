@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from uuid import uuid4
 
@@ -24,9 +25,10 @@ EMBEDDED_CHARS = 6000
 VECTOR_WEIGHT = 2.0
 EXCERPT_CHARS = 480
 # The service map of the lab. The agent reads it in both modes.
-STARTERS = {"mapping": "mapping.csv"}
-# An invented past incident and a procedure for the simulation. Never evidence outside the demo.
-DEMO_STARTERS = {"runbook": "runbook.md", "history": "history.json"}
+STARTERS = {"mapping": folder / "mapping.csv"}
+# Invented documents that earlier versions stored in every database. Never evidence outside
+# the demo. An upload never has these IDs.
+EXAMPLE_IDS = ("runbook", "history")
 
 
 def split(name: str, text: str) -> list[tuple[str | None, str]]:
@@ -88,27 +90,31 @@ def _excerpt(body: str, word: str | None) -> str:
 
 
 class KnowledgeService:
-    def __init__(self, db: Engine, embeddings: Embeddings, max_distance: float, demo: bool):
+    def __init__(
+        self,
+        db: Engine,
+        embeddings: Embeddings,
+        max_distance: float,
+        examples: Mapping[str, Path] | None = None,
+    ):
         self.db = db
         self.embeddings = embeddings
         self.max_distance = max_distance
-        self.demo = demo
+        self.examples = examples or {}
 
     def seed(self) -> None:
         with self.db.begin() as conn:
-            if not self.demo:
-                # Earlier versions stored these in every database. An upload never has these IDs.
-                conn.execute(delete(sections).where(sections.c.document_id.in_(DEMO_STARTERS)))
-                conn.execute(delete(documents).where(documents.c.id.in_(DEMO_STARTERS)))
-            starters = STARTERS | DEMO_STARTERS if self.demo else STARTERS
-            for key, filename in starters.items():
+            if stale := [key for key in EXAMPLE_IDS if key not in self.examples]:
+                conn.execute(delete(sections).where(sections.c.document_id.in_(stale)))
+                conn.execute(delete(documents).where(documents.c.id.in_(stale)))
+            for key, path in {**STARTERS, **self.examples}.items():
                 if not conn.scalar(select(documents.c.id).where(documents.c.id == key)):
                     conn.execute(
                         insert(documents).values(
                             id=key,
-                            name=filename,
+                            name=path.name,
                             scope="global",
-                            content=(folder / filename).read_text(),
+                            content=path.read_text(),
                         )
                     )
             # Documents stored before sections existed are split once.
@@ -272,5 +278,11 @@ class KnowledgeService:
             return None
 
 
-def build(*, settings: Settings, db: Engine, embeddings: Embeddings) -> KnowledgeProvider:
-    return KnowledgeService(db, embeddings, settings.embedding_max_distance, settings.demo)
+def build(
+    *,
+    settings: Settings,
+    db: Engine,
+    embeddings: Embeddings,
+    examples: Mapping[str, Path] | None = None,
+) -> KnowledgeProvider:
+    return KnowledgeService(db, embeddings, settings.embedding_max_distance, examples)

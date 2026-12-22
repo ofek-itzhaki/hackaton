@@ -1,8 +1,5 @@
-"""One recorded run per scenario and the starter documents."""
+"""The lab: its devices, its design and its service map. Read in both modes."""
 
-import json
 from pathlib import Path
 
 folder = Path(__file__).parent
-frames = json.loads((folder / "frames.json").read_text())
-calls = json.loads((folder / "calls.json").read_text())

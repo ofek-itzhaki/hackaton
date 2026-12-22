@@ -8,12 +8,7 @@ OPTICS = NextCheck(id="optics", label="Compare optical readings")
 STANDBY = NextCheck(id="standby", label="Check CP-02 again")
 LOAD = NextCheck(id="load", label="Check the load on SRV-01")
 
-# Mock: no connector reads the transceivers yet. Replace it with a real reading.
-MOCK_OPTICS = {
-    "simulated": True,
-    "link": "SW-01 Eth1/7 to NA-01",
-    "rx_dbm": {"SW-01": -9.8, "NA-01": -2.6},
-}
+OPTICAL_LINK = "SW-01 Eth1/7 to NA-01"
 
 
 def cited(snapshot, tool):
@@ -75,25 +70,14 @@ def choose(*, standby_down: bool, waits_locally: bool, link_suspect: bool) -> Ne
 
 def run(check: NextCheck, snapshot: Snapshot) -> Answer:
     if check.id == "optics":
-        return _no_optics() if snapshot.mode == "live" else _optics()
+        return _no_optics()
     last = snapshot.samples[-1]
     return _standby(last) if check.id == "standby" else _load(last)
 
 
-def _optics() -> Answer:
-    rx = MOCK_OPTICS["rx_dbm"]
-    gap = round(rx["NA-01"] - rx["SW-01"], 1)
-    return Answer(
-        ans=f"Simulated reading: SW-01 receives {rx['SW-01']} dBm and NA-01 {rx['NA-01']} dBm. "
-        f"The signal into SW-01 is {gap} dB weaker. Ask the site team to inspect that end. "
-        "The cause is still unconfirmed.",
-        sources=[Evidence(title="optical_readings", result=MOCK_OPTICS)],
-    )
-
-
 def _no_optics() -> Answer:
-    """A live incident never shows the simulated reading."""
-    result = {"measured": False, "link": MOCK_OPTICS["link"]}
+    """No connector reads the transceivers yet. Replace it with a real reading."""
+    result = {"measured": False, "link": OPTICAL_LINK}
     return Answer(
         ans="Optical readings are not connected, so nothing was measured. "
         "Ask the network team to compare both ends of the link. The cause is still unconfirmed.",
