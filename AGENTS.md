@@ -40,7 +40,7 @@ Grafana ─alerts─▶ match ─incident─▶ investigation ─▶ one report
 | Part | State | Where |
 |---|---|---|
 | Receive alerts, start an investigation, store the report | Works | `incidents/router.py`, `incidents/investigation.py`, `core/archive.py` |
-| Explain a snapshot with fixed rules | Works | `agent/rules.py` |
+| Explain a snapshot with fixed rules | Works | `demo/rules.py` |
 | Store every alert, list the alerts of an incident | Table and contract ready | `AlertLog` → `incidents/alerts.py` |
 | Store every tool call of an investigation | Table and contract ready | `tool_calls` in `core/archive.py`, `ToolCall` |
 | Match an alert to an incident | Contract and settings ready | `AlertMatcher` → `incidents/matching.py` |
@@ -58,7 +58,8 @@ How the model investigates, and the catalog of its tools, is in [docs/architectu
 - `app/modules/<domain>/service.py` is the working implementation. Extend it in place. `build()` at the bottom connects it.
 - Work that continues after the response has its own file next to the router, as `incidents/investigation.py` does.
 - `app/core/telemetry.py` is the only telemetry client and `app/core/llm.py` the only model client. Both arrive through `build()`. Do not create another.
-- `app/data/` holds recorded runs and starter documents.
+- `app/data/` holds the lab: its devices, its design and its service map.
+- `app/demo/` holds everything that exists only with `DEMO=true`. Only `main.py` and `seed.py` import it. See [its rules](backend/app/demo/AGENTS.md).
 
 ## Build a feature end to end
 
@@ -88,7 +89,7 @@ Own the feature, not a folder. Change every file it needs, in this order:
 
 ## Writing code
 
-**Imports point one way:** `contracts` ← `core` ← `modules/<domain>` ← `main`. `tests/test_architecture.py` fails when they do not.
+**Imports point one way:** `contracts` ← `core` ← `modules/<domain>` ← `demo` ← `main`. `tests/test_architecture.py` fails when they do not.
 
 - Contracts import only contracts. Core imports no module. `core/dependencies.py` is the one exception, because it connects them.
 - A module never imports another module. It receives the other one in `build()` or takes it from `services(request)`, typed by its Protocol in `contracts/`.

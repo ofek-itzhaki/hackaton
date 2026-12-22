@@ -1,4 +1,4 @@
-"""What the stored samples say. Shared by the connectors, the map and the rules agent."""
+"""What the stored samples say. Shared by the connectors, the map and the agents."""
 
 from app.contracts.integrations import Sample, Snapshot
 

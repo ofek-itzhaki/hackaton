@@ -7,9 +7,9 @@ from app.contracts.integrations import Sample, Snapshot
 from app.contracts.knowledge import Search
 from app.core.errors import InvalidInput
 from app.core.samples import GATEWAYS, SERVERS, STORAGE, SWITCHES, incident_sample, new_errors, slow
+from app.modules.agent import next_check
+from app.modules.agent.next_check import cited, follow, network_fault
 
-from . import next_check
-from .next_check import cited, follow, network_fault
 from .readings import (
     cable_answer,
     decision,

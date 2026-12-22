@@ -5,8 +5,7 @@ Each function returns (title, text) for one finding.
 
 from app.contracts.integrations import Sample, Snapshot
 from app.core.samples import GATEWAYS, SWITCHES, before, new_errors, slow
-
-from .next_check import port_rows
+from app.modules.agent.next_check import port_rows
 
 NOT_MEASURED = "not measured"
 

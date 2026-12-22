@@ -1,4 +1,4 @@
-"""Chooses how incidents are explained. Both options implement AgentProvider."""
+"""Connects the agent that explains incidents. It implements AgentProvider."""
 
 from collections.abc import Callable
 
@@ -14,7 +14,6 @@ from app.core.llm import LLM
 from app.core.telemetry import Telemetry
 
 from .investigator import LLMAgent
-from .rules import RulesAgent
 
 
 def build(
@@ -30,8 +29,6 @@ def build(
     logs: Callable[[Incident, Snapshot], list[LogEntry]],
     connections: ConnectionProvider,
 ) -> AgentProvider:
-    if settings.agent_engine == "rules":
-        return RulesAgent(knowledge, settings.agent_step_seconds)
     return LLMAgent(
         settings,
         knowledge,

@@ -40,7 +40,7 @@ def test_a_live_incident_never_gets_the_simulated_reading(client):
     deps = client.app.state.services
     snapshot = asyncio.run(deps.integrations.snapshot(deps.incidents.get("INC-0043")))
     live = snapshot.model_copy(update={"mode": "live"})
-    done = next_check.run(next_check.OPTICS, live)
+    done = asyncio.run(deps.agent.run_next_check(next_check.OPTICS, live))
     assert "not connected" in done.ans
     assert "rx_dbm" not in done.sources[0].result
 

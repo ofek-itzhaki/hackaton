@@ -43,7 +43,7 @@ Grafana ─אירועים─▶ שיוך ─תקרית─▶ חקירה ─▶ �
 | ארכיטקטורת המודל וקטלוג הכלים | [architecture.md](../architecture.md) |
 | מדידות חיות של שרתים ומתגים, כולל רגע התקלה. מפעילים עם `MEASUREMENTS=live` | `modules/integrations/live.py` |
 | תקרית נפתחת גם בלי נתונים, ומה שלא נמדד מוצג כ״Not measured״ | `core/dependencies.py`, ‏`measured.ts` |
-| המספרים במסך ובהסבר מגיעים מהמדידות | `measured.ts`, ‏`modules/agent/readings.py` |
+| המספרים במסך ובהסבר מגיעים מהמדידות | `measured.ts`, ‏`demo/readings.py` |
 | מדידות מוקלטות ומודל מתוסרט לבדיקות | `tests/fakes.py` |
 | בדיקת סביבה, שליחת התראות בלי Grafana והפעלת מדידות חיות | `make doctor`, ‏`make alert`, ‏`make telemetry` |
 

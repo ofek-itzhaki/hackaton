@@ -11,6 +11,7 @@ from app.contracts.knowledge import Search
 from app.core import dependencies
 from app.core.database import database, metadata
 from app.core.embeddings import EmbeddingError, Embeddings
+from app.demo.examples import DOCUMENTS
 from app.main import create_app
 from app.modules.knowledge.models import documents, sections
 from app.modules.knowledge.service import build
@@ -29,7 +30,7 @@ Check the transceiver on SW-01 Eth1/7 before anyone travels.
 def knowledge(cfg):
     db = database(cfg)
     metadata.create_all(db)
-    yield build(settings=cfg, db=db, embeddings=Embeddings(cfg))
+    yield build(settings=cfg, db=db, embeddings=Embeddings(cfg), examples=DOCUMENTS)
     db.dispose()
 
 

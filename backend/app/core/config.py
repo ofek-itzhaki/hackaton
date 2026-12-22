@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     # The offline demo: example incidents, recorded measurements, the rules engine and alerts
     # that name their incident. Off, Relay works only against live systems.
     demo: bool = False
-    # recorded replays app/data. live reads the telemetry service. Unset: recorded in the
+    # recorded replays app/demo/data. live reads the telemetry service. Unset: recorded in the
     # demo, live otherwise. recorded needs DEMO=true.
     measurements: Literal["recorded", "live"] | None = None
     # rules explains with fixed rules, offline. llm asks the language model. Unset: rules in

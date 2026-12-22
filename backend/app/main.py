@@ -10,6 +10,7 @@ from app.core.config import Settings
 from app.core.database import database, metadata
 from app.core.dependencies import build_services
 from app.core.errors import InvalidInput, NotFound, Unavailable
+from app.demo.wiring import build_demo
 from app.modules.agent import router as agent
 from app.modules.connections import router as connections
 from app.modules.incidents import router as incidents
@@ -33,7 +34,8 @@ def create_app(settings: Settings | None = None):
                 metadata.create_all(engine)
             app.state.settings = cfg
             app.state.db = engine
-            app.state.services = build_services(cfg, engine)
+            build = build_demo if cfg.demo else build_services
+            app.state.services = build(cfg, engine)
             known = app.state.services.knowledge
             known.seed()
             if waiting := known.waiting():

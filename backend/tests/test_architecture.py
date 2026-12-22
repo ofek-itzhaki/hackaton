@@ -1,6 +1,6 @@
 """Who may import whom. A failure names the file and the import to move.
 
-contracts  <-  core  <-  modules/<domain>  <-  main
+contracts  <-  core  <-  modules/<domain>  <-  demo  <-  main
 """
 
 import ast
@@ -24,13 +24,8 @@ def imports(path: Path) -> set[str]:
     return {name for name in found if name == "app" or name.startswith("app.")}
 
 
-# The fixed rules of the demo. Only the file that chooses the agent may know them.
-DEMO_AGENT = {"app.modules.agent.rules", "app.modules.agent.readings"}
-KNOWS_DEMO = {
-    "modules/agent/service.py",
-    "modules/agent/rules.py",
-    "modules/agent/readings.py",
-}
+# The files that choose the demo. No other file may import it, so the live code runs without it.
+CHOOSE_DEMO = {"main.py", "seed.py"}
 
 
 def broken_rules() -> list[str]:
@@ -63,6 +58,7 @@ def test_imports_point_one_way():
     assert broken_rules() == []
 
 
-def test_the_live_agent_does_not_import_the_demo():
+def test_only_the_start_files_import_the_demo():
     found = {path.relative_to(APP).as_posix(): imports(path) for path in APP.rglob("*.py")}
-    assert {file for file, names in found.items() if names & DEMO_AGENT} <= KNOWS_DEMO
+    users = {file for file, names in found.items() if any(n.startswith("app.demo") for n in names)}
+    assert {file for file in users if not file.startswith("demo/")} <= CHOOSE_DEMO

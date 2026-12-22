@@ -1,5 +1,8 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
+from sqlalchemy import Engine
 from starlette.requests import Request
 
 from app.contracts.agent import AgentProvider, Report
@@ -10,6 +13,7 @@ from app.contracts.knowledge import KnowledgeProvider
 from app.contracts.log_events import LogEvent, LogEventFeed
 from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
+from app.core.config import Settings
 from app.core.devices import Devices
 from app.core.embeddings import Embeddings
 from app.core.llm import LLM
@@ -40,14 +44,23 @@ class Services:
     llm: LLM
 
 
-def build_services(cfg, db) -> Services:
+def build_services(
+    cfg: Settings,
+    db: Engine,
+    *,
+    measured: IntegrationProvider | None = None,
+    examples: Mapping[str, Path] | None = None,
+) -> Services:
+    """`measured` replaces the live measurements. `examples` are extra starter documents."""
     telemetry = Telemetry(cfg.telemetry_url, cfg.telemetry_timeout_s)
     llm = LLM(cfg)
-    known = knowledge.build(settings=cfg, db=db, embeddings=Embeddings(cfg))
+    known = knowledge.build(settings=cfg, db=db, embeddings=Embeddings(cfg), examples=examples)
     network = topology.build(settings=cfg)
     cases = incidents.build(settings=cfg, db=db, topology=network, llm=llm)
     devices = connections.build(settings=cfg, db=db, devices=Devices())
-    measured = integrations.build(settings=cfg, telemetry=telemetry, connections=devices)
+    measured = measured or integrations.build(
+        settings=cfg, telemetry=telemetry, connections=devices
+    )
     archive = Archive(db)
     return Services(
         ticketing=Ticketing(cfg, cases),

@@ -2,7 +2,7 @@
 
 Read [the shared rules](../../../../AGENTS.md) first.
 
-`investigator.py` is the live agent. `rules.py` explains a snapshot with fixed rules for the demo, and `readings.py` puts its measurements into words. `service.py` chooses one of them, and the live agent never imports the demo's files. When the model fails, the live agent returns a partial report of its own. `next_check.py` serves both.
+`investigator.py` is the live agent. The demo replaces it with the fixed rules in `app/demo`, which nothing here may import. When the model fails, the live agent returns a partial report of its own. `next_check.py` serves both.
 
 **`investigate`**
 - Yield each `Step` when it happens. The map and the chat show steps as they arrive.
