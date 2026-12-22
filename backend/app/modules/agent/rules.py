@@ -9,15 +9,14 @@ from app.core.errors import InvalidInput
 from app.core.samples import GATEWAYS, SERVERS, STORAGE, SWITCHES, incident_sample, new_errors, slow
 
 from . import next_check
+from .next_check import cited, follow, network_fault
 from .readings import (
     cable_answer,
-    cited,
     decision,
     gateways,
     impact,
     milliseconds,
     network,
-    network_fault,
     recovery,
     standby_answer,
     storage,
@@ -41,18 +40,6 @@ FAMILIES = {
     ("SRV-01", "SRV-02"): r"server|host|write|latency|slow|שרת|כתיב|איטי|האטה",
 }
 MAX_LOGS = 12
-
-
-def follow(snapshot):
-    """The next check the measurements point at. Reads the snapshot, never the scenario."""
-    point = incident_sample(snapshot)
-    if point is None:
-        return None
-    return next_check.choose(
-        standby_down=snapshot.gateway.get("CP-02") == "down",
-        waits_locally=(point.local_wait_ms or 0) > 0,
-        link_suspect=network_fault(snapshot, point)[0] in ("errors", "port"),
-    )
 
 
 def measured_conclusion(

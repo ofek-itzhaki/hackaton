@@ -16,11 +16,21 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
-from app.contracts.agent import ConclusiveReport, Finding, Report, Step, ToolCall
+from app.contracts.agent import (
+    Answer,
+    ChatRequest,
+    ConclusiveReport,
+    Evidence,
+    Finding,
+    NextCheck,
+    Report,
+    Step,
+    ToolCall,
+)
 from app.contracts.connections import ConnectionProvider
 from app.contracts.incidents import Incident, IncidentProvider, Scenario, StoredAlert
 from app.contracts.integrations import IntegrationProvider, LogEntry, Snapshot
-from app.contracts.knowledge import KnowledgeProvider
+from app.contracts.knowledge import KnowledgeProvider, Search
 from app.contracts.telemetry import ToolResult
 from app.contracts.topology import TopologyProvider
 from app.core.archive import Archive
@@ -29,8 +39,7 @@ from app.core.errors import InvalidInput
 from app.core.llm import LLM, LLMError, telemetry_tools
 from app.core.telemetry import Telemetry, TelemetryError, TelemetrySession
 
-from . import conversation
-from .rules import RulesAgent, follow
+from . import conversation, next_check
 from .tools import (
     ToolContext,
     checkpoint_firewall,
@@ -255,8 +264,6 @@ class LLMAgent:
         self.integrations = integrations
         self.logs = logs
         self.connections = connections
-        # Answers and the next check come from the stored report, as with the rules agent.
-        self.rules = RulesAgent(knowledge, 0)
         self.slots = asyncio.Semaphore(PARALLEL)
 
     async def investigate(
@@ -277,19 +284,30 @@ class LLMAgent:
         return Report(incident_id=incident.id, status="pending", findings=[], recovery="")
 
     async def chat(self, question, report, snapshot, topology):
-        if not report.findings:
-            # Nothing was investigated, so there is nothing for the model to check.
-            return await self.rules.chat(question, report, snapshot, topology)
         if question.at_s is not None and all(s.t_s != question.at_s for s in snapshot.samples):
             raise InvalidInput("Unknown sample")
+        if not report.findings:
+            return self.before_investigation(question)
         context = dataclasses.replace(self.case(question.incident_id), snapshot=snapshot)
         allow = self.readable(context.incident.datacenter_id) | (PAST_TOOLS & set(registry.tools))
         return await conversation.answer_incident(
             question, llm=self.llm, context=context, allow=allow
         )
 
-    async def run_next_check(self, check, snapshot):
-        return await self.rules.run_next_check(check, snapshot)
+    def before_investigation(self, question: ChatRequest) -> Answer:
+        """Nothing was investigated, so there is nothing for the model to check. The documents
+        may still answer."""
+        search = Search(query=question.question.strip()[:500], scope=question.incident_id)
+        found = self.knowledge.search(search)[:2]
+        return Answer(
+            ans=found[0].excerpt
+            if found
+            else "This incident was not investigated yet. Start the checks first.",
+            sources=[Evidence(title=doc.name, result=doc.model_dump()) for doc in found],
+        )
+
+    async def run_next_check(self, check: NextCheck, snapshot: Snapshot) -> Answer:
+        return next_check.run(check, snapshot)
 
     async def ask_infrastructure(self, question, logs):
         fleet = FleetContext(
@@ -728,8 +746,8 @@ class Review:
             else "התחקור נעצר לפני המלצה. יש להריץ את הבדיקות שוב.",
             scenario=self.draft.classification if self.draft else "unknown",
             missing=missing,
-            # The same check the rules engine suggests, from the stored measurements only.
-            next_check=follow(self.snapshot),
+            # From the stored measurements only, not from the model.
+            next_check=next_check.follow(self.snapshot),
             duration_s=round(time.monotonic() - self.started, 1),
             checks=len(self.results),
             recommendations=self.draft.recommendations if self.draft else [],
