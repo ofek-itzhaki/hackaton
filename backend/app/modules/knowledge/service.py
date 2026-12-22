@@ -23,6 +23,10 @@ EMBEDDED_CHARS = 6000
 # How much closeness in meaning counts next to the words. A rare word is worth about 2 to 4.
 VECTOR_WEIGHT = 2.0
 EXCERPT_CHARS = 480
+# The service map of the lab. The agent reads it in both modes.
+STARTERS = {"mapping": "mapping.csv"}
+# An invented past incident and a procedure for the simulation. Never evidence outside the demo.
+DEMO_STARTERS = {"runbook": "runbook.md", "history": "history.json"}
 
 
 def split(name: str, text: str) -> list[tuple[str | None, str]]:
@@ -84,18 +88,20 @@ def _excerpt(body: str, word: str | None) -> str:
 
 
 class KnowledgeService:
-    def __init__(self, db: Engine, embeddings: Embeddings, max_distance: float):
+    def __init__(self, db: Engine, embeddings: Embeddings, max_distance: float, demo: bool):
         self.db = db
         self.embeddings = embeddings
         self.max_distance = max_distance
+        self.demo = demo
 
     def seed(self) -> None:
         with self.db.begin() as conn:
-            for key, filename in [
-                ("runbook", "runbook.md"),
-                ("history", "history.json"),
-                ("mapping", "mapping.csv"),
-            ]:
+            if not self.demo:
+                # Earlier versions stored these in every database. An upload never has these IDs.
+                conn.execute(delete(sections).where(sections.c.document_id.in_(DEMO_STARTERS)))
+                conn.execute(delete(documents).where(documents.c.id.in_(DEMO_STARTERS)))
+            starters = STARTERS | DEMO_STARTERS if self.demo else STARTERS
+            for key, filename in starters.items():
                 if not conn.scalar(select(documents.c.id).where(documents.c.id == key)):
                     conn.execute(
                         insert(documents).values(
@@ -267,4 +273,4 @@ class KnowledgeService:
 
 
 def build(*, settings: Settings, db: Engine, embeddings: Embeddings) -> KnowledgeProvider:
-    return KnowledgeService(db, embeddings, settings.embedding_max_distance)
+    return KnowledgeService(db, embeddings, settings.embedding_max_distance, settings.demo)

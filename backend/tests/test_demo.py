@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.contracts.incidents import Alert
+from app.contracts.knowledge import Search
 from app.core.config import Settings
 from app.core.database import database
 from app.main import create_app
@@ -84,6 +85,25 @@ def test_without_the_demo_an_alert_cannot_name_its_incident(live: Settings) -> N
         assert not asked
     finally:
         db.dispose()
+
+
+def test_the_example_documents_exist_only_in_the_demo(cfg: Settings, live: Settings) -> None:
+    def names(client: TestClient) -> set[str]:
+        return {d["name"] for d in client.get("/api/knowledge/documents").json()}
+
+    with TestClient(create_app(cfg)) as client:
+        assert names(client) == {"mapping.csv", "runbook.md", "history.json"}
+        upload = {"file": ("runbook.md", b"# Fans\n\nReplace the zebra fan.", "text/markdown")}
+        client.post("/api/knowledge/documents", files=upload).raise_for_status()
+    # The same database without the demo, as after an update of an existing installation.
+    same = live.model_copy(update={"database_url": cfg.database_url})
+    with TestClient(create_app(same)) as client:
+        assert names(client) == {"mapping.csv", "runbook.md"}
+        known = client.app.state.services.knowledge
+        assert not known.search(Search(query="INC-0042"))
+        assert [m.heading for m in known.search(Search(query="zebra"))] == ["Fans"]
+    with TestClient(create_app(live)) as client:
+        assert names(client) == {"mapping.csv"}
 
 
 def test_without_the_demo_polling_refuses_every_manual_alert(live: Settings) -> None:
