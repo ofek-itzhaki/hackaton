@@ -1,5 +1,6 @@
 """A report that solved the fault becomes a Knowledge document, so later reviews can find it."""
 
+import pytest
 from fakes import scripted_embeddings
 from fastapi.testclient import TestClient
 
@@ -8,6 +9,8 @@ from app.core import dependencies
 from app.main import create_app
 
 SOLVED = {"note": "Replaced the SW-01 cable to SRV-01. CRC errors stopped.", "cause": "Bad cable"}
+
+pytestmark = pytest.mark.demo
 
 
 def investigated(client, incident_id="INC-0043"):

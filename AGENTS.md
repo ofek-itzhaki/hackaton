@@ -105,6 +105,7 @@ Own the feature, not a folder. Change every file it needs, in this order:
 **Make it checkable.**
 
 - A fix or a feature comes with a test that fails without it. Test the behaviour through the API or the service, not private functions.
+- Tests run with the live settings and no network. Mark a test `@pytest.mark.demo` only when it needs the example incidents or the recorded measurements. Tests of `app/demo` go in `tests/demo/`.
 - Never weaken a test, skip it or add `# noqa`, `# type: ignore` or `eslint-disable` to make `make check` pass. Fix the cause, or stop and say what blocks you.
 - Type every new function signature and every contract field. A comment explains why, not what the line does.
 - Catch only the failure you can handle, and turn it into an error from `core/errors.py`. Do not catch `Exception` to keep going.

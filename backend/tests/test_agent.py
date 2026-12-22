@@ -27,7 +27,7 @@ from app.modules.agent.tools import (
 )
 from app.modules.integrations.logs import read_logs
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.demo]
 
 REFUSAL = {"content": [], "stop_reason": "refusal"}
 

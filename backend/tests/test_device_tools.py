@@ -55,6 +55,7 @@ def connected(cfg, client, devices, kind="cisco_switch"):
     return provider
 
 
+@pytest.mark.demo
 @pytest.mark.anyio
 async def test_the_model_reads_a_connected_component_and_learns_which_are_not(cfg):
     tools = Registry()

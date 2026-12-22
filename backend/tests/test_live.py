@@ -94,6 +94,7 @@ async def test_the_fault_is_found_in_the_measurements(case, marks):
     assert snapshot.samples[0].volume_ms is None
 
 
+@pytest.mark.demo
 @pytest.mark.parametrize(
     ("case", "network", "decision", "status"),
     [
@@ -124,6 +125,7 @@ def test_a_live_fault_reaches_the_screens(live, case, network, decision, status)
     assert client.post("/api/chat", json=ask).status_code == 200
 
 
+@pytest.mark.demo
 def test_an_incident_opens_before_anything_was_measured(live):
     client = live("network")
 

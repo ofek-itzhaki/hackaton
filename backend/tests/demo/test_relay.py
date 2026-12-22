@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 
+pytestmark = pytest.mark.demo
+
 
 @pytest.fixture
 def client(cfg):
@@ -14,7 +16,7 @@ def client(cfg):
 
 
 def test_schema(client):
-    path = Path(__file__).parents[2] / "docs/openapi.json"
+    path = Path(__file__).parents[3] / "docs/openapi.json"
     assert json.loads(path.read_text()) == client.app.openapi(), "Run make types"
     assert client.get("/api/health").json()["status"] == "ok"
     assert len(client.get("/api/incidents").json()) == 3

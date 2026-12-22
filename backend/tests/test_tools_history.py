@@ -10,7 +10,7 @@ from app.core.errors import InvalidInput, NotFound
 from app.main import create_app
 from app.modules.incidents.models import incidents
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.demo]
 
 
 async def test_lists_earlier_incidents_of_the_same_datacenter_with_their_report(cfg):

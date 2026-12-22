@@ -10,6 +10,8 @@ from app.contracts.integrations import Snapshot
 from app.core.samples import incident_sample
 from app.main import create_app
 
+pytestmark = pytest.mark.demo
+
 
 @pytest.fixture
 def rules(cfg, monkeypatch):

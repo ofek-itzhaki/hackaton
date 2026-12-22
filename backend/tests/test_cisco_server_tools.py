@@ -64,6 +64,7 @@ class Conclusion(BaseModel):
     summary: str
 
 
+@pytest.mark.demo
 @pytest.mark.anyio
 async def test_the_model_reads_a_failed_dimm_of_a_connected_cisco_server(cfg):
     turns = [
