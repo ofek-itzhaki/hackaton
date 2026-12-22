@@ -39,7 +39,9 @@ class Search(BaseModel):
 
 class KnowledgeProvider(Protocol):
     def seed(self) -> None:
-        """Adds the missing starter documents. Runs at every start, in both modes."""
+        """Adds the missing starter documents. Runs at every start.
+
+        The example runbook and history belong to the demo. Without it they are removed."""
         ...
 
     def list(self) -> list[Document]: ...

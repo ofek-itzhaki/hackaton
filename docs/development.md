@@ -81,7 +81,7 @@ Grafana ─אירועים─▶ שיוך ─תקרית─▶ חקירה ─▶ �
 
 מעתיקים את `.env.example` ל־`.env` ומשנים רק מה שצריך. משתני סביבה מקבלים עדיפות, והקובץ לא עולה ל־Git. `API_PORT`, ‏`WEB_PORT`, ‏`API_HOST` ו־`TELEMETRY_DIR` מוגדרים בטרמינל. `make doctor` מציג מה זמין, ו־`GET /api/readiness` מחזיר את אותו מידע לשרת פעיל.
 
-`DEMO=true` מפעיל את ההדגמה שעובדת בלי רשת: שלוש תקריות לדוגמה, `MEASUREMENTS=recorded`, ‏`AGENT_ENGINE=rules`, והתראות שבוחרות תקרית בתווית `incident_id`. בלי ההגדרה ברירת המחדל היא `live` ו־`llm`, השרת מסרב לעלות עם `recorded` או `rules`, והתווית `incident_id` לא משפיעה על השיוך. הבדיקות ב־`backend/tests` מפעילות את ההדגמה דרך ה־fixture ‏`cfg`.
+`DEMO=true` מפעיל את ההדגמה שעובדת בלי רשת: שלוש תקריות לדוגמה, נוהל והיסטוריה לדוגמה, `MEASUREMENTS=recorded`, ‏`AGENT_ENGINE=rules`, והתראות שבוחרות תקרית בתווית `incident_id`. בלי ההגדרה ברירת המחדל היא `live` ו־`llm`, השרת מסרב לעלות עם `recorded` או `rules`, והתווית `incident_id` לא משפיעה על השיוך. הבדיקות ב־`backend/tests` מפעילות את ההדגמה דרך ה־fixture ‏`cfg`.
 
 ## הממשק בין האתר לשרת
 
