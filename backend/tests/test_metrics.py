@@ -222,6 +222,7 @@ def test_a_datacenter_with_grafana_metrics_needs_no_telemetry_service(cfg):
         assert measured.from_telemetry(incident("DC-01")) is False
 
 
+@pytest.mark.demo
 async def test_the_model_reads_the_stored_metrics_and_is_not_told_nothing_was_measured(cfg):
     with TestClient(create_app(cfg)) as client:
         deps = client.app.state.services

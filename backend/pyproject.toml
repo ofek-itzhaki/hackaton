@@ -17,6 +17,8 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = [".", "tests"]
 testpaths = ["tests"]
+markers = ["demo: runs with DEMO=true, on the example incidents and recorded measurements"]
+addopts = "--strict-markers"
 [tool.ruff]
 line-length = 100
 [tool.ruff.lint]

@@ -29,6 +29,7 @@ def send(client: TestClient, *events: dict) -> list[dict]:
     return response.json()
 
 
+@pytest.mark.demo
 def test_seeded_faults(cfg: Settings) -> None:
     with TestClient(create_app(cfg)) as client:
         warning = seed("CRC", "SW-01", -15, "warning")

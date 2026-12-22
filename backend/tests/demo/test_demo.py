@@ -87,6 +87,7 @@ def test_without_the_demo_an_alert_cannot_name_its_incident(live: Settings) -> N
         db.dispose()
 
 
+@pytest.mark.demo
 def test_the_example_documents_exist_only_in_the_demo(cfg: Settings, live: Settings) -> None:
     def names(client: TestClient) -> set[str]:
         return {d["name"] for d in client.get("/api/knowledge/documents").json()}
@@ -116,6 +117,7 @@ def test_without_the_demo_polling_refuses_every_manual_alert(live: Settings) -> 
         assert "demo" not in response.json()["detail"]
 
 
+@pytest.mark.demo
 def test_the_demo_has_its_examples_and_explicit_alerts(cfg: Settings) -> None:
     assert cfg.demo and (cfg.measurements, cfg.agent_engine) == ("recorded", "rules")
     with TestClient(create_app(cfg)) as client:

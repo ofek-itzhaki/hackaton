@@ -159,6 +159,7 @@ def test_a_failed_embedding_keeps_the_document(cfg):
     assert added.id in knowledge.waiting()
 
 
+@pytest.mark.demo
 def test_upload_answers_before_the_vectors_are_made(cfg, monkeypatch):
     embeddings, _ = scripted_embeddings(cfg)
     monkeypatch.setattr(dependencies, "Embeddings", lambda _cfg: embeddings)

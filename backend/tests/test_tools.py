@@ -43,6 +43,7 @@ async def context(client) -> ToolContext:
     return ToolContext(case, snapshot, deps.knowledge, deps.incidents, deps.archive)
 
 
+@pytest.mark.demo
 @pytest.mark.anyio
 async def test_the_model_calls_a_registered_tool(cfg):
     turns = [

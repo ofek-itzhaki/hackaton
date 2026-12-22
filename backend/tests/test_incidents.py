@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -70,6 +71,7 @@ def test_read_deliveries_by_receipt_time_and_assignment(cfg) -> None:
         assert client.get(url, params={"after": "unknown"}).status_code == 422
 
 
+@pytest.mark.demo
 def test_server_alert_opens_a_new_incident(cfg):
     started = datetime.now(UTC).isoformat()
     labels = {
@@ -97,6 +99,7 @@ def test_server_alert_opens_a_new_incident(cfg):
         assert len(client.get("/api/incidents").json()) == 4
 
 
+@pytest.mark.demo
 def test_network_alerts_share_one_run_and_recover_independently(cfg):
     crc = {
         "fingerprint": "crc",
@@ -170,6 +173,7 @@ def test_stream_every_delivery_that_joins_an_incident(cfg, monkeypatch):
         assert client.get("/api/alerts", params={"incident_id": "missing"}).status_code == 404
 
 
+@pytest.mark.demo
 def test_parallel_deliveries_on_same_path_keep_highest_severity(cfg):
     def payload(component, severity):
         return {
@@ -254,6 +258,7 @@ def test_component_paths_and_unrecognized_alert(cfg):
             assert dict(rows.all())["UNKNOWN-01"] is None
 
 
+@pytest.mark.demo
 def test_datacenter_alert_follows_the_webhook(cfg):
     with TestClient(create_app(cfg)) as client:
 
@@ -278,6 +283,7 @@ def test_datacenter_alert_follows_the_webhook(cfg):
         assert [r["id"] for r in rows] == ["INC-0045", "INC-0043"]
 
 
+@pytest.mark.demo
 def test_events_carry_the_thinking(cfg):
     with TestClient(create_app(cfg)) as client:
         run = client.post("/api/investigations", json={"incident_id": "INC-0043"}).json()
@@ -293,6 +299,7 @@ def test_events_carry_the_thinking(cfg):
         )
 
 
+@pytest.mark.demo
 def test_restart_closes_interrupted_runs(cfg):
     app = create_app(cfg)
     with TestClient(app) as client:

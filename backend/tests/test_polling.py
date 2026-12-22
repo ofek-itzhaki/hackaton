@@ -30,6 +30,7 @@ def sample(number: int, at: int, state: str, device: str = "SRV-01") -> dict:
     }
 
 
+@pytest.mark.demo
 @pytest.mark.anyio
 async def test_short_fault_replay_and_restart(cfg) -> None:
     start = int(datetime.now(UTC).timestamp() * 1000)

@@ -13,7 +13,7 @@ from app.core.errors import InvalidInput, NotFound, Unavailable
 from app.main import create_app
 from app.modules.incidents.models import incidents
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.demo]
 
 
 def alert(name, component, severity, **labels):

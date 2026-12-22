@@ -14,7 +14,7 @@ from app.main import create_app
 from app.modules.agent.investigator import LLMAgent
 from app.modules.integrations.logs import read_logs
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.demo]
 
 
 @pytest.fixture

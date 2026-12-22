@@ -114,6 +114,7 @@ async def test_an_unfinished_answer_is_an_error(cfg):
         await scripted_llm(cfg, [refusal])[0].ask("system", "question", Conclusion)
 
 
+@pytest.mark.demo
 def test_reports_survive_a_restart(cfg):
     with TestClient(create_app(cfg)) as client:
         assert client.get("/api/incidents/INC-0043/report").json()["run_id"] is None
@@ -131,6 +132,7 @@ def test_reports_survive_a_restart(cfg):
         assert client.get("/api/incidents/INC-0043/snapshot").json() == snapshot
 
 
+@pytest.mark.demo
 def test_a_failed_review_does_not_hide_the_last_report(cfg):
     with TestClient(create_app(cfg)) as client:
         body = {"incident_id": "INC-0043"}
@@ -145,6 +147,7 @@ def test_a_failed_review_does_not_hide_the_last_report(cfg):
         assert client.get("/api/incidents/INC-0043/report").json()["run_id"] == done["id"]
 
 
+@pytest.mark.demo
 def test_expected_failures_have_a_status_and_bugs_do_not_look_like_them(cfg):
     with TestClient(create_app(cfg), raise_server_exceptions=False) as client:
         agent = client.app.state.services.agent
@@ -171,6 +174,7 @@ def test_webhook_token(cfg):
         assert send("secret") == 202
 
 
+@pytest.mark.demo
 def test_readiness_checks_only_what_the_settings_use(cfg):
     with TestClient(create_app(cfg)) as client:
         checks = {c["name"]: c["ok"] for c in client.get("/api/readiness").json()}
@@ -206,6 +210,7 @@ def test_migrations_match_the_models(tmp_path, monkeypatch):
     command.downgrade(config, "base")
 
 
+@pytest.mark.demo
 async def test_a_new_incident_works_offline(cfg):
     with TestClient(create_app(cfg)) as client:
         deps = client.app.state.services

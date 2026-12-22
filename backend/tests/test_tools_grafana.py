@@ -74,6 +74,7 @@ async def test_unsupported_tools_and_invalid_token(cfg: Settings) -> None:
             assert not called
 
 
+@pytest.mark.demo
 @pytest.mark.anyio
 async def test_review_uses_grafana_at_incident_time(cfg: Settings) -> None:
     server = FastMCP("grafana", stateless_http=True, json_response=True)

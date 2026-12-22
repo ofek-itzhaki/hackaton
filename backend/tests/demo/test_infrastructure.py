@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.modules.integrations.logs import read_logs
 
+pytestmark = pytest.mark.demo
+
 
 @pytest.fixture
 def client(cfg):
