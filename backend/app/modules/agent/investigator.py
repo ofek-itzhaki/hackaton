@@ -53,6 +53,7 @@ from .tools import (
 )
 from .tools.devices import DeviceReading
 from .tools.fleet import FleetContext
+from .tools.mapping import DeviceState
 from .tools.measurements import Samples
 
 log = logging.getLogger(__name__)
@@ -228,6 +229,15 @@ def supports_conclusion(domain: Scenario, tool: str, result: BaseModel | None) -
         return any(
             item.source == source and item.quality == "ok" and item.data for item in result.items
         )
+    if isinstance(result, DeviceState) and result.measured and result.status != "unknown":
+        # The map names devices by role, so the prefix tells which team owns the measurement.
+        prefixes = {
+            "network": ("SW-",),
+            "ha": ("CP-", "FW-"),
+            "storage": ("NA-",),
+            "server": ("SRV-",),
+        }.get(domain, ())
+        return result.component.upper().startswith(prefixes)
     if isinstance(result, DeviceReading) and result.connected and result.data:
         if domain == "network":
             return tool in cisco_switch.TOOLS
@@ -706,7 +716,10 @@ class Review:
             raise self.failure
         findings: list[Finding | None] = [None] * 5
         decisive_tool = ""
-        for f in self.draft.findings if self.draft else []:
+        # One finding per station: the decisive one keeps its station over another cited there.
+        drafted = self.draft.findings if self.draft else []
+        decisive_first = sorted(drafted, key=lambda f: f.tool != self.draft.decisive_tool)
+        for f in decisive_first:
             station = self.station_of(f.tool)
             if f.tool in measured and findings[station] is None:
                 if self.draft and f.tool == self.draft.decisive_tool and f.text.strip():

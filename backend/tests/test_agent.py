@@ -17,7 +17,12 @@ from app.core.llm import CRASHED, LLMError
 from app.core.telemetry import Telemetry
 from app.main import create_app
 from app.modules.agent import service as agent_service
-from app.modules.agent.investigator import LOCAL_TOOLS, TELEMETRY_TOOLS, LLMAgent
+from app.modules.agent.investigator import (
+    LOCAL_TOOLS,
+    TELEMETRY_TOOLS,
+    LLMAgent,
+    supports_conclusion,
+)
 from app.modules.agent.tools import (
     cisco_server,
     dell_server,
@@ -25,6 +30,7 @@ from app.modules.agent.tools import (
     netapp_storage,
     registry,
 )
+from app.modules.agent.tools.mapping import DeviceState
 from app.modules.integrations.logs import read_logs
 
 pytestmark = [pytest.mark.anyio, pytest.mark.demo]
@@ -541,12 +547,15 @@ def test_ticket_requires_a_measured_conclusion(
         monkeypatch.setattr(httpx.AsyncClient, "send", send)
 
         def review(domain: str, tool: str) -> None:
+            # Another finding of the same station comes first. The decisive one must still count.
             result = draft(
+                (0, "list_incident_alerts", "One alert on SW-01"),
                 (0, "read_samples", "CRC increased on SW-01"),
                 classification=domain,
                 decisive_tool=tool,
             )
-            services.agent, _ = agent(cfg, services, [use_tool("read_samples"), result])
+            turns = [use_tool("list_incident_alerts"), use_tool("read_samples"), result]
+            services.agent, _ = agent(cfg, services, turns)
             run = client.post("/api/investigations", json={"incident_id": "INC-0043"})
             assert run.status_code == 202
             report = client.get("/api/incidents/INC-0043/report").json()
@@ -995,3 +1004,19 @@ async def test_device_alert_does_not_cite_another_runs_log(
     assert block["is_error"] and "Cannot verify" in block["content"]
     assert "foreign log" not in report.model_dump_json()
     await built.llm.close()
+
+
+def test_a_measured_map_device_of_the_concluded_team_supports_a_ticket() -> None:
+    # Live sites read switches from Grafana through the map, without a vendor MCP server.
+    def state(component: str, status: str = "down", measured: bool = True) -> DeviceState:
+        return DeviceState(
+            component=component, vendor="", path="a", status=status, measured=measured, facts={}
+        )
+
+    assert supports_conclusion("network", "read_device", state("SW-01"))
+    assert supports_conclusion("ha", "read_device", state("CP-02"))
+    assert supports_conclusion("storage", "read_device", state("NA-01"))
+    assert not supports_conclusion("storage", "read_device", state("SW-01"))
+    assert not supports_conclusion("network", "read_device", state("SW-01", "unknown"))
+    assert not supports_conclusion("network", "read_device", state("SW-01", measured=False))
+    assert not supports_conclusion("unknown", "read_device", state("SW-01"))
